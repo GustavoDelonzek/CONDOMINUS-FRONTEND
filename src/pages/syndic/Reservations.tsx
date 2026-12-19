@@ -130,6 +130,12 @@ interface ReasonPrompt {
 }
 
 /** "10/05/2026 (08:00 - 12:00)", or both ends when it spans days (a block may). */
+// A block keeps its identity after being lifted (blocked -> canceled): blocks
+// are the only reservations with neither resident nor unit.
+function isBlockReservation(res: BackendReservation) {
+    return res.status === 'blocked' || (!res.user_id && !res.unit_id);
+}
+
 function formatPeriod(startIso: string, endIso: string) {
     const startDay = toLocalDateString(startIso);
     const endDay = toLocalDateString(endIso);
@@ -377,6 +383,10 @@ export function Reservations() {
     const promptTitle = reasonRequired ? 'Recusar reserva' : promptIsBlock ? 'Remover bloqueio' : 'Cancelar reserva';
     const promptConfirmLabel = reasonRequired ? 'Recusar' : promptIsBlock ? 'Remover bloqueio' : 'Cancelar reserva';
     const isActioningPrompt = !!reasonPrompt && actioningId === reasonPrompt.reservation.id;
+    const isApproval =
+        !!selectedRes &&
+        !isBlockReservation(selectedRes) &&
+        (selectedRes.status === 'confirmed' || selectedRes.status === 'completed');
 
     return (
         <div className="flex flex-col h-full bg-background overflow-hidden relative">
@@ -544,13 +554,13 @@ export function Reservations() {
                                             {res.common_area?.name ?? 'Área removida'}
                                         </h4>
                                         <p className="text-[11px] text-muted-foreground mb-4 line-clamp-2 leading-relaxed">
-                                            {res.status === 'blocked'
+                                            {isBlockReservation(res)
                                                 ? `Área bloqueada: ${formatPeriod(res.start_time, res.end_time)}.`
                                                 : `Reserva solicitada por ${res.user?.full_name ?? 'morador'} para ${formatPeriod(res.start_time, res.end_time)}.`}
                                         </p>
                                         <div className="flex items-center justify-between">
                                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-accent text-[10px] font-bold text-muted-foreground uppercase rounded">
-                                                {res.unit ? `Unidade ${res.unit.number}` : res.status === 'blocked' ? 'Condomínio' : '—'}
+                                                {res.unit ? `Unidade ${res.unit.number}` : isBlockReservation(res) ? 'Condomínio' : '—'}
                                             </span>
                                         </div>
                                     </div>
@@ -647,16 +657,20 @@ export function Reservations() {
                                         {(selectedRes.decided_at || selectedRes.decision_reason) && (
                                             <div className="p-4 bg-accent/30 rounded-xl border border-border/50">
                                                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
-                                                    {selectedRes.status === 'blocked'
+                                                    {isBlockReservation(selectedRes)
                                                         ? 'Bloqueio'
                                                         : selectedRes.status === 'denied'
                                                           ? 'Recusa'
-                                                          : 'Decisão'}
+                                                          : isApproval
+                                                            ? 'Aprovação'
+                                                            : 'Decisão'}
                                                     {selectedRes.decided_at ? ` em ${formatDateTime(selectedRes.decided_at)}` : ''}
                                                 </p>
-                                                <p className="text-sm text-foreground leading-relaxed">
-                                                    {selectedRes.decision_reason ?? 'Sem motivo informado.'}
-                                                </p>
+                                                {(selectedRes.decision_reason || !isApproval) && (
+                                                    <p className="text-sm text-foreground leading-relaxed">
+                                                        {selectedRes.decision_reason ?? 'Sem motivo informado.'}
+                                                    </p>
+                                                )}
                                             </div>
                                         )}
                                         {(selectedRes.canceled_at || selectedRes.cancel_reason) && (
@@ -837,7 +851,7 @@ export function Reservations() {
                     <div className="w-[300px] bg-card p-6 shrink-0 overflow-y-auto custom-scrollbar hidden lg:block border-l border-border">
                         <div className="space-y-6">
                             <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-6">
-                                {selectedRes.status === 'blocked' ? 'Bloqueio da área' : 'Solicitante'}
+                                {isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
                             </h3>
 
                             <div className="flex items-center gap-3 mb-6">
@@ -851,7 +865,7 @@ export function Reservations() {
                                 <div>
                                     <p className="font-bold text-sm text-foreground leading-tight mb-1">
                                         {selectedRes.user?.full_name ??
-                                            (selectedRes.status === 'blocked' ? 'Síndico' : 'Morador')}
+                                            (isBlockReservation(selectedRes) ? 'Síndico' : 'Morador')}
                                     </p>
                                     {selectedRes.unit && (
                                         <span className="inline-block px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
@@ -883,6 +897,12 @@ export function Reservations() {
                     <div className="fixed inset-0 bg-black/30 z-40" onClick={() => !isActioningPrompt && setReasonPrompt(null)} />
                     <div className="fixed inset-0 z-50 flex items-center justify-center px-4 pointer-events-none">
                         <form
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="reservation-reason-title"
+                            onKeyDown={(e) => {
+                                if (e.key === 'Escape' && !isActioningPrompt) setReasonPrompt(null);
+                            }}
                             onSubmit={(e) => {
                                 e.preventDefault();
                                 void submitReasonPrompt();
@@ -890,7 +910,9 @@ export function Reservations() {
                             className="pointer-events-auto bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-6 flex flex-col gap-4"
                         >
                             <div>
-                                <h2 className="text-base font-semibold text-foreground">{promptTitle}</h2>
+                                <h2 id="reservation-reason-title" className="text-base font-semibold text-foreground">
+                                    {promptTitle}
+                                </h2>
                                 <p className="text-sm text-muted-foreground mt-1">
                                     {reasonPrompt.reservation.protocol} ·{' '}
                                     {reasonPrompt.reservation.common_area?.name ?? 'Área removida'}
