@@ -42,17 +42,21 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const effectiveToken = token ?? authToken;
   const effectiveCondoId = condoId !== undefined ? condoId : activeCondoId;
 
+  // A FormData body (file upload) goes as multipart: the browser sets the
+  // Content-Type with the boundary.
+  const isFormData = body instanceof FormData;
+
   let response: Response;
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       method,
       headers: {
-        'Content-Type': 'application/json',
+        ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
         Accept: 'application/json',
         ...(effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {}),
         ...(effectiveCondoId ? { 'X-Condo-Id': effectiveCondoId } : {}),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new ApiError(0, 'Não foi possível conectar ao servidor.');

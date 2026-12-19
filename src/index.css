@@ -236,3 +236,14 @@ html {
   background-color: var(--border);
   border-radius: 9999px;
 }
+/* Bot poster (FRONT #1): while it is open, the print shows only the poster. */
+@media print {
+  body:has(.bot-poster-root) > #root {
+    display: none !important;
+  }
+
+  .bot-poster {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

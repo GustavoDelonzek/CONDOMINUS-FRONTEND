@@ -25,3 +25,16 @@ export function describeApiError(err: unknown, fallback: string): string {
 
     return fallback;
 }
+
+/**
+ * The first message of each field of a 422. The residents endpoints answer
+ * these in Portuguese (#15), ready for the panel.
+ */
+export function fieldErrors(err: unknown): Record<string, string> {
+    if (!(err instanceof ApiError) || err.status !== 422 || !err.errors) return {};
+    const result: Record<string, string> = {};
+    for (const [field, messages] of Object.entries(err.errors)) {
+        if (messages[0]) result[field] = messages[0];
+    }
+    return result;
+}
