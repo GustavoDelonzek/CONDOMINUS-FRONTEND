@@ -247,8 +247,8 @@ export function Residents() {
             {notices.length > 0 && (
                 <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-4 py-3">
                     <div className="flex-1 flex flex-col gap-1">
-                        {notices.map((notice) => (
-                            <p key={notice}>{notice}</p>
+                        {notices.map((notice, i) => (
+                            <p key={i}>{notice}</p>
                         ))}
                     </div>
                     <button onClick={() => setNotices([])} title="Fechar aviso" className="shrink-0 cursor-pointer">
@@ -292,16 +292,19 @@ export function Residents() {
             </div>
 
             {loadError && (
-                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                    {loadError}
+                <div className="flex items-start gap-3 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
+                    <p className="flex-1">{loadError}</p>
+                    <button onClick={refresh} className="shrink-0 font-semibold underline cursor-pointer">
+                        Tentar de novo
+                    </button>
                 </div>
             )}
 
             <div
-                className={`bg-card border border-border rounded-2xl shadow-sm overflow-hidden flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''}`}
+                className={`bg-card border border-border rounded-2xl shadow-sm overflow-hidden flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''} ${!list && loadError ? 'hidden' : ''}`}
             >
-                {!list && !loadError ? (
-                    <p className="px-6 py-16 text-center text-sm text-muted-foreground">Carregando...</p>
+                {!list ? (
+                    !loadError && <p className="px-6 py-16 text-center text-sm text-muted-foreground">Carregando...</p>
                 ) : items.length === 0 ? (
                     <div className="flex flex-col items-center justify-center gap-2 py-16 text-muted-foreground text-sm">
                         <Users size={24} />

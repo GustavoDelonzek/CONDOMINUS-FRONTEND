@@ -56,6 +56,8 @@ export function ResidentFormDrawer({
 
     // The list has only the masked phone: the edit asks for the full one.
     const [originalPhone, setOriginalPhone] = useState<string | null>(null);
+    // What the phone field showed after loading: '' if the detail failed.
+    const [loadedPhone, setLoadedPhone] = useState('');
     const [loadingDetail, setLoadingDetail] = useState(isEdit);
     const [detailError, setDetailError] = useState<string | null>(null);
 
@@ -72,6 +74,7 @@ export function ResidentFormDrawer({
             .then((detail) => {
                 if (cancelled) return;
                 setOriginalPhone(detail.phone_number ?? null);
+                setLoadedPhone(formatPhone(detail.phone_number));
                 setPhone(formatPhone(detail.phone_number));
             })
             .catch((err) => {
@@ -86,20 +89,23 @@ export function ResidentFormDrawer({
     }, [condominiumId, resident]);
 
     const parsedPhone = parsePhone(phone);
-    const phoneError = errors.phone ?? (phoneTouched && phone.trim() && !parsedPhone ? PHONE_INVALID : null);
+    // An edit that does not touch the phone keeps the stored one, even if it
+    // could not be loaded or does not parse here: the PUT omits it.
+    const keepPhone = isEdit && phone === loadedPhone;
+    const phoneError =
+        errors.phone ?? (phoneTouched && !keepPhone && phone.trim() && !parsedPhone ? PHONE_INVALID : null);
     const isResident = role === 'resident';
     const canSubmit =
         !submitting &&
         !loadingDetail &&
-        !detailError &&
         name.trim() !== '' &&
-        !!parsedPhone &&
+        (keepPhone || !!parsedPhone) &&
         (!isResident || unitId !== '');
 
     async function handleSubmit(e: FormEvent) {
         e.preventDefault();
         setPhoneTouched(true);
-        if (!canSubmit || !parsedPhone) return;
+        if (!canSubmit) return;
 
         setSubmitting(true);
         setErrors({});
@@ -115,13 +121,13 @@ export function ResidentFormDrawer({
         try {
             if (resident) {
                 // The phone identifies the person in the bot: send it only when it changed.
-                const phoneChanged = parsedPhone.e164 !== originalPhone;
+                const phoneChanged = !keepPhone && !!parsedPhone && parsedPhone.e164 !== originalPhone;
                 await residentService.updateResident(condominiumId, resident.id, {
                     ...payload,
                     ...(phoneChanged ? { phone: parsedPhone.e164 } : {}),
                 });
                 onSaved([]);
-            } else {
+            } else if (parsedPhone) {
                 const { meta } = await residentService.createResident(condominiumId, {
                     ...payload,
                     phone: parsedPhone.e164,
@@ -178,7 +184,8 @@ export function ResidentFormDrawer({
                     <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
                         {detailError && (
                             <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                                {detailError}
+                                {detailError} Você ainda pode alterar nome, papel e unidade; deixe o telefone em
+                                branco para manter o atual.
                             </div>
                         )}
 

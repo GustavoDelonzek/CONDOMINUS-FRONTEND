@@ -1,8 +1,9 @@
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Download, FileSpreadsheet, X } from 'lucide-react';
 import * as residentService from '../../services/residentService';
 import type { ImportReport, ImportRow } from '../../services/residentService';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
+import { ApiError } from '../../services/apiClient';
 
 interface ResidentImportModalProps {
     condominiumId: string;
@@ -45,8 +46,24 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
     const committed = report?.applied ?? false;
     const toApply = report && !committed ? report.summary.create + report.summary.update : 0;
 
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        dialogRef.current?.focus();
+    }, []);
+
+    // Esc closes even when the focus is outside the dialog.
+    useEffect(() => {
+        function onKeyDown(e: KeyboardEvent) {
+            if (e.key === 'Escape' && !busy) onClose();
+        }
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [busy, onClose]);
+
     function handleFile(e: ChangeEvent<HTMLInputElement>) {
         setFile(e.target.files?.[0] ?? null);
+        // Lets the same file be picked again after it is fixed and saved.
+        e.target.value = '';
         // Another file: the previous preview no longer applies.
         setReport(null);
         setError(null);
@@ -66,9 +83,16 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
             if (kind === 'commit') onImported();
         } catch (err) {
             // File-level problems (missing columns, too many lines) come in errors.file.
+            // The browser cannot read a file changed on disk after it was picked.
+            const fileChanged = err instanceof ApiError && err.status === 0;
             setError(
                 fieldErrors(err).file ??
-                    describeApiError(err, kind === 'preview' ? 'Não foi possível ler o arquivo.' : 'Não foi possível importar.'),
+                    (fileChanged
+                        ? 'Não foi possível enviar o arquivo. Se você o alterou, selecione-o de novo.'
+                        : describeApiError(
+                              err,
+                              kind === 'preview' ? 'Não foi possível ler o arquivo.' : 'Não foi possível importar.',
+                          )),
             );
             if (kind === 'commit') setReport(null);
         } finally {
@@ -86,10 +110,9 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="resident-import-title"
-                    onKeyDown={(e) => {
-                        if (e.key === 'Escape' && !busy) onClose();
-                    }}
-                    className="pointer-events-auto bg-card border border-border rounded-2xl shadow-2xl w-full max-w-4xl max-h-full flex flex-col"
+                    ref={dialogRef}
+                    tabIndex={-1}
+                    className="outline-none pointer-events-auto bg-card border border-border rounded-2xl shadow-2xl w-full max-w-4xl max-h-full flex flex-col"
                 >
                     <div className="flex items-start justify-between px-6 pt-6 pb-4 border-b border-border">
                         <div>
@@ -278,8 +301,8 @@ function RowResult({ row }: { row: ImportRow }) {
     return (
         <div>
             <p className={`font-semibold ${color}`}>{label}</p>
-            {row.messages.map((message) => (
-                <p key={message} className="text-muted-foreground mt-0.5">
+            {row.messages.map((message, i) => (
+                <p key={i} className="text-muted-foreground mt-0.5">
                     {message}
                 </p>
             ))}

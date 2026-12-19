@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, Printer, X } from 'lucide-react';
 import QRCode from 'qrcode';
@@ -32,6 +32,20 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
     const [typedPhone, setTypedPhone] = useState('');
     const [qr, setQr] = useState<{ link: string; dataUrl: string } | null>(null);
     const [copied, setCopied] = useState(false);
+
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        dialogRef.current?.focus();
+    }, []);
+
+    // Esc closes even when the focus is outside the dialog.
+    useEffect(() => {
+        function onKeyDown(e: KeyboardEvent) {
+            if (e.key === 'Escape') onClose();
+        }
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [onClose]);
 
     useEffect(() => {
         let cancelled = false;
@@ -95,10 +109,9 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="bot-poster-title"
-                    onKeyDown={(e) => {
-                        if (e.key === 'Escape') onClose();
-                    }}
-                    className="pointer-events-auto bg-card border border-border rounded-2xl shadow-2xl w-full max-w-2xl max-h-full flex flex-col print:border-0 print:shadow-none print:rounded-none print:max-w-none print:max-h-none print:bg-white"
+                    ref={dialogRef}
+                    tabIndex={-1}
+                    className="outline-none pointer-events-auto bg-card border border-border rounded-2xl shadow-2xl w-full max-w-2xl max-h-full flex flex-col print:border-0 print:shadow-none print:rounded-none print:max-w-none print:max-h-none print:bg-white"
                 >
                     <div className="flex items-start justify-between px-6 pt-6 pb-4 border-b border-border print:hidden">
                         <div>
