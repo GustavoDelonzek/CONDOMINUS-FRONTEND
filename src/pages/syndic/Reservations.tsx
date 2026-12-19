@@ -129,20 +129,25 @@ interface ReasonPrompt {
     status: 'denied' | 'canceled';
 }
 
-/** "10/05/2026 (08:00 - 12:00)", or both ends when it spans days (a block may). */
 // A block keeps its identity after being lifted (blocked -> canceled): blocks
 // are the only reservations with neither resident nor unit.
 function isBlockReservation(res: BackendReservation) {
     return res.status === 'blocked' || (!res.user_id && !res.unit_id);
 }
 
-function formatPeriod(startIso: string, endIso: string) {
+/** Whether the period ends on a later day than it starts (a block may). */
+function spansDays(startIso: string, endIso: string) {
     const startDay = toLocalDateString(startIso);
     const endDay = toLocalDateString(endIso);
     const end = new Date(endIso);
     // Ending at midnight still ends on the day before.
     const endsAtMidnight = end.getHours() === 0 && end.getMinutes() === 0;
-    if (startDay === endDay || (endsAtMidnight && shiftDay(startDay, 1) === endDay)) {
+    return !(startDay === endDay || (endsAtMidnight && shiftDay(startDay, 1) === endDay));
+}
+
+/** "10/05/2026 (08:00 - 12:00)", or both ends when it spans days (a block may). */
+function formatPeriod(startIso: string, endIso: string) {
+    if (!spansDays(startIso, endIso)) {
         return `${formatDate(startIso)} (${formatTimeRange(startIso, endIso)})`;
     }
     return `${formatDateTime(startIso)} até ${formatDateTime(endIso)}`;
@@ -698,6 +703,9 @@ export function Reservations() {
                                             </p>
                                             <p className="text-base font-bold text-foreground">
                                                 {formatDate(selectedRes.start_time)}
+                                                {spansDays(selectedRes.start_time, selectedRes.end_time)
+                                                    ? ` até ${formatDate(selectedRes.end_time)}`
+                                                    : ''}
                                             </p>
                                         </div>
                                     </div>
