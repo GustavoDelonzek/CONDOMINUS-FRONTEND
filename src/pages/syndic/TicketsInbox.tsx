@@ -423,7 +423,7 @@ export function TicketsInbox() {
     const timeline = events?.key === eventsKey ? events.items : null;
     const timelineError = eventsError?.key === eventsKey ? eventsError.message : null;
     const statusChoices: OccurrenceStatus[] = selected ? [selected.status, ...selected.allowed_transitions] : [];
-    const hasPhone = !!selected?.user?.phone_number;
+    const hasPhone = !!selected?.user?.phone_masked;
 
     function changeFilter<T>(setter: (value: T) => void) {
         return (value: T) => {
@@ -978,14 +978,14 @@ export function TicketsInbox() {
                         </div>
 
                         <div className="space-y-4">
-                            {selected.user?.phone_number && (
+                            {selected.user?.phone_masked && (
                                 <div className="flex items-start gap-3 text-sm border-t border-border pt-4">
                                     <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
                                     <div>
                                         <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
                                             Telefone
                                         </p>
-                                        <p className="font-medium text-foreground">{selected.user.phone_number}</p>
+                                        <p className="font-medium text-foreground">{selected.user.phone_masked}</p>
                                     </div>
                                 </div>
                             )}

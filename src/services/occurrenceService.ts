@@ -43,7 +43,7 @@ export interface BackendOccurrence {
   unit_id: string;
   unit: { id: string; number: string; floor: string | null; block: { id: string; name: string } | null } | null;
   user_id: string;
-  user: { id: string; full_name: string; phone_number: string | null; email: string | null } | null;
+  user: { id: string; full_name: string; phone_masked: string | null; email: string | null } | null;
   occurrence_media: OccurrenceMedia[];
   created_at: string;
   updated_at: string;

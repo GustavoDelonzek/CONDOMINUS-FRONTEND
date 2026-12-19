@@ -21,7 +21,8 @@ export interface BackendMessageLog {
   direction: MessageDirection;
   content: string;
   media_url: string | null;
-  phone_number: string;
+  /** Masked by the API (#6), e.g. "+55 41 9****-8888". */
+  phone_masked: string | null;
   user: { id: string; full_name: string } | null;
   created_at: string;
 }

@@ -884,14 +884,14 @@ export function Reservations() {
                                 </div>
                             </div>
 
-                            {selectedRes.user?.phone_number && (
+                            {selectedRes.user?.phone_masked && (
                                 <div className="flex items-start gap-3 text-sm border-t border-border pt-4">
                                     <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
                                     <div>
                                         <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
                                             Telefone
                                         </p>
-                                        <p className="font-medium text-foreground">{selectedRes.user.phone_number}</p>
+                                        <p className="font-medium text-foreground">{selectedRes.user.phone_masked}</p>
                                     </div>
                                 </div>
                             )}
