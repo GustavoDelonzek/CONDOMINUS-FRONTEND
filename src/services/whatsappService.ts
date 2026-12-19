@@ -21,7 +21,8 @@ export interface BackendMessageLog {
   direction: MessageDirection;
   content: string;
   media_url: string | null;
-  phone_number: string;
+  /** Masked by the API (#6), e.g. "+55 41 9****-8888". */
+  phone_masked: string | null;
   user: { id: string; full_name: string } | null;
   created_at: string;
 }
@@ -57,4 +58,24 @@ export async function listMessages(condominiumId: string, perPage = 50) {
     condoId: condominiumId,
   });
   return { items: response.data, meta: response.meta };
+}
+
+export type InviteLinkStatus = 'ok' | 'not_configured' | 'not_connected';
+
+export interface InviteLinkResponse {
+  status_code: number;
+  status: InviteLinkStatus;
+  /** E.164 number connected to the bot; null until it is known. */
+  phone_number: string | null;
+  /** https://wa.me/<number>?text=<text>; null when there is no number. */
+  link: string | null;
+  /** The first message, pre-filled for the resident. */
+  text: string;
+}
+
+/** The wa.me link of the condominium's bot, for the QR poster (#44). */
+export async function getInviteLink(condominiumId: string) {
+  return apiRequest<InviteLinkResponse>('/v1/whatsapp/invite-link', {
+    condoId: condominiumId,
+  });
 }

@@ -194,7 +194,7 @@ export function WhatsApp() {
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between gap-4 mb-0.5">
                                                     <p className="text-xs font-bold text-foreground">
-                                                        {msg.user?.full_name ?? msg.phone_number}
+                                                        {msg.user?.full_name ?? msg.phone_masked ?? '—'}
                                                     </p>
                                                     <span className="text-[10px] text-muted-foreground whitespace-nowrap">
                                                         {formatDate(msg.created_at)}

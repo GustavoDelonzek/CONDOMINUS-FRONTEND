@@ -35,7 +35,7 @@ export interface BackendReservation {
   unit_id: string | null;
   unit: { id: string; number: string; floor: string | null } | null;
   user_id: string | null;
-  user: { id: string; full_name: string; phone_number: string | null } | null;
+  user: { id: string; full_name: string; phone_masked: string | null } | null;
   start_time: string;
   end_time: string;
   status: ReservationStatus;
