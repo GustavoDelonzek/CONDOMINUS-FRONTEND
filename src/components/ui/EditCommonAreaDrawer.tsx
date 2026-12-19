@@ -47,6 +47,9 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
             await onSubmit({
                 name,
                 booking_rules: {
+                    // Keep rules this form does not edit (slots, max_advance_days),
+                    // since the API replaces the whole booking_rules object.
+                    ...area?.booking_rules,
                     opens_at: rules.opens_at || null,
                     closes_at: rules.closes_at || null,
                     min_advance_hours: rules.min_advance_hours,
