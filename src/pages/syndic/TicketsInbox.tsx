@@ -179,14 +179,19 @@ export function TicketsInbox() {
 
     const selected = items.find((o) => o.id === selectedId) ?? null;
 
-    useEffect(() => {
-        if (!selected) return;
-        setPendingStatus(selected.status);
-        setPendingPriority(selected.priority);
-        setResponseText(selected.admin_response ?? '');
-        setNotifyResident(false);
-        setSaveError(null);
-    }, [selected?.id]);
+    // Reset the edit form only when the selected occurrence changes (not when the
+    // list is refetched), adjusting state during render instead of in an effect.
+    const [syncedSelectedId, setSyncedSelectedId] = useState<string | undefined>(undefined);
+    if (selected?.id !== syncedSelectedId) {
+        setSyncedSelectedId(selected?.id);
+        if (selected) {
+            setPendingStatus(selected.status);
+            setPendingPriority(selected.priority);
+            setResponseText(selected.admin_response ?? '');
+            setNotifyResident(false);
+            setSaveError(null);
+        }
+    }
 
     let baseItems = activeTab === 'all' ? items : items.filter((o) => o.status === activeTab);
     if (activeTab === 'all') {
