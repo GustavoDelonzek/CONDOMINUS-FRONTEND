@@ -1,0 +1,27 @@
+import { ApiError } from '../services/apiClient';
+
+/**
+ * Message for the panel from a failed API call. The API answers in English;
+ * the known cases are mapped to Portuguese and anything else falls back to
+ * the screen's own message.
+ */
+export function describeApiError(err: unknown, fallback: string): string {
+    if (!(err instanceof ApiError)) return fallback;
+
+    // Network failure: apiClient already writes it in Portuguese.
+    if (err.status === 0) return err.message;
+    if (err.status === 403) return 'Você não tem permissão para esta ação.';
+    if (err.status === 404) return 'Registro não encontrado. Atualize a página e tente novamente.';
+    if (err.status === 422) {
+        if (err.message.startsWith('Invalid status transition')) {
+            return 'Essa mudança de status não é mais permitida. Atualize a página e tente novamente.';
+        }
+        if (err.message.includes('no longer accepts public replies')) {
+            return 'A ocorrência está encerrada e não aceita mais respostas ao morador.';
+        }
+        if (err.errors?.search) return 'A busca aceita no máximo 100 caracteres.';
+        return 'Dados inválidos. Revise os campos e tente novamente.';
+    }
+
+    return fallback;
+}
