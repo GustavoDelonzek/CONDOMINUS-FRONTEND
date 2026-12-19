@@ -107,6 +107,12 @@ function formatTimeRange(startIso: string, endIso: string) {
 
 const PER_PAGE = 20;
 
+/** YYYY-MM-DD moved by `delta` days. */
+function shiftDay(day: string, delta: number) {
+    const [y, m, d] = day.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+}
+
 const STATUS_OPTIONS: ReservationStatus[] = ['pending', 'confirmed', 'denied', 'canceled', 'completed'];
 
 const selectClass =
@@ -158,6 +164,7 @@ export function Reservations() {
         setList(null);
         setSelectedRes(null);
         setFilterCommonArea('');
+        setCommonAreas([]);
         setPage(1);
     }
 
@@ -230,7 +237,9 @@ export function Reservations() {
     }, [activeCondoId, params, refreshToken]);
 
     // The day of the selected reservation in its area, asked to the API (it may
-    // not be on the current page). A day holds few reservations.
+    // not be on the current page). A day holds few reservations. The API reads
+    // date_from/date_to in the condominium's time zone and `day` is in the
+    // browser's, so ask for the days around it and keep the browser's day here.
     const selectedId = selectedRes?.id ?? null;
     const dayAreaId = selectedRes?.common_area_id ?? null;
     const day = selectedRes ? toLocalDateString(selectedRes.start_time) : null;
@@ -241,9 +250,16 @@ export function Reservations() {
         let cancelled = false;
         const key = `${dayAreaId}|${day}|${refreshToken}`;
         reservationService
-            .listReservations(activeCondoId, { commonAreaId: dayAreaId, dateFrom: day, dateTo: day, perPage: 100 })
+            .listReservations(activeCondoId, {
+                commonAreaId: dayAreaId,
+                dateFrom: shiftDay(day, -1),
+                dateTo: shiftDay(day, 1),
+                perPage: 100,
+            })
             .then((result) => {
-                if (!cancelled) setDayList({ key, items: result.items, failed: false });
+                if (cancelled) return;
+                const items = result.items.filter((r) => toLocalDateString(r.start_time) === day);
+                setDayList({ key, items, failed: false });
             })
             .catch(() => {
                 if (!cancelled) setDayList({ key, items: [], failed: true });
@@ -299,7 +315,8 @@ export function Reservations() {
         setActionError(null);
         try {
             const updated = await reservationService.updateReservationStatus(activeCondoId, reservation.id, status);
-            setSelectedRes(updated);
+            // Only if it is still the one open: another may have been picked meanwhile.
+            setSelectedRes((current) => (current?.id === updated.id ? updated : current));
             setRefreshToken((t) => t + 1);
         } catch (err) {
             setActionError(describeApiError(err, 'Não foi possível atualizar a reserva.'));
@@ -489,7 +506,7 @@ export function Reservations() {
 
                         {meta && (
                             <div className="-mx-4 md:-mx-6 -mb-4 md:-mb-6">
-                                <Pagination page={meta.current_page} lastPage={meta.last_page} total={meta.total} onChange={setPage} />
+                                <Pagination page={page} lastPage={meta.last_page} total={meta.total} onChange={setPage} />
                             </div>
                         )}
                     </div>

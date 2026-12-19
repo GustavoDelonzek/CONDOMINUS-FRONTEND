@@ -368,6 +368,12 @@ export function TicketsInbox() {
     }, [activeCondoId, params, refreshToken]);
 
     const selectedId = selected?.id ?? null;
+    // Read after an await: a reply must not touch the box of an occurrence
+    // picked while it was being sent.
+    const selectedIdRef = useRef<string | null>(null);
+    useEffect(() => {
+        selectedIdRef.current = selectedId;
+    }, [selectedId]);
     const eventsKey = `${selectedId}|${eventsToken}`;
 
     useEffect(() => {
@@ -449,17 +455,20 @@ export function TicketsInbox() {
 
     async function handleSend() {
         if (!activeCondoId || !selected || !composerText.trim()) return;
+        const sentFor = selected.id;
         setIsSending(true);
         setSendError(null);
         try {
             const body = composerText.trim();
-            const event = await occurrenceService.createOccurrenceEvent(activeCondoId, selected.id, {
+            const event = await occurrenceService.createOccurrenceEvent(activeCondoId, sentFor, {
                 type: effectiveMode,
                 body,
                 ...(effectiveMode === 'public_reply' ? { notify_resident: notifyOnReply } : {}),
             });
-            setComposerText('');
-            setNotifyOnReply(true);
+            if (selectedIdRef.current === sentFor) {
+                setComposerText('');
+                setNotifyOnReply(true);
+            }
             // A public reply changes first_response_at/admin_response on the occurrence.
             // Mirror it here: the refetch below only refreshes the selected one
             // when it is on the current page (there is no GET /occurrences/{id}).
@@ -477,7 +486,9 @@ export function TicketsInbox() {
             }
             refreshAll();
         } catch (err) {
-            setSendError(describeApiError(err, 'Não foi possível registrar a mensagem.'));
+            if (selectedIdRef.current === sentFor) {
+                setSendError(describeApiError(err, 'Não foi possível registrar a mensagem.'));
+            }
         } finally {
             setIsSending(false);
         }
@@ -730,7 +741,7 @@ export function TicketsInbox() {
                 </div>
 
                 {meta && (
-                    <Pagination page={meta.current_page} lastPage={meta.last_page} total={meta.total} onChange={setPage} />
+                    <Pagination page={page} lastPage={meta.last_page} total={meta.total} onChange={setPage} />
                 )}
             </div>
 
