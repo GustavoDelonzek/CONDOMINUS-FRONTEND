@@ -1,7 +1,27 @@
 import { apiRequest } from './apiClient';
 import type { BookingRules } from './commonAreaService';
 
-export type ReservationStatus = 'pending' | 'confirmed' | 'canceled' | 'completed' | 'denied';
+/**
+ * expired: a pending one nobody decided in time; blocked: the syndic blocked
+ * the area for the period (no unit, no resident).
+ */
+export type ReservationStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'canceled'
+  | 'completed'
+  | 'denied'
+  | 'expired'
+  | 'blocked';
+
+/** The last notice to the resident about the reservation. */
+export interface ReservationNotification {
+  status: 'queued' | 'sent' | 'failed' | 'received';
+  /** Why it failed, when it did. */
+  reason: 'no_instance' | 'send_failed' | null;
+  created_at: string;
+  updated_at: string;
+}
 
 export interface BackendReservation {
   id: string;
@@ -11,14 +31,23 @@ export interface BackendReservation {
   condominium_id: string;
   common_area_id: string;
   common_area: { id: string; name: string; capacity: number | null; booking_rules: BookingRules | null } | null;
-  unit_id: string;
+  /** Null for a block of the area. */
+  unit_id: string | null;
   unit: { id: string; number: string; floor: string | null } | null;
-  user_id: string;
+  user_id: string | null;
   user: { id: string; full_name: string; phone_number: string | null } | null;
   start_time: string;
   end_time: string;
   status: ReservationStatus;
   notes: string | null;
+  /** Decision of the syndic; for a block, its reason. */
+  decided_at: string | null;
+  decided_by: string | null;
+  decision_reason: string | null;
+  canceled_at: string | null;
+  canceled_by: string | null;
+  cancel_reason: string | null;
+  resident_notification?: ReservationNotification | null;
   created_at: string;
   updated_at: string;
 }
@@ -32,7 +61,7 @@ interface PaginationMeta {
 
 export interface ReservationListMeta extends PaginationMeta {
   /** Reservations per status with every other filter applied. */
-  counts: Record<ReservationStatus, number>;
+  counts: Partial<Record<ReservationStatus, number>>;
 }
 
 interface ReservationListResponse {
@@ -53,6 +82,8 @@ export interface ListReservationsParams {
   dateTo?: string;
   /** Protocol ("RS-17", "17") or unit number. */
   search?: string;
+  /** By the date of the reservation: newest (default) or oldest first. */
+  sort?: 'newest' | 'oldest';
   page?: number;
   perPage?: number;
 }
@@ -64,6 +95,7 @@ function toQueryString(params: ListReservationsParams) {
   if (params.dateFrom) query.set('date_from', params.dateFrom);
   if (params.dateTo) query.set('date_to', params.dateTo);
   if (params.search?.trim()) query.set('search', params.search.trim());
+  if (params.sort) query.set('sort', params.sort);
   query.set('per_page', String(params.perPage ?? 20));
   if (params.page) query.set('page', String(params.page));
   return query.toString();
@@ -79,11 +111,14 @@ export async function listReservations(condominiumId: string, params: ListReserv
 export async function updateReservationStatus(
   condominiumId: string,
   id: string,
-  status: Exclude<ReservationStatus, 'pending'>,
+  status: 'confirmed' | 'denied' | 'canceled' | 'completed',
+  /** Shown to the resident; required to deny. */
+  reason?: string,
 ) {
+  const trimmed = reason?.trim();
   const response = await apiRequest<ReservationResponse>(`/v1/reservations/${id}`, {
     method: 'PATCH',
-    body: { status },
+    body: trimmed ? { status, reason: trimmed } : { status },
     condoId: condominiumId,
   });
   return response.data;
