@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Search } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
-import { ApiError } from '../../services/apiClient';
+import { describeApiError } from '../../lib/apiErrors';
 import * as reservationService from '../../services/reservationService';
 import type { BackendReservation, ReservationListMeta, ReservationStatus } from '../../services/reservationService';
 import * as commonAreaService from '../../services/commonAreaService';
@@ -127,6 +127,9 @@ export function Reservations() {
     const [page, setPage] = useState(1);
     const [refreshToken, setRefreshToken] = useState(0);
     const filterRef = useRef<HTMLDivElement>(null);
+    // The first reservation is opened only on the first load of a condominium;
+    // later fetches must not open one (on small screens it hides the list).
+    const autoSelectedCondoRef = useRef<string | null>(null);
 
     const [list, setList] = useState<{ key: string; items: BackendReservation[]; meta: ReservationListMeta } | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -134,7 +137,7 @@ export function Reservations() {
 
     // Kept apart from the page: stays open when a filter or an action takes it out of the list.
     const [selectedRes, setSelectedRes] = useState<BackendReservation | null>(null);
-    const [dayList, setDayList] = useState<{ key: string; items: BackendReservation[] } | null>(null);
+    const [dayList, setDayList] = useState<{ key: string; items: BackendReservation[]; failed: boolean } | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const [actioningId, setActioningId] = useState<string | null>(null);
 
@@ -203,16 +206,23 @@ export function Reservations() {
             .listReservations(activeCondoId, params)
             .then((result) => {
                 if (cancelled) return;
+                // The list shrank under the current page (e.g. its last item was approved).
+                if (result.meta.current_page > result.meta.last_page) {
+                    setPage(result.meta.last_page);
+                    return;
+                }
                 setList({ key, ...result });
                 setLoadError(null);
+                const firstLoad = autoSelectedCondoRef.current !== activeCondoId;
+                autoSelectedCondoRef.current = activeCondoId;
                 setSelectedRes((current) => {
-                    if (!current) return result.items[0] ?? null;
+                    if (!current) return firstLoad ? (result.items[0] ?? null) : null;
                     return result.items.find((r) => r.id === current.id) ?? current;
                 });
             })
             .catch((err) => {
                 if (cancelled) return;
-                setLoadError(err instanceof ApiError ? err.message : 'Não foi possível carregar as reservas.');
+                setLoadError(describeApiError(err, 'Não foi possível carregar as reservas.'));
             });
         return () => {
             cancelled = true;
@@ -233,10 +243,10 @@ export function Reservations() {
         reservationService
             .listReservations(activeCondoId, { commonAreaId: dayAreaId, dateFrom: day, dateTo: day, perPage: 100 })
             .then((result) => {
-                if (!cancelled) setDayList({ key, items: result.items });
+                if (!cancelled) setDayList({ key, items: result.items, failed: false });
             })
             .catch(() => {
-                if (!cancelled) setDayList({ key, items: [] });
+                if (!cancelled) setDayList({ key, items: [], failed: true });
             });
         return () => {
             cancelled = true;
@@ -251,6 +261,7 @@ export function Reservations() {
     const hasExtraFilters = !!filterStatus || !!filterCommonArea || !!filterDateFrom || !!filterDateTo;
 
     const dayItems = dayList?.key === dayKey ? dayList.items : [];
+    const dayFailed = dayList?.key === dayKey && dayList.failed;
     const dayReservations = selectedRes
         ? [selectedRes, ...dayItems.filter((r) => r.id !== selectedRes.id)].sort(
               (a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime(),
@@ -291,7 +302,7 @@ export function Reservations() {
             setSelectedRes(updated);
             setRefreshToken((t) => t + 1);
         } catch (err) {
-            setActionError(err instanceof ApiError ? err.message : 'Não foi possível atualizar a reserva.');
+            setActionError(describeApiError(err, 'Não foi possível atualizar a reserva.'));
         } finally {
             setActioningId(null);
         }
@@ -428,6 +439,7 @@ export function Reservations() {
                                 type="text"
                                 value={searchText}
                                 onChange={(e) => setSearchText(e.target.value)}
+                                maxLength={100}
                                 placeholder="Buscar por protocolo (RS-17) ou unidade..."
                                 className="w-full pl-9 pr-4 py-2 bg-accent/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-brand placeholder:text-muted-foreground"
                             />
@@ -618,6 +630,11 @@ export function Reservations() {
                                         <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-6">
                                             Disponibilidade do Dia ({formatDate(selectedRes.start_time)})
                                         </h3>
+                                        {dayFailed && (
+                                            <p className="text-xs text-destructive -mt-3 mb-4">
+                                                Não foi possível carregar as outras reservas do dia; a barra mostra só esta.
+                                            </p>
+                                        )}
                                         <div className="relative w-full h-12 bg-accent/40 rounded-xl overflow-hidden">
                                             {dayReservations.map((res) => (
                                                 <div

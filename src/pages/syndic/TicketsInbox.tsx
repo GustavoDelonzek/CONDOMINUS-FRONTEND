@@ -19,7 +19,7 @@ import {
     AlertTriangle,
 } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
-import { ApiError } from '../../services/apiClient';
+import { describeApiError } from '../../lib/apiErrors';
 import * as occurrenceService from '../../services/occurrenceService';
 import type {
     BackendOccurrence,
@@ -264,6 +264,10 @@ export function TicketsInbox() {
     const [page, setPage] = useState(1);
     const [refreshToken, setRefreshToken] = useState(0);
     const filterRef = useRef<HTMLDivElement>(null);
+    // The first occurrence is opened only on the first load of a condominium;
+    // later fetches (page, search, filters) must not open one, or on small
+    // screens the list would be hidden behind a detail the user did not pick.
+    const autoSelectedCondoRef = useRef<string | null>(null);
 
     const [list, setList] = useState<{ key: string; items: BackendOccurrence[]; meta: OccurrenceListMeta } | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -340,16 +344,23 @@ export function TicketsInbox() {
             .listOccurrences(activeCondoId, params)
             .then((result) => {
                 if (cancelled) return;
+                // The list shrank under the current page (e.g. its last item changed status).
+                if (result.meta.current_page > result.meta.last_page) {
+                    setPage(result.meta.last_page);
+                    return;
+                }
                 setList({ key, ...result });
                 setLoadError(null);
+                const firstLoad = autoSelectedCondoRef.current !== activeCondoId;
+                autoSelectedCondoRef.current = activeCondoId;
                 setSelected((current) => {
-                    if (!current) return result.items[0] ?? null;
+                    if (!current) return firstLoad ? (result.items[0] ?? null) : null;
                     return result.items.find((o) => o.id === current.id) ?? current;
                 });
             })
             .catch((err) => {
                 if (cancelled) return;
-                setLoadError(err instanceof ApiError ? err.message : 'Não foi possível carregar as ocorrências.');
+                setLoadError(describeApiError(err, 'Não foi possível carregar as ocorrências.'));
             });
         return () => {
             cancelled = true;
@@ -372,7 +383,7 @@ export function TicketsInbox() {
                 if (cancelled) return;
                 setEventsError({
                     key,
-                    message: err instanceof ApiError ? err.message : 'Não foi possível carregar o histórico.',
+                    message: describeApiError(err, 'Não foi possível carregar o histórico.'),
                 });
             });
         return () => {
@@ -441,17 +452,32 @@ export function TicketsInbox() {
         setIsSending(true);
         setSendError(null);
         try {
-            await occurrenceService.createOccurrenceEvent(activeCondoId, selected.id, {
+            const body = composerText.trim();
+            const event = await occurrenceService.createOccurrenceEvent(activeCondoId, selected.id, {
                 type: effectiveMode,
-                body: composerText.trim(),
+                body,
                 ...(effectiveMode === 'public_reply' ? { notify_resident: notifyOnReply } : {}),
             });
             setComposerText('');
             setNotifyOnReply(true);
             // A public reply changes first_response_at/admin_response on the occurrence.
+            // Mirror it here: the refetch below only refreshes the selected one
+            // when it is on the current page (there is no GET /occurrences/{id}).
+            if (effectiveMode === 'public_reply') {
+                setSelected((current) =>
+                    current && current.id === event.occurrence_id
+                        ? {
+                              ...current,
+                              admin_response: body,
+                              responded_at: event.created_at,
+                              first_response_at: current.first_response_at ?? event.created_at,
+                          }
+                        : current,
+                );
+            }
             refreshAll();
         } catch (err) {
-            setSendError(err instanceof ApiError ? err.message : 'Não foi possível registrar a mensagem.');
+            setSendError(describeApiError(err, 'Não foi possível registrar a mensagem.'));
         } finally {
             setIsSending(false);
         }
@@ -482,7 +508,7 @@ export function TicketsInbox() {
             refreshAll();
             setStatusDrawerOpen(false);
         } catch (err) {
-            setSaveError(err instanceof ApiError ? err.message : 'Não foi possível salvar as alterações.');
+            setSaveError(describeApiError(err, 'Não foi possível salvar as alterações.'));
         } finally {
             setIsSaving(false);
         }
@@ -639,6 +665,7 @@ export function TicketsInbox() {
                             type="text"
                             value={searchText}
                             onChange={(e) => setSearchText(e.target.value)}
+                            maxLength={100}
                             placeholder="Buscar por protocolo (OC-42) ou texto..."
                             className="w-full pl-9 pr-4 py-2 bg-accent/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-brand placeholder:text-muted-foreground"
                         />
@@ -646,7 +673,12 @@ export function TicketsInbox() {
                 </div>
 
                 <div className={`flex-1 overflow-y-auto custom-scrollbar transition-opacity ${isFetching && list ? 'opacity-60' : ''}`}>
-                    {!list && !loadError ? (
+                    {loadError && (
+                        <div className="m-4 md:m-6 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
+                            {loadError}
+                        </div>
+                    )}
+                    {loadError && !list ? null : !list ? (
                         <p className="p-4 md:p-6 text-sm text-muted-foreground">Carregando...</p>
                     ) : items.length === 0 ? (
                         <p className="p-4 md:p-6 text-sm text-muted-foreground">Nenhuma ocorrência encontrada.</p>
@@ -716,12 +748,6 @@ export function TicketsInbox() {
                 </button>
 
                 <div className="flex-1 overflow-y-auto p-6 md:p-8 lg:p-12 mt-10 lg:mt-0 custom-scrollbar">
-                    {loadError && (
-                        <div className="mb-6 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                            {loadError}
-                        </div>
-                    )}
-
                     <div className="w-full">
                         {selected ? (
                             <>
@@ -772,7 +798,7 @@ export function TicketsInbox() {
                                     </p>
                                 </section>
 
-                                {/* TODO(#11): the photos need an authenticated route; until it exists media_url may not load. */}
+                                {/* TODO(FRONT #11): media_url becomes an authenticated route (JWT + X-Condo-Id); fetch it through apiRequest as a blob and use URL.createObjectURL, or these images and links will get 401. */}
                                 {selected.occurrence_media.length > 0 && (
                                     <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
                                         <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-4">
