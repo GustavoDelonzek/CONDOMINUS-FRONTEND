@@ -6,7 +6,7 @@ import * as reservationService from '../../services/reservationService';
 import type { BackendReservation, ReservationListMeta, ReservationStatus } from '../../services/reservationService';
 import * as commonAreaService from '../../services/commonAreaService';
 import type { BackendCommonArea, BookingRules } from '../../services/commonAreaService';
-import { formatDate, toLocalDateString } from '../../lib/format';
+import { formatDate, formatDateTime, toLocalDateString } from '../../lib/format';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
@@ -17,6 +17,8 @@ const STATUS_LABELS: Record<ReservationStatus, string> = {
     denied: 'Recusado',
     canceled: 'Cancelado',
     completed: 'Concluído',
+    expired: 'Expirado',
+    blocked: 'Bloqueado',
 };
 
 const STATUS_STYLES: Record<ReservationStatus, string> = {
@@ -25,6 +27,8 @@ const STATUS_STYLES: Record<ReservationStatus, string> = {
     denied: 'text-destructive border-destructive/20 bg-destructive/10',
     canceled: 'text-muted-foreground border-border bg-accent',
     completed: 'text-muted-foreground border-border bg-accent',
+    expired: 'text-orange-700 border-orange-200 bg-orange-50',
+    blocked: 'text-slate-700 border-slate-300 bg-slate-100',
 };
 
 const STATUS_BAR_COLORS: Record<ReservationStatus, string> = {
@@ -33,6 +37,8 @@ const STATUS_BAR_COLORS: Record<ReservationStatus, string> = {
     denied: 'bg-destructive/70',
     canceled: 'bg-muted-foreground/40',
     completed: 'bg-muted-foreground/70',
+    expired: 'bg-orange-300',
+    blocked: 'bg-slate-600',
 };
 
 function parseHM(time: string) {
@@ -113,7 +119,28 @@ function shiftDay(day: string, delta: number) {
     return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
 }
 
-const STATUS_OPTIONS: ReservationStatus[] = ['pending', 'confirmed', 'denied', 'canceled', 'completed'];
+const STATUS_OPTIONS: ReservationStatus[] = ['pending', 'confirmed', 'denied', 'canceled', 'completed', 'expired', 'blocked'];
+
+type ActionStatus = 'confirmed' | 'denied' | 'canceled' | 'completed';
+
+/** Deny (reason required), cancel or lift a block (reason optional): asked in a dialog. */
+interface ReasonPrompt {
+    reservation: BackendReservation;
+    status: 'denied' | 'canceled';
+}
+
+/** "10/05/2026 (08:00 - 12:00)", or both ends when it spans days (a block may). */
+function formatPeriod(startIso: string, endIso: string) {
+    const startDay = toLocalDateString(startIso);
+    const endDay = toLocalDateString(endIso);
+    const end = new Date(endIso);
+    // Ending at midnight still ends on the day before.
+    const endsAtMidnight = end.getHours() === 0 && end.getMinutes() === 0;
+    if (startDay === endDay || (endsAtMidnight && shiftDay(startDay, 1) === endDay)) {
+        return `${formatDate(startIso)} (${formatTimeRange(startIso, endIso)})`;
+    }
+    return `${formatDateTime(startIso)} até ${formatDateTime(endIso)}`;
+}
 
 const selectClass =
     'px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
@@ -146,6 +173,8 @@ export function Reservations() {
     const [dayList, setDayList] = useState<{ key: string; items: BackendReservation[]; failed: boolean } | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const [actioningId, setActioningId] = useState<string | null>(null);
+    const [reasonPrompt, setReasonPrompt] = useState<ReasonPrompt | null>(null);
+    const [reasonText, setReasonText] = useState('');
 
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
@@ -163,6 +192,7 @@ export function Reservations() {
         setListedCondoId(activeCondoId);
         setList(null);
         setSelectedRes(null);
+        setReasonPrompt(null);
         setFilterCommonArea('');
         setCommonAreas([]);
         setPage(1);
@@ -198,6 +228,8 @@ export function Reservations() {
             dateFrom: filterDateFrom || undefined,
             dateTo: filterDateTo || undefined,
             search: search || undefined,
+            // The pending queue starts with the nearest reservation.
+            sort: activeTab === 'pending' ? 'oldest' : undefined,
             page,
             perPage: PER_PAGE,
         }),
@@ -309,21 +341,42 @@ export function Reservations() {
         setPage(1);
     }
 
-    async function handleAction(reservation: BackendReservation, status: Exclude<ReservationStatus, 'pending'>) {
-        if (!activeCondoId) return;
+    async function handleAction(reservation: BackendReservation, status: ActionStatus, reason?: string) {
+        if (!activeCondoId) return false;
         setActioningId(reservation.id);
         setActionError(null);
         try {
-            const updated = await reservationService.updateReservationStatus(activeCondoId, reservation.id, status);
+            const updated = await reservationService.updateReservationStatus(activeCondoId, reservation.id, status, reason);
             // Only if it is still the one open: another may have been picked meanwhile.
             setSelectedRes((current) => (current?.id === updated.id ? updated : current));
             setRefreshToken((t) => t + 1);
+            return true;
         } catch (err) {
             setActionError(describeApiError(err, 'Não foi possível atualizar a reserva.'));
+            return false;
         } finally {
             setActioningId(null);
         }
     }
+
+    function openReasonPrompt(reservation: BackendReservation, status: ReasonPrompt['status']) {
+        setReasonText('');
+        setActionError(null);
+        setReasonPrompt({ reservation, status });
+    }
+
+    async function submitReasonPrompt() {
+        if (!reasonPrompt) return;
+        if (reasonPrompt.status === 'denied' && !reasonText.trim()) return;
+        const done = await handleAction(reasonPrompt.reservation, reasonPrompt.status, reasonText);
+        if (done) setReasonPrompt(null);
+    }
+
+    const reasonRequired = reasonPrompt?.status === 'denied';
+    const promptIsBlock = reasonPrompt?.reservation.status === 'blocked';
+    const promptTitle = reasonRequired ? 'Recusar reserva' : promptIsBlock ? 'Remover bloqueio' : 'Cancelar reserva';
+    const promptConfirmLabel = reasonRequired ? 'Recusar' : promptIsBlock ? 'Remover bloqueio' : 'Cancelar reserva';
+    const isActioningPrompt = !!reasonPrompt && actioningId === reasonPrompt.reservation.id;
 
     return (
         <div className="flex flex-col h-full bg-background overflow-hidden relative">
@@ -491,12 +544,13 @@ export function Reservations() {
                                             {res.common_area?.name ?? 'Área removida'}
                                         </h4>
                                         <p className="text-[11px] text-muted-foreground mb-4 line-clamp-2 leading-relaxed">
-                                            Reserva solicitada por {res.user?.full_name ?? 'morador'} para{' '}
-                                            {formatDate(res.start_time)} ({formatTimeRange(res.start_time, res.end_time)}).
+                                            {res.status === 'blocked'
+                                                ? `Área bloqueada: ${formatPeriod(res.start_time, res.end_time)}.`
+                                                : `Reserva solicitada por ${res.user?.full_name ?? 'morador'} para ${formatPeriod(res.start_time, res.end_time)}.`}
                                         </p>
                                         <div className="flex items-center justify-between">
                                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-accent text-[10px] font-bold text-muted-foreground uppercase rounded">
-                                                {res.unit ? `Unidade ${res.unit.number}` : '—'}
+                                                {res.unit ? `Unidade ${res.unit.number}` : res.status === 'blocked' ? 'Condomínio' : '—'}
                                             </span>
                                         </div>
                                     </div>
@@ -541,7 +595,7 @@ export function Reservations() {
                                         {selectedRes.status === 'pending' && (
                                             <>
                                                 <button
-                                                    onClick={() => handleAction(selectedRes, 'denied')}
+                                                    onClick={() => openReasonPrompt(selectedRes, 'denied')}
                                                     disabled={actioningId === selectedRes.id}
                                                     className="flex items-center gap-2 px-5 py-2.5 cursor-pointer bg-background border border-destructive/40 text-destructive text-sm font-bold rounded-xl hover:bg-destructive/10 transition-colors disabled:opacity-50 shadow-sm"
                                                 >
@@ -559,7 +613,7 @@ export function Reservations() {
                                         {selectedRes.status === 'confirmed' && (
                                             <>
                                                 <button
-                                                    onClick={() => handleAction(selectedRes, 'canceled')}
+                                                    onClick={() => openReasonPrompt(selectedRes, 'canceled')}
                                                     disabled={actioningId === selectedRes.id}
                                                     className="flex items-center gap-2 px-5 py-2.5 cursor-pointer bg-background border border-destructive/40 text-destructive text-sm font-bold rounded-xl hover:bg-destructive/10 transition-colors disabled:opacity-50 shadow-sm"
                                                 >
@@ -574,10 +628,50 @@ export function Reservations() {
                                                 </button>
                                             </>
                                         )}
+                                        {selectedRes.status === 'blocked' && (
+                                            <button
+                                                onClick={() => openReasonPrompt(selectedRes, 'canceled')}
+                                                disabled={actioningId === selectedRes.id}
+                                                className="flex items-center gap-2 px-5 py-2.5 cursor-pointer bg-background border border-border text-foreground text-sm font-bold rounded-xl hover:bg-accent transition-colors disabled:opacity-50 shadow-sm"
+                                            >
+                                                <X size={16} strokeWidth={2.5} /> Remover bloqueio
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
 
-                                {actionError && <p className="text-sm text-destructive mb-6">{actionError}</p>}
+                                {actionError && !reasonPrompt && <p className="text-sm text-destructive mb-6">{actionError}</p>}
+
+                                {(selectedRes.decided_at || selectedRes.decision_reason || selectedRes.canceled_at || selectedRes.cancel_reason) && (
+                                    <div className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        {(selectedRes.decided_at || selectedRes.decision_reason) && (
+                                            <div className="p-4 bg-accent/30 rounded-xl border border-border/50">
+                                                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
+                                                    {selectedRes.status === 'blocked'
+                                                        ? 'Bloqueio'
+                                                        : selectedRes.status === 'denied'
+                                                          ? 'Recusa'
+                                                          : 'Decisão'}
+                                                    {selectedRes.decided_at ? ` em ${formatDateTime(selectedRes.decided_at)}` : ''}
+                                                </p>
+                                                <p className="text-sm text-foreground leading-relaxed">
+                                                    {selectedRes.decision_reason ?? 'Sem motivo informado.'}
+                                                </p>
+                                            </div>
+                                        )}
+                                        {(selectedRes.canceled_at || selectedRes.cancel_reason) && (
+                                            <div className="p-4 bg-accent/30 rounded-xl border border-border/50">
+                                                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
+                                                    Cancelamento
+                                                    {selectedRes.canceled_at ? ` em ${formatDateTime(selectedRes.canceled_at)}` : ''}
+                                                </p>
+                                                <p className="text-sm text-foreground leading-relaxed">
+                                                    {selectedRes.cancel_reason ?? 'Sem motivo informado.'}
+                                                </p>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                                     <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 flex items-center gap-5 shadow-sm">
@@ -743,7 +837,7 @@ export function Reservations() {
                     <div className="w-[300px] bg-card p-6 shrink-0 overflow-y-auto custom-scrollbar hidden lg:block border-l border-border">
                         <div className="space-y-6">
                             <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-6">
-                                Solicitante
+                                {selectedRes.status === 'blocked' ? 'Bloqueio da área' : 'Solicitante'}
                             </h3>
 
                             <div className="flex items-center gap-3 mb-6">
@@ -756,7 +850,8 @@ export function Reservations() {
                                 </div>
                                 <div>
                                     <p className="font-bold text-sm text-foreground leading-tight mb-1">
-                                        {selectedRes.user?.full_name ?? 'Morador'}
+                                        {selectedRes.user?.full_name ??
+                                            (selectedRes.status === 'blocked' ? 'Síndico' : 'Morador')}
                                     </p>
                                     {selectedRes.unit && (
                                         <span className="inline-block px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
@@ -782,6 +877,66 @@ export function Reservations() {
                     </div>
                 )}
             </div>
+
+            {reasonPrompt && (
+                <>
+                    <div className="fixed inset-0 bg-black/30 z-40" onClick={() => !isActioningPrompt && setReasonPrompt(null)} />
+                    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 pointer-events-none">
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                void submitReasonPrompt();
+                            }}
+                            className="pointer-events-auto bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-6 flex flex-col gap-4"
+                        >
+                            <div>
+                                <h2 className="text-base font-semibold text-foreground">{promptTitle}</h2>
+                                <p className="text-sm text-muted-foreground mt-1">
+                                    {reasonPrompt.reservation.protocol} ·{' '}
+                                    {reasonPrompt.reservation.common_area?.name ?? 'Área removida'}
+                                </p>
+                            </div>
+                            <div className="flex flex-col gap-1.5">
+                                <label htmlFor="reservation-reason" className="text-xs font-medium text-foreground">
+                                    {reasonRequired ? 'Motivo (obrigatório)' : 'Motivo (opcional)'}
+                                </label>
+                                <textarea
+                                    id="reservation-reason"
+                                    value={reasonText}
+                                    onChange={(e) => setReasonText(e.target.value)}
+                                    maxLength={1000}
+                                    autoFocus
+                                    placeholder={
+                                        reasonRequired ? 'Ex.: O salão está em manutenção nessa data.' : 'Ex.: Pedido do morador.'
+                                    }
+                                    className="w-full h-28 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
+                                />
+                                {!promptIsBlock && (
+                                    <p className="text-[11px] text-muted-foreground">O morador recebe o motivo pelo WhatsApp.</p>
+                                )}
+                            </div>
+                            {actionError && <p className="text-xs text-destructive">{actionError}</p>}
+                            <div className="flex items-center gap-3 justify-end pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setReasonPrompt(null)}
+                                    disabled={isActioningPrompt}
+                                    className="px-4 py-2 border border-border text-sm font-medium text-foreground rounded-lg hover:bg-accent transition-colors disabled:opacity-50 cursor-pointer"
+                                >
+                                    Voltar
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={isActioningPrompt || (reasonRequired && !reasonText.trim())}
+                                    className="px-4 py-2 text-sm font-semibold rounded-lg transition-opacity disabled:opacity-50 disabled:cursor-not-allowed text-white bg-destructive hover:opacity-90 cursor-pointer"
+                                >
+                                    {isActioningPrompt ? 'Aguarde...' : promptConfirmLabel}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </>
+            )}
         </div>
     );
 }
