@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Search } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
 import * as reservationService from '../../services/reservationService';
-import type { BackendReservation, ReservationStatus } from '../../services/reservationService';
-import type { BookingRules } from '../../services/commonAreaService';
-import { formatDate } from '../../lib/format';
+import type { BackendReservation, ReservationListMeta, ReservationStatus } from '../../services/reservationService';
+import * as commonAreaService from '../../services/commonAreaService';
+import type { BackendCommonArea, BookingRules } from '../../services/commonAreaService';
+import { formatDate, toLocalDateString } from '../../lib/format';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
+import { Pagination } from '../../components/ui/Pagination';
 
 const STATUS_LABELS: Record<ReservationStatus, string> = {
     pending: 'Aguardando Aprovação',
@@ -102,39 +105,36 @@ function formatTimeRange(startIso: string, endIso: string) {
     return `${fmt(start)} - ${fmt(end)}`;
 }
 
-function sameDay(aIso: string, bIso: string) {
-    return new Date(aIso).toDateString() === new Date(bIso).toDateString();
-}
+const PER_PAGE = 20;
 
-function sortByStartTimeAsc(list: BackendReservation[]) {
-    return [...list].sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
-}
+const STATUS_OPTIONS: ReservationStatus[] = ['pending', 'confirmed', 'denied', 'canceled', 'completed'];
 
-function isSameDateString(iso: string, dateStr: string) {
-    const d = new Date(iso);
-    const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    return local === dateStr;
-}
-
-const EXTRA_STATUS_OPTIONS: { value: ReservationStatus; label: string }[] = [
-    { value: 'confirmed', label: 'Confirmado' },
-    { value: 'denied', label: 'Recusado' },
-    { value: 'canceled', label: 'Cancelado' },
-    { value: 'completed', label: 'Concluído' },
-];
+const selectClass =
+    'px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
 
 export function Reservations() {
     const { activeCondoId } = useCondo();
-    const [items, setItems] = useState<BackendReservation[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [loadError, setLoadError] = useState<string | null>(null);
-    const [refreshToken, setRefreshToken] = useState(0);
+
+    // Listing: every filter, the search, the counters and the pagination come from the API.
     const [activeTab, setActiveTab] = useState<'pending' | 'all'>('pending');
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
     const [filterStatus, setFilterStatus] = useState<ReservationStatus | ''>('');
-    const [filterDate, setFilterDate] = useState('');
+    const [filterCommonArea, setFilterCommonArea] = useState('');
+    const [filterDateFrom, setFilterDateFrom] = useState('');
+    const [filterDateTo, setFilterDateTo] = useState('');
+    const [searchText, setSearchText] = useState('');
+    const search = useDebouncedValue(searchText.trim());
+    const [page, setPage] = useState(1);
+    const [refreshToken, setRefreshToken] = useState(0);
     const filterRef = useRef<HTMLDivElement>(null);
-    const [selectedId, setSelectedId] = useState<string | null>(null);
+
+    const [list, setList] = useState<{ key: string; items: BackendReservation[]; meta: ReservationListMeta } | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [commonAreas, setCommonAreas] = useState<BackendCommonArea[]>([]);
+
+    // Kept apart from the page: stays open when a filter or an action takes it out of the list.
+    const [selectedRes, setSelectedRes] = useState<BackendReservation | null>(null);
+    const [dayList, setDayList] = useState<{ key: string; items: BackendReservation[] } | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const [actioningId, setActioningId] = useState<string | null>(null);
 
@@ -148,74 +148,147 @@ export function Reservations() {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    function handleTabChange(tab: 'pending' | 'all') {
-        setActiveTab(tab);
-        if (tab === 'pending') {
-            setFilterStatus('');
-            setFilterDate('');
-            setFilterPanelOpen(false);
-        }
+    // Another condominium: nothing of the previous one stays on screen.
+    const [listedCondoId, setListedCondoId] = useState(activeCondoId);
+    if (activeCondoId !== listedCondoId) {
+        setListedCondoId(activeCondoId);
+        setList(null);
+        setSelectedRes(null);
+        setFilterCommonArea('');
+        setPage(1);
     }
 
-    const hasExtraFilters = !!filterStatus || !!filterDate;
+    // A new search starts again from the first page.
+    const [searchedFor, setSearchedFor] = useState(search);
+    if (search !== searchedFor) {
+        setSearchedFor(search);
+        setPage(1);
+    }
 
     useEffect(() => {
         if (!activeCondoId) return;
         let cancelled = false;
+        commonAreaService
+            .listCommonAreas(activeCondoId, 100)
+            .then((result) => {
+                if (!cancelled) setCommonAreas(result.items);
+            })
+            .catch(() => {
+                // Only feeds the area filter; the listing still works without it.
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [activeCondoId]);
+
+    const params = useMemo<reservationService.ListReservationsParams>(
+        () => ({
+            status: activeTab === 'pending' ? 'pending' : filterStatus || undefined,
+            commonAreaId: filterCommonArea || undefined,
+            dateFrom: filterDateFrom || undefined,
+            dateTo: filterDateTo || undefined,
+            search: search || undefined,
+            page,
+            perPage: PER_PAGE,
+        }),
+        [activeTab, filterStatus, filterCommonArea, filterDateFrom, filterDateTo, search, page],
+    );
+    const listKey = `${activeCondoId}|${refreshToken}|${JSON.stringify(params)}`;
+
+    useEffect(() => {
+        if (!activeCondoId) return;
+        let cancelled = false;
+        const key = `${activeCondoId}|${refreshToken}|${JSON.stringify(params)}`;
         reservationService
-            .listReservations(activeCondoId, { perPage: 100 })
+            .listReservations(activeCondoId, params)
             .then((result) => {
                 if (cancelled) return;
-                setItems(result.items);
+                setList({ key, ...result });
                 setLoadError(null);
-                setSelectedId((current) => {
-                    if (current) return current;
-                    const pending = sortByStartTimeAsc(result.items.filter((r) => r.status === 'pending'));
-                    return pending[0]?.id ?? result.items[0]?.id ?? null;
+                setSelectedRes((current) => {
+                    if (!current) return result.items[0] ?? null;
+                    return result.items.find((r) => r.id === current.id) ?? current;
                 });
             })
             .catch((err) => {
                 if (cancelled) return;
                 setLoadError(err instanceof ApiError ? err.message : 'Não foi possível carregar as reservas.');
-            })
-            .finally(() => {
-                if (!cancelled) setIsLoading(false);
             });
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId, refreshToken]);
+    }, [activeCondoId, params, refreshToken]);
 
-    let baseItems = activeTab === 'pending' ? items.filter((r) => r.status === 'pending') : items;
-    if (activeTab === 'all') {
-        if (filterStatus) baseItems = baseItems.filter((r) => r.status === filterStatus);
-        if (filterDate) baseItems = baseItems.filter((r) => isSameDateString(r.start_time, filterDate));
-    }
-    const filteredItems = sortByStartTimeAsc(baseItems);
-    const selectedRes = items.find((r) => r.id === selectedId) ?? null;
-    const otherSameDay = selectedRes
-        ? items.filter(
-              (r) =>
-                  r.id !== selectedRes.id &&
-                  r.common_area_id === selectedRes.common_area_id &&
-                  sameDay(r.start_time, selectedRes.start_time),
-          )
-        : [];
+    // The day of the selected reservation in its area, asked to the API (it may
+    // not be on the current page). A day holds few reservations.
+    const selectedId = selectedRes?.id ?? null;
+    const dayAreaId = selectedRes?.common_area_id ?? null;
+    const day = selectedRes ? toLocalDateString(selectedRes.start_time) : null;
+    const dayKey = `${dayAreaId}|${day}|${refreshToken}`;
+
+    useEffect(() => {
+        if (!activeCondoId || !dayAreaId || !day) return;
+        let cancelled = false;
+        const key = `${dayAreaId}|${day}|${refreshToken}`;
+        reservationService
+            .listReservations(activeCondoId, { commonAreaId: dayAreaId, dateFrom: day, dateTo: day, perPage: 100 })
+            .then((result) => {
+                if (!cancelled) setDayList({ key, items: result.items });
+            })
+            .catch(() => {
+                if (!cancelled) setDayList({ key, items: [] });
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [activeCondoId, dayAreaId, day, refreshToken]);
+
+    const items = list?.items ?? [];
+    const meta = list?.meta ?? null;
+    const counts = meta?.counts;
+    const totalCount = counts ? STATUS_OPTIONS.reduce((sum, s) => sum + (counts[s] ?? 0), 0) : 0;
+    const isFetching = list?.key !== listKey && !loadError;
+    const hasExtraFilters = !!filterStatus || !!filterCommonArea || !!filterDateFrom || !!filterDateTo;
+
+    const dayItems = dayList?.key === dayKey ? dayList.items : [];
     const dayReservations = selectedRes
-        ? items.filter(
-              (r) => r.common_area_id === selectedRes.common_area_id && sameDay(r.start_time, selectedRes.start_time),
+        ? [selectedRes, ...dayItems.filter((r) => r.id !== selectedRes.id)].sort(
+              (a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime(),
           )
         : [];
+    const otherSameDay = dayReservations.filter((r) => r.id !== selectedId);
     const timelineRange = selectedRes ? timelineBounds(selectedRes.common_area?.booking_rules) : null;
     const timeMarks =
         selectedRes && timelineRange ? buildTimeMarks(dayReservations, selectedRes.id, timelineRange) : [];
+
+    function changeFilter<T>(setter: (value: T) => void) {
+        return (value: T) => {
+            setter(value);
+            setPage(1);
+        };
+    }
+
+    function handleTabChange(tab: 'pending' | 'all') {
+        setActiveTab(tab);
+        setFilterStatus('');
+        setPage(1);
+    }
+
+    function clearFilters() {
+        setFilterStatus('');
+        setFilterCommonArea('');
+        setFilterDateFrom('');
+        setFilterDateTo('');
+        setPage(1);
+    }
 
     async function handleAction(reservation: BackendReservation, status: Exclude<ReservationStatus, 'pending'>) {
         if (!activeCondoId) return;
         setActioningId(reservation.id);
         setActionError(null);
         try {
-            await reservationService.updateReservationStatus(activeCondoId, reservation.id, status);
+            const updated = await reservationService.updateReservationStatus(activeCondoId, reservation.id, status);
+            setSelectedRes(updated);
             setRefreshToken((t) => t + 1);
         } catch (err) {
             setActionError(err instanceof ApiError ? err.message : 'Não foi possível atualizar a reserva.');
@@ -244,10 +317,9 @@ export function Reservations() {
                             <h3 className="font-bold text-xl text-foreground">Reservas</h3>
                             <div className="relative" ref={filterRef}>
                                 <button
-                                    onClick={() => activeTab === 'all' && setFilterPanelOpen((v) => !v)}
-                                    disabled={activeTab !== 'all'}
-                                    title={activeTab === 'all' ? 'Filtrar' : 'Filtros disponíveis na aba Todos'}
-                                    className="relative text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                    onClick={() => setFilterPanelOpen((v) => !v)}
+                                    title="Filtrar"
+                                    className="relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                                 >
                                     <Filter size={20} strokeWidth={1.5} />
                                     {hasExtraFilters && (
@@ -255,8 +327,8 @@ export function Reservations() {
                                     )}
                                 </button>
 
-                                {filterPanelOpen && activeTab === 'all' && (
-                                    <div className="absolute right-0 top-full mt-2 w-64 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
+                                {filterPanelOpen && (
+                                    <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
                                         <div className="flex items-center justify-between">
                                             <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                                                 Filtros
@@ -269,38 +341,66 @@ export function Reservations() {
                                             </button>
                                         </div>
 
+                                        {activeTab === 'all' && (
+                                            <div className="flex flex-col gap-1.5">
+                                                <label className="text-xs font-medium text-foreground">Status</label>
+                                                <select
+                                                    value={filterStatus}
+                                                    onChange={(e) => changeFilter(setFilterStatus)(e.target.value as ReservationStatus | '')}
+                                                    className={selectClass}
+                                                >
+                                                    <option value="">Todos os status</option>
+                                                    {STATUS_OPTIONS.map((s) => (
+                                                        <option key={s} value={s}>
+                                                            {STATUS_LABELS[s]}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        )}
+
                                         <div className="flex flex-col gap-1.5">
-                                            <label className="text-xs font-medium text-foreground">Status</label>
+                                            <label className="text-xs font-medium text-foreground">Área comum</label>
                                             <select
-                                                value={filterStatus}
-                                                onChange={(e) => setFilterStatus(e.target.value as ReservationStatus | '')}
-                                                className="px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
+                                                value={filterCommonArea}
+                                                onChange={(e) => changeFilter(setFilterCommonArea)(e.target.value)}
+                                                className={selectClass}
                                             >
-                                                <option value="">Todos os status</option>
-                                                {EXTRA_STATUS_OPTIONS.map((opt) => (
-                                                    <option key={opt.value} value={opt.value}>
-                                                        {opt.label}
+                                                <option value="">Todas as áreas</option>
+                                                {commonAreas.map((area) => (
+                                                    <option key={area.id} value={area.id}>
+                                                        {area.name}
                                                     </option>
                                                 ))}
                                             </select>
                                         </div>
 
-                                        <div className="flex flex-col gap-1.5">
-                                            <label className="text-xs font-medium text-foreground">Dia</label>
-                                            <input
-                                                type="date"
-                                                value={filterDate}
-                                                onChange={(e) => setFilterDate(e.target.value)}
-                                                className="px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
-                                            />
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <div className="flex flex-col gap-1.5">
+                                                <label className="text-xs font-medium text-foreground">De</label>
+                                                <input
+                                                    type="date"
+                                                    value={filterDateFrom}
+                                                    max={filterDateTo || undefined}
+                                                    onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
+                                                    className={selectClass}
+                                                />
+                                            </div>
+                                            <div className="flex flex-col gap-1.5">
+                                                <label className="text-xs font-medium text-foreground">Até</label>
+                                                <input
+                                                    type="date"
+                                                    value={filterDateTo}
+                                                    min={filterDateFrom || undefined}
+                                                    onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
+                                                    className={selectClass}
+                                                />
+                                            </div>
                                         </div>
 
                                         {hasExtraFilters && (
                                             <button
-                                                onClick={() => {
-                                                    setFilterStatus('');
-                                                    setFilterDate('');
-                                                }}
+                                                onClick={clearFilters}
                                                 className="text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
                                             >
                                                 Limpar filtros
@@ -316,28 +416,44 @@ export function Reservations() {
                                 value={activeTab}
                                 onChange={handleTabChange}
                                 options={[
-                                    { value: 'pending', label: 'Pendentes', count: items.filter((r) => r.status === 'pending').length },
-                                    { value: 'all', label: 'Todos', count: items.length },
+                                    { value: 'pending', label: 'Pendentes', count: counts?.pending ?? 0 },
+                                    { value: 'all', label: 'Todos', count: totalCount },
                                 ]}
                             />
                         </div>
 
-                        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar -mx-4 md:-mx-6">
-                            {isLoading ? (
+                        <div className="relative mb-4">
+                            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                            <input
+                                type="text"
+                                value={searchText}
+                                onChange={(e) => setSearchText(e.target.value)}
+                                placeholder="Buscar por protocolo (RS-17) ou unidade..."
+                                className="w-full pl-9 pr-4 py-2 bg-accent/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-brand placeholder:text-muted-foreground"
+                            />
+                        </div>
+
+                        <div
+                            className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar -mx-4 md:-mx-6 transition-opacity ${isFetching && list ? 'opacity-60' : ''}`}
+                        >
+                            {!list && !loadError ? (
                                 <p className="px-4 md:px-6 text-sm text-muted-foreground">Carregando...</p>
-                            ) : filteredItems.length === 0 ? (
+                            ) : items.length === 0 ? (
                                 <p className="px-4 md:px-6 text-sm text-muted-foreground">Nenhuma reserva encontrada.</p>
                             ) : (
-                                filteredItems.map((res) => (
+                                items.map((res) => (
                                     <div
                                         key={res.id}
-                                        onClick={() => setSelectedId(res.id)}
+                                        onClick={() => setSelectedRes(res)}
                                         className={`p-4 md:p-6 cursor-pointer transition-colors border-b border-border relative
                                             ${selectedId === res.id ? 'bg-background border-l-[3px] border-l-brand' : 'bg-card hover:bg-accent/20 border-l-[3px] border-l-transparent'}
                                         `}
                                     >
                                         <div className="flex justify-between items-start mb-3">
-                                            <StatusBadge status={res.status} />
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                <span className="text-xs font-black text-foreground">{res.protocol}</span>
+                                                <StatusBadge status={res.status} />
+                                            </div>
                                             <span className="text-[11px] text-muted-foreground font-medium">
                                                 {formatDate(res.created_at)}
                                             </span>
@@ -358,6 +474,12 @@ export function Reservations() {
                                 ))
                             )}
                         </div>
+
+                        {meta && (
+                            <div className="-mx-4 md:-mx-6 -mb-4 md:-mb-6">
+                                <Pagination page={meta.current_page} lastPage={meta.last_page} total={meta.total} onChange={setPage} />
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -368,7 +490,7 @@ export function Reservations() {
                 `}
                 >
                     <button
-                        onClick={() => setSelectedId(null)}
+                        onClick={() => setSelectedRes(null)}
                         className="lg:hidden absolute top-4 left-4 p-2 cursor-pointer text-brand font-bold flex items-center gap-1 z-20"
                     >
                         &lsaquo; Voltar
@@ -379,6 +501,7 @@ export function Reservations() {
                             <div className="w-full">
                                 <div className="flex flex-col md:flex-row md:items-start justify-between mb-10 gap-6">
                                     <div>
+                                        <span className="block font-black text-foreground text-sm mb-2">{selectedRes.protocol}</span>
                                         <h1 className="text-3xl font-black text-foreground mb-4 tracking-tight">
                                             {selectedRes.common_area?.name ?? 'Área removida'}
                                         </h1>

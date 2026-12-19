@@ -5,6 +5,9 @@ export type ReservationStatus = 'pending' | 'confirmed' | 'canceled' | 'complete
 
 export interface BackendReservation {
   id: string;
+  number: number;
+  /** "RS-17": the number the resident sees on WhatsApp. */
+  protocol: string;
   condominium_id: string;
   common_area_id: string;
   common_area: { id: string; name: string; capacity: number | null; booking_rules: BookingRules | null } | null;
@@ -27,10 +30,14 @@ interface PaginationMeta {
   total: number;
 }
 
+export interface ReservationListMeta extends PaginationMeta {
+  /** Reservations per status with every other filter applied. */
+  counts: Record<ReservationStatus, number>;
+}
+
 interface ReservationListResponse {
-  status_code: number;
   data: BackendReservation[];
-  meta: PaginationMeta;
+  meta: ReservationListMeta;
 }
 
 interface ReservationResponse {
@@ -41,6 +48,11 @@ interface ReservationResponse {
 export interface ListReservationsParams {
   status?: ReservationStatus;
   commonAreaId?: string;
+  /** Days of the reservation (YYYY-MM-DD) in the condominium's time zone, both inclusive. */
+  dateFrom?: string;
+  dateTo?: string;
+  /** Protocol ("RS-17", "17") or unit number. */
+  search?: string;
   page?: number;
   perPage?: number;
 }
@@ -49,6 +61,9 @@ function toQueryString(params: ListReservationsParams) {
   const query = new URLSearchParams();
   if (params.status) query.set('status', params.status);
   if (params.commonAreaId) query.set('common_area_id', params.commonAreaId);
+  if (params.dateFrom) query.set('date_from', params.dateFrom);
+  if (params.dateTo) query.set('date_to', params.dateTo);
+  if (params.search?.trim()) query.set('search', params.search.trim());
   query.set('per_page', String(params.perPage ?? 20));
   if (params.page) query.set('page', String(params.page));
   return query.toString();
