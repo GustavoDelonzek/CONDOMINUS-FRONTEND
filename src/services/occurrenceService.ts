@@ -2,6 +2,16 @@ import { apiRequest } from './apiClient';
 
 export type OccurrenceStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
 export type OccurrencePriority = 'low' | 'medium' | 'high';
+export type OccurrenceCategory =
+  | 'maintenance'
+  | 'cleaning'
+  | 'noise'
+  | 'security'
+  | 'leak'
+  | 'common_areas'
+  | 'service'
+  | 'other';
+export type OccurrenceSort = 'newest' | 'oldest';
 
 export interface OccurrenceMedia {
   id: string;
@@ -12,13 +22,24 @@ export interface OccurrenceMedia {
 
 export interface BackendOccurrence {
   id: string;
+  number: number;
+  /** "OC-42": the number the resident sees on WhatsApp. */
+  protocol: string;
   condominium_id: string;
-  category: string;
+  category: OccurrenceCategory;
+  category_label: string;
+  title: string | null;
+  channel: string | null;
   description: string | null;
   status: OccurrenceStatus;
   priority: OccurrencePriority;
+  /** Statuses the panel may move to; the rule lives in the backend. */
+  allowed_transitions: OccurrenceStatus[];
   admin_response: string | null;
   responded_at: string | null;
+  first_response_at: string | null;
+  resolved_at: string | null;
+  closed_at: string | null;
   unit_id: string;
   unit: { id: string; number: string; floor: string | null; block: { id: string; name: string } | null } | null;
   user_id: string;
@@ -28,6 +49,28 @@ export interface BackendOccurrence {
   updated_at: string;
 }
 
+export type OccurrenceEventType =
+  | 'created'
+  | 'status_changed'
+  | 'public_reply'
+  | 'internal_note'
+  | 'resident_info'
+  | 'attachment_added'
+  | 'notification_sent'
+  | 'notification_failed';
+
+export interface OccurrenceEvent {
+  id: string;
+  occurrence_id: string;
+  type: OccurrenceEventType;
+  visibility: 'public' | 'internal';
+  actor_type: 'resident' | 'syndic' | 'system';
+  actor: { id: string; full_name: string } | null;
+  body: string | null;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
 interface PaginationMeta {
   current_page: number;
   last_page: number;
@@ -35,20 +78,38 @@ interface PaginationMeta {
   total: number;
 }
 
+export interface OccurrenceListMeta extends PaginationMeta {
+  /** Occurrences per status with every other filter applied. */
+  counts: Record<OccurrenceStatus, number>;
+}
+
 interface OccurrenceListResponse {
-  status_code: number;
   data: BackendOccurrence[];
-  meta: PaginationMeta;
+  meta: OccurrenceListMeta;
 }
 
 interface OccurrenceResponse {
-  status_code: number;
   data: BackendOccurrence;
+}
+
+interface OccurrenceEventListResponse {
+  data: OccurrenceEvent[];
+}
+
+interface OccurrenceEventResponse {
+  data: OccurrenceEvent;
 }
 
 export interface ListOccurrencesParams {
   status?: OccurrenceStatus;
   priority?: OccurrencePriority;
+  category?: OccurrenceCategory;
+  /** Days (YYYY-MM-DD) in the condominium's time zone, both inclusive. */
+  dateFrom?: string;
+  dateTo?: string;
+  /** Protocol ("OC-42", "42") or text in the title/description. */
+  search?: string;
+  sort?: OccurrenceSort;
   page?: number;
   perPage?: number;
 }
@@ -60,10 +121,21 @@ export interface UpdateOccurrencePayload {
   notify_resident?: boolean;
 }
 
+export interface CreateOccurrenceEventPayload {
+  type: 'public_reply' | 'internal_note';
+  body: string;
+  notify_resident?: boolean;
+}
+
 function toQueryString(params: ListOccurrencesParams) {
   const query = new URLSearchParams();
   if (params.status) query.set('status', params.status);
   if (params.priority) query.set('priority', params.priority);
+  if (params.category) query.set('category', params.category);
+  if (params.dateFrom) query.set('date_from', params.dateFrom);
+  if (params.dateTo) query.set('date_to', params.dateTo);
+  if (params.search?.trim()) query.set('search', params.search.trim());
+  if (params.sort) query.set('sort', params.sort);
   query.set('per_page', String(params.perPage ?? 20));
   if (params.page) query.set('page', String(params.page));
   return query.toString();
@@ -79,6 +151,24 @@ export async function listOccurrences(condominiumId: string, params: ListOccurre
 export async function updateOccurrence(condominiumId: string, id: string, payload: UpdateOccurrencePayload) {
   const response = await apiRequest<OccurrenceResponse>(`/v1/occurrences/${id}`, {
     method: 'PATCH',
+    body: payload,
+    condoId: condominiumId,
+  });
+  return response.data;
+}
+
+/** Timeline of the occurrence, oldest first, internal notes included. */
+export async function listOccurrenceEvents(condominiumId: string, id: string) {
+  const response = await apiRequest<OccurrenceEventListResponse>(`/v1/occurrences/${id}/events`, {
+    condoId: condominiumId,
+  });
+  return response.data;
+}
+
+/** Public reply (the resident is told by default) or internal note. */
+export async function createOccurrenceEvent(condominiumId: string, id: string, payload: CreateOccurrenceEventPayload) {
+  const response = await apiRequest<OccurrenceEventResponse>(`/v1/occurrences/${id}/events`, {
+    method: 'POST',
     body: payload,
     condoId: condominiumId,
   });

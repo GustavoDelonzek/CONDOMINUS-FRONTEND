@@ -1,17 +1,54 @@
-import { useEffect, useRef, useState } from 'react';
-import { Search, Filter, Phone, Mail, Clock, Image as ImageIcon, Video, Music, FileText, X, Tag, MapPin, MessageSquare } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+    Search,
+    Filter,
+    Phone,
+    Mail,
+    Clock,
+    Image as ImageIcon,
+    Video,
+    Music,
+    FileText,
+    X,
+    Tag,
+    MapPin,
+    MessageSquare,
+    RefreshCw,
+    Lock,
+    Send,
+    AlertTriangle,
+} from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
 import * as occurrenceService from '../../services/occurrenceService';
-import type { BackendOccurrence, OccurrenceStatus, OccurrencePriority } from '../../services/occurrenceService';
-import { formatDate } from '../../lib/format';
+import type {
+    BackendOccurrence,
+    OccurrenceCategory,
+    OccurrenceEvent,
+    OccurrenceListMeta,
+    OccurrenceSort,
+    OccurrenceStatus,
+    OccurrencePriority,
+} from '../../services/occurrenceService';
+import { formatAge, formatDate, formatDateTime } from '../../lib/format';
 import { initialsFor, colorFor } from '../../lib/avatar';
+import { useDebouncedValue, useNow } from '../../hooks/useDebouncedValue';
 import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
+import { Pagination } from '../../components/ui/Pagination';
+
+const PER_PAGE = 20;
+
+/**
+ * Hours an open occurrence may wait for the first answer before the inbox
+ * highlights it (pesquisa-2, §4). Fixed for now: the API does not expose a
+ * per-condominium limit yet.
+ */
+const FIRST_RESPONSE_LIMIT_HOURS = 48;
 
 const STATUS_LABELS: Record<OccurrenceStatus, string> = {
     open: 'Aberta',
-    in_progress: 'Em Andamento',
+    in_progress: 'Em andamento',
     resolved: 'Resolvida',
     closed: 'Encerrada',
 };
@@ -35,21 +72,45 @@ const PRIORITY_STYLES: Record<OccurrencePriority, string> = {
     high: 'bg-red-50 text-red-500 border border-red-500/20',
 };
 
-const ALLOWED_TRANSITIONS: Record<OccurrenceStatus, OccurrenceStatus[]> = {
-    open: ['open', 'in_progress', 'resolved', 'closed'],
-    in_progress: ['in_progress', 'resolved', 'closed'],
-    resolved: ['closed'],
-    closed: [],
+/** Same fixed list as the backend (OccurrenceCategory). */
+const CATEGORY_LABELS: Record<OccurrenceCategory, string> = {
+    maintenance: 'Manutenção',
+    cleaning: 'Limpeza',
+    noise: 'Barulho',
+    security: 'Segurança',
+    leak: 'Vazamento',
+    common_areas: 'Áreas comuns',
+    service: 'Atendimento',
+    other: 'Outros',
 };
 
-const STATUS_FILTER_OPTIONS: { value: OccurrenceStatus; label: string }[] = [
-    { value: 'open', label: 'Aberta' },
-    { value: 'in_progress', label: 'Em Andamento' },
-    { value: 'resolved', label: 'Resolvida' },
-    { value: 'closed', label: 'Encerrada' },
-];
-
+const STATUS_OPTIONS: OccurrenceStatus[] = ['open', 'in_progress', 'resolved', 'closed'];
 const PRIORITY_OPTIONS: OccurrencePriority[] = ['low', 'medium', 'high'];
+const CATEGORY_OPTIONS = Object.keys(CATEGORY_LABELS) as OccurrenceCategory[];
+
+const CHANNEL_LABELS: Record<string, string> = {
+    whatsapp: 'WhatsApp',
+    panel: 'painel',
+};
+
+const NOTIFICATION_FAILURE_REASONS: Record<string, string> = {
+    no_recipient: 'morador sem telefone cadastrado',
+    no_instance: 'condomínio sem WhatsApp conectado',
+    send_failed: 'o WhatsApp não aceitou a mensagem',
+};
+
+type InboxTab = 'open' | 'in_progress' | 'all';
+type ComposerMode = 'public_reply' | 'internal_note';
+
+const TAB_DEFAULT_SORT: Record<InboxTab, OccurrenceSort> = {
+    // The queue tabs show the oldest first; "Todas" the newest.
+    open: 'oldest',
+    in_progress: 'oldest',
+    all: 'newest',
+};
+
+const selectClass =
+    'px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
 
 function StatusBadge({ status }: { status: OccurrenceStatus }) {
     return (
@@ -91,39 +152,141 @@ function MediaIcon({ type }: { type: BackendOccurrence['occurrence_media'][numbe
     return <ImageIcon size={24} />;
 }
 
-function sortByCreatedAtAsc(list: BackendOccurrence[]) {
-    return [...list].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-}
-
-function sortByCreatedAtDesc(list: BackendOccurrence[]) {
-    return [...list].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-}
-
 function unitLabel(occ: BackendOccurrence) {
     if (!occ.unit) return '—';
     const block = occ.unit.block?.name ? `${occ.unit.block.name} · ` : '';
     return `${block}Apt ${occ.unit.number}`;
 }
 
+function occurrenceHeading(occ: BackendOccurrence) {
+    return occ.title ?? occ.category_label;
+}
+
+/** Still waiting for the first answer past the limit. */
+function isOverdue(occ: BackendOccurrence, now: number) {
+    if (occ.first_response_at || (occ.status !== 'open' && occ.status !== 'in_progress')) return false;
+    return now - new Date(occ.created_at).getTime() > FIRST_RESPONSE_LIMIT_HOURS * 3_600_000;
+}
+
+function statusLabel(value: unknown) {
+    return typeof value === 'string' && value in STATUS_LABELS ? STATUS_LABELS[value as OccurrenceStatus] : String(value);
+}
+
+function describeEvent(event: OccurrenceEvent, occ: BackendOccurrence): { title: string; detail: string | null } {
+    const who = event.actor?.full_name;
+    switch (event.type) {
+        case 'created': {
+            const channel = typeof event.payload.channel === 'string' ? event.payload.channel : null;
+            const via = channel ? ` via ${CHANNEL_LABELS[channel] ?? channel}` : '';
+            return {
+                title: 'Ocorrência registrada',
+                detail: `Registrada${via} por ${who ?? occ.user?.full_name ?? 'morador'}.`,
+            };
+        }
+        case 'status_changed':
+            return {
+                title: `Status: ${statusLabel(event.payload.from)} → ${statusLabel(event.payload.to)}${event.payload.reopened ? ' (reaberta)' : ''}`,
+                detail: who ? `Por ${who}.` : null,
+            };
+        case 'public_reply':
+            return { title: `Resposta ao morador${who ? ` · ${who}` : ''}`, detail: event.body };
+        case 'internal_note':
+            return { title: `Nota interna${who ? ` · ${who}` : ''}`, detail: event.body };
+        case 'resident_info':
+            return { title: 'Informação do morador', detail: event.body };
+        case 'attachment_added':
+            return { title: 'Anexo adicionado', detail: event.body };
+        case 'notification_sent':
+            return { title: 'Morador notificado via WhatsApp', detail: null };
+        case 'notification_failed': {
+            const reason = typeof event.payload.reason === 'string' ? event.payload.reason : '';
+            return {
+                title: 'Falha ao notificar o morador',
+                detail: NOTIFICATION_FAILURE_REASONS[reason] ?? (typeof event.payload.error === 'string' ? event.payload.error : null),
+            };
+        }
+        default:
+            return { title: event.type, detail: event.body };
+    }
+}
+
+const EVENT_DOT_STYLES: Partial<Record<OccurrenceEvent['type'], string>> = {
+    internal_note: 'bg-amber-100 text-amber-500',
+    notification_sent: 'bg-emerald-100 text-emerald-500',
+    notification_failed: 'bg-red-100 text-red-500',
+    resident_info: 'bg-sky-100 text-sky-500',
+};
+
+function TimelineItem({ event, occurrence }: { event: OccurrenceEvent; occurrence: BackendOccurrence }) {
+    const { title, detail } = describeEvent(event, occurrence);
+    const isInternal = event.visibility === 'internal';
+
+    return (
+        <li className="flex items-start gap-4">
+            <div
+                className={`flex items-center justify-center w-6 h-6 rounded-full shrink-0 mt-0.5 ${EVENT_DOT_STYLES[event.type] ?? 'bg-brand/10 text-brand'}`}
+            >
+                <div className="w-2 h-2 rounded-full bg-current" />
+            </div>
+            <div
+                className={`flex-1 min-w-0 ${isInternal ? 'bg-amber-50 border border-amber-200 rounded-lg px-3 py-2' : ''}`}
+            >
+                <div className="flex justify-between items-start gap-4">
+                    <h4 className="font-bold text-sm text-foreground flex items-center gap-1.5">
+                        {isInternal && <Lock size={12} className="text-amber-500 shrink-0" />}
+                        {title}
+                    </h4>
+                    <span className="text-[10px] font-medium text-muted-foreground whitespace-nowrap">
+                        {formatDateTime(event.created_at)}
+                    </span>
+                </div>
+                {detail && <p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap break-words">{detail}</p>}
+            </div>
+        </li>
+    );
+}
+
 export function TicketsInbox() {
     const { activeCondoId } = useCondo();
-    const [items, setItems] = useState<BackendOccurrence[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [loadError, setLoadError] = useState<string | null>(null);
-    const [refreshToken, setRefreshToken] = useState(0);
-    const [activeTab, setActiveTab] = useState<'open' | 'in_progress' | 'all'>('open');
+    const now = useNow();
+
+    // Listing: every filter, the search, the counters and the pagination come from the API.
+    const [activeTab, setActiveTab] = useState<InboxTab>('open');
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
     const [filterStatus, setFilterStatus] = useState<OccurrenceStatus | ''>('');
     const [filterPriority, setFilterPriority] = useState<OccurrencePriority | ''>('');
+    const [filterCategory, setFilterCategory] = useState<OccurrenceCategory | ''>('');
+    const [filterDateFrom, setFilterDateFrom] = useState('');
+    const [filterDateTo, setFilterDateTo] = useState('');
+    const [sort, setSort] = useState<OccurrenceSort>(TAB_DEFAULT_SORT.open);
     const [searchText, setSearchText] = useState('');
+    const search = useDebouncedValue(searchText.trim());
+    const [page, setPage] = useState(1);
+    const [refreshToken, setRefreshToken] = useState(0);
     const filterRef = useRef<HTMLDivElement>(null);
-    const [selectedId, setSelectedId] = useState<string | null>(null);
-    const [respondDrawerOpen, setRespondDrawerOpen] = useState(false);
 
+    const [list, setList] = useState<{ key: string; items: BackendOccurrence[]; meta: OccurrenceListMeta } | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
+
+    // The selected occurrence is kept apart from the page: it stays open when a
+    // filter or a status change takes it out of the current list.
+    const [selected, setSelected] = useState<BackendOccurrence | null>(null);
+
+    const [events, setEvents] = useState<{ key: string; items: OccurrenceEvent[] } | null>(null);
+    const [eventsError, setEventsError] = useState<{ key: string; message: string } | null>(null);
+    const [eventsToken, setEventsToken] = useState(0);
+
+    const [composerMode, setComposerMode] = useState<ComposerMode>('public_reply');
+    const [composerText, setComposerText] = useState('');
+    const [notifyOnReply, setNotifyOnReply] = useState(true);
+    const [isSending, setIsSending] = useState(false);
+    const [sendError, setSendError] = useState<string | null>(null);
+
+    const [statusDrawerOpen, setStatusDrawerOpen] = useState(false);
     const [pendingStatus, setPendingStatus] = useState<OccurrenceStatus>('open');
     const [pendingPriority, setPendingPriority] = useState<OccurrencePriority>('medium');
-    const [responseText, setResponseText] = useState('');
-    const [notifyResident, setNotifyResident] = useState(false);
+    const [statusMessage, setStatusMessage] = useState('');
+    const [notifyOnStatus, setNotifyOnStatus] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -137,101 +300,187 @@ export function TicketsInbox() {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    function handleTabChange(tab: 'open' | 'in_progress' | 'all') {
-        setActiveTab(tab);
-        if (tab !== 'all') {
-            setFilterStatus('');
-            setFilterPriority('');
-            setFilterPanelOpen(false);
-        }
+    // Another condominium: nothing of the previous one stays on screen.
+    const [listedCondoId, setListedCondoId] = useState(activeCondoId);
+    if (activeCondoId !== listedCondoId) {
+        setListedCondoId(activeCondoId);
+        setList(null);
+        setSelected(null);
+        setPage(1);
     }
 
-    const hasExtraFilters = !!filterStatus || !!filterPriority;
+    // A new search starts again from the first page.
+    const [searchedFor, setSearchedFor] = useState(search);
+    if (search !== searchedFor) {
+        setSearchedFor(search);
+        setPage(1);
+    }
+
+    const params = useMemo<occurrenceService.ListOccurrencesParams>(
+        () => ({
+            status: activeTab === 'all' ? filterStatus || undefined : activeTab,
+            priority: filterPriority || undefined,
+            category: filterCategory || undefined,
+            dateFrom: filterDateFrom || undefined,
+            dateTo: filterDateTo || undefined,
+            search: search || undefined,
+            sort,
+            page,
+            perPage: PER_PAGE,
+        }),
+        [activeTab, filterStatus, filterPriority, filterCategory, filterDateFrom, filterDateTo, search, sort, page],
+    );
+    const listKey = `${activeCondoId}|${refreshToken}|${JSON.stringify(params)}`;
 
     useEffect(() => {
         if (!activeCondoId) return;
         let cancelled = false;
+        const key = `${activeCondoId}|${refreshToken}|${JSON.stringify(params)}`;
         occurrenceService
-            .listOccurrences(activeCondoId, { perPage: 100 })
+            .listOccurrences(activeCondoId, params)
             .then((result) => {
                 if (cancelled) return;
-                setItems(result.items);
+                setList({ key, ...result });
                 setLoadError(null);
-                setSelectedId((current) => {
-                    if (current) return current;
-                    const open = sortByCreatedAtAsc(
-                        result.items.filter((o) => o.status === 'open' || o.status === 'in_progress'),
-                    );
-                    return open[0]?.id ?? result.items[0]?.id ?? null;
+                setSelected((current) => {
+                    if (!current) return result.items[0] ?? null;
+                    return result.items.find((o) => o.id === current.id) ?? current;
                 });
             })
             .catch((err) => {
                 if (cancelled) return;
                 setLoadError(err instanceof ApiError ? err.message : 'Não foi possível carregar as ocorrências.');
-            })
-            .finally(() => {
-                if (!cancelled) setIsLoading(false);
             });
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId, refreshToken]);
+    }, [activeCondoId, params, refreshToken]);
 
-    const selected = items.find((o) => o.id === selectedId) ?? null;
+    const selectedId = selected?.id ?? null;
+    const eventsKey = `${selectedId}|${eventsToken}`;
 
-    // Reset the edit form only when the selected occurrence changes (not when the
-    // list is refetched), adjusting state during render instead of in an effect.
-    const [syncedSelectedId, setSyncedSelectedId] = useState<string | undefined>(undefined);
-    if (selected?.id !== syncedSelectedId) {
-        setSyncedSelectedId(selected?.id);
-        if (selected) {
-            setPendingStatus(selected.status);
-            setPendingPriority(selected.priority);
-            setResponseText(selected.admin_response ?? '');
-            setNotifyResident(false);
-            setSaveError(null);
+    useEffect(() => {
+        if (!activeCondoId || !selectedId) return;
+        let cancelled = false;
+        const key = `${selectedId}|${eventsToken}`;
+        occurrenceService
+            .listOccurrenceEvents(activeCondoId, selectedId)
+            .then((items) => {
+                if (!cancelled) setEvents({ key, items });
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                setEventsError({
+                    key,
+                    message: err instanceof ApiError ? err.message : 'Não foi possível carregar o histórico.',
+                });
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [activeCondoId, selectedId, eventsToken]);
+
+    // Reset the reply box only when another occurrence is selected (not when
+    // the list is refetched), adjusting state during render instead of in an effect.
+    const [syncedSelectedId, setSyncedSelectedId] = useState<string | null>(null);
+    if (selectedId !== syncedSelectedId) {
+        setSyncedSelectedId(selectedId);
+        setComposerMode('public_reply');
+        setComposerText('');
+        setNotifyOnReply(true);
+        setSendError(null);
+        setSaveError(null);
+        setStatusDrawerOpen(false);
+    }
+
+    const items = list?.items ?? [];
+    const meta = list?.meta ?? null;
+    const isFetching = list?.key !== listKey && !loadError;
+    const counts = meta?.counts;
+    const totalCount = counts ? STATUS_OPTIONS.reduce((sum, s) => sum + (counts[s] ?? 0), 0) : 0;
+    const hasExtraFilters =
+        !!filterStatus || !!filterPriority || !!filterCategory || !!filterDateFrom || !!filterDateTo;
+
+    const isClosed = selected?.status === 'closed';
+    const effectiveMode: ComposerMode = isClosed ? 'internal_note' : composerMode;
+    const timeline = events?.key === eventsKey ? events.items : null;
+    const timelineError = eventsError?.key === eventsKey ? eventsError.message : null;
+    const statusChoices: OccurrenceStatus[] = selected ? [selected.status, ...selected.allowed_transitions] : [];
+    const hasPhone = !!selected?.user?.phone_number;
+
+    function changeFilter<T>(setter: (value: T) => void) {
+        return (value: T) => {
+            setter(value);
+            setPage(1);
+        };
+    }
+
+    function handleTabChange(tab: InboxTab) {
+        setActiveTab(tab);
+        setSort(TAB_DEFAULT_SORT[tab]);
+        setFilterStatus('');
+        setPage(1);
+    }
+
+    function clearFilters() {
+        setFilterStatus('');
+        setFilterPriority('');
+        setFilterCategory('');
+        setFilterDateFrom('');
+        setFilterDateTo('');
+        setPage(1);
+    }
+
+    function refreshAll() {
+        setRefreshToken((t) => t + 1);
+        setEventsToken((t) => t + 1);
+    }
+
+    async function handleSend() {
+        if (!activeCondoId || !selected || !composerText.trim()) return;
+        setIsSending(true);
+        setSendError(null);
+        try {
+            await occurrenceService.createOccurrenceEvent(activeCondoId, selected.id, {
+                type: effectiveMode,
+                body: composerText.trim(),
+                ...(effectiveMode === 'public_reply' ? { notify_resident: notifyOnReply } : {}),
+            });
+            setComposerText('');
+            setNotifyOnReply(true);
+            // A public reply changes first_response_at/admin_response on the occurrence.
+            refreshAll();
+        } catch (err) {
+            setSendError(err instanceof ApiError ? err.message : 'Não foi possível registrar a mensagem.');
+        } finally {
+            setIsSending(false);
         }
     }
 
-    let baseItems = activeTab === 'all' ? items : items.filter((o) => o.status === activeTab);
-    if (activeTab === 'all') {
-        if (filterStatus) baseItems = baseItems.filter((o) => o.status === filterStatus);
-        if (filterPriority) baseItems = baseItems.filter((o) => o.priority === filterPriority);
-    }
-    if (searchText.trim()) {
-        const q = searchText.trim().toLowerCase();
-        baseItems = baseItems.filter(
-            (o) => o.category.toLowerCase().includes(q) || (o.description ?? '').toLowerCase().includes(q),
-        );
-    }
-    const filteredItems = activeTab === 'all' ? sortByCreatedAtDesc(baseItems) : sortByCreatedAtAsc(baseItems);
-    const openCount = items.filter((o) => o.status === 'open').length;
-    const inProgressCount = items.filter((o) => o.status === 'in_progress').length;
-    const allowedNextStatuses = selected ? ALLOWED_TRANSITIONS[selected.status] : [];
-
-    function openRespondDrawer() {
+    function openStatusDrawer() {
         if (!selected) return;
         setPendingStatus(selected.status);
         setPendingPriority(selected.priority);
-        setResponseText(selected.admin_response ?? '');
-        setNotifyResident(false);
+        setStatusMessage('');
+        setNotifyOnStatus(true);
         setSaveError(null);
-        setRespondDrawerOpen(true);
+        setStatusDrawerOpen(true);
     }
 
-    async function handleSave() {
+    async function handleSaveStatus() {
         if (!activeCondoId || !selected) return;
         setIsSaving(true);
         setSaveError(null);
         try {
-            await occurrenceService.updateOccurrence(activeCondoId, selected.id, {
+            const updated = await occurrenceService.updateOccurrence(activeCondoId, selected.id, {
                 status: pendingStatus,
                 priority: pendingPriority,
-                admin_response: responseText.trim() ? responseText.trim() : undefined,
-                notify_resident: notifyResident,
+                admin_response: statusMessage.trim() ? statusMessage.trim() : undefined,
+                notify_resident: notifyOnStatus,
             });
-            setRefreshToken((t) => t + 1);
-            setRespondDrawerOpen(false);
+            setSelected(updated);
+            refreshAll();
+            setStatusDrawerOpen(false);
         } catch (err) {
             setSaveError(err instanceof ApiError ? err.message : 'Não foi possível salvar as alterações.');
         } finally {
@@ -252,10 +501,9 @@ export function TicketsInbox() {
                         <h2 className="text-xl font-bold text-foreground">Ocorrências</h2>
                         <div className="relative" ref={filterRef}>
                             <button
-                                onClick={() => activeTab === 'all' && setFilterPanelOpen((v) => !v)}
-                                disabled={activeTab !== 'all'}
-                                title={activeTab === 'all' ? 'Filtrar' : 'Filtros disponíveis na aba Todas'}
-                                className="relative text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                onClick={() => setFilterPanelOpen((v) => !v)}
+                                title="Filtrar"
+                                className="relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                             >
                                 <Filter size={18} />
                                 {hasExtraFilters && (
@@ -263,8 +511,8 @@ export function TicketsInbox() {
                                 )}
                             </button>
 
-                            {filterPanelOpen && activeTab === 'all' && (
-                                <div className="absolute right-0 top-full mt-2 w-64 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
+                            {filterPanelOpen && (
+                                <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
                                     <div className="flex items-center justify-between">
                                         <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Filtros</p>
                                         <button
@@ -275,17 +523,35 @@ export function TicketsInbox() {
                                         </button>
                                     </div>
 
+                                    {activeTab === 'all' && (
+                                        <div className="flex flex-col gap-1.5">
+                                            <label className="text-xs font-medium text-foreground">Status</label>
+                                            <select
+                                                value={filterStatus}
+                                                onChange={(e) => changeFilter(setFilterStatus)(e.target.value as OccurrenceStatus | '')}
+                                                className={selectClass}
+                                            >
+                                                <option value="">Todos os status</option>
+                                                {STATUS_OPTIONS.map((s) => (
+                                                    <option key={s} value={s}>
+                                                        {STATUS_LABELS[s]}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    )}
+
                                     <div className="flex flex-col gap-1.5">
-                                        <label className="text-xs font-medium text-foreground">Status</label>
+                                        <label className="text-xs font-medium text-foreground">Categoria</label>
                                         <select
-                                            value={filterStatus}
-                                            onChange={(e) => setFilterStatus(e.target.value as OccurrenceStatus | '')}
-                                            className="px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
+                                            value={filterCategory}
+                                            onChange={(e) => changeFilter(setFilterCategory)(e.target.value as OccurrenceCategory | '')}
+                                            className={selectClass}
                                         >
-                                            <option value="">Todos os status</option>
-                                            {STATUS_FILTER_OPTIONS.map((opt) => (
-                                                <option key={opt.value} value={opt.value}>
-                                                    {opt.label}
+                                            <option value="">Todas as categorias</option>
+                                            {CATEGORY_OPTIONS.map((c) => (
+                                                <option key={c} value={c}>
+                                                    {CATEGORY_LABELS[c]}
                                                 </option>
                                             ))}
                                         </select>
@@ -295,8 +561,8 @@ export function TicketsInbox() {
                                         <label className="text-xs font-medium text-foreground">Prioridade</label>
                                         <select
                                             value={filterPriority}
-                                            onChange={(e) => setFilterPriority(e.target.value as OccurrencePriority | '')}
-                                            className="px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
+                                            onChange={(e) => changeFilter(setFilterPriority)(e.target.value as OccurrencePriority | '')}
+                                            className={selectClass}
                                         >
                                             <option value="">Todas as prioridades</option>
                                             {PRIORITY_OPTIONS.map((p) => (
@@ -307,12 +573,44 @@ export function TicketsInbox() {
                                         </select>
                                     </div>
 
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <div className="flex flex-col gap-1.5">
+                                            <label className="text-xs font-medium text-foreground">De</label>
+                                            <input
+                                                type="date"
+                                                value={filterDateFrom}
+                                                max={filterDateTo || undefined}
+                                                onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
+                                                className={selectClass}
+                                            />
+                                        </div>
+                                        <div className="flex flex-col gap-1.5">
+                                            <label className="text-xs font-medium text-foreground">Até</label>
+                                            <input
+                                                type="date"
+                                                value={filterDateTo}
+                                                min={filterDateFrom || undefined}
+                                                onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
+                                                className={selectClass}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col gap-1.5">
+                                        <label className="text-xs font-medium text-foreground">Ordenar</label>
+                                        <select
+                                            value={sort}
+                                            onChange={(e) => changeFilter(setSort)(e.target.value as OccurrenceSort)}
+                                            className={selectClass}
+                                        >
+                                            <option value="oldest">Mais antigas primeiro</option>
+                                            <option value="newest">Mais recentes primeiro</option>
+                                        </select>
+                                    </div>
+
                                     {hasExtraFilters && (
                                         <button
-                                            onClick={() => {
-                                                setFilterStatus('');
-                                                setFilterPriority('');
-                                            }}
+                                            onClick={clearFilters}
                                             className="text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
                                         >
                                             Limpar filtros
@@ -328,9 +626,9 @@ export function TicketsInbox() {
                             value={activeTab}
                             onChange={handleTabChange}
                             options={[
-                                { value: 'open', label: 'Abertas', count: openCount },
-                                { value: 'in_progress', label: 'Andamento', count: inProgressCount },
-                                { value: 'all', label: 'Todas', count: items.length },
+                                { value: 'open', label: 'Abertas', count: counts?.open ?? 0 },
+                                { value: 'in_progress', label: 'Andamento', count: counts?.in_progress ?? 0 },
+                                { value: 'all', label: 'Todas', count: totalCount },
                             ]}
                         />
                     </div>
@@ -341,51 +639,67 @@ export function TicketsInbox() {
                             type="text"
                             value={searchText}
                             onChange={(e) => setSearchText(e.target.value)}
-                            placeholder="Buscar por categoria ou descrição..."
+                            placeholder="Buscar por protocolo (OC-42) ou texto..."
                             className="w-full pl-9 pr-4 py-2 bg-accent/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-brand placeholder:text-muted-foreground"
                         />
                     </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto custom-scrollbar">
-                    {isLoading ? (
+                <div className={`flex-1 overflow-y-auto custom-scrollbar transition-opacity ${isFetching && list ? 'opacity-60' : ''}`}>
+                    {!list && !loadError ? (
                         <p className="p-4 md:p-6 text-sm text-muted-foreground">Carregando...</p>
-                    ) : filteredItems.length === 0 ? (
+                    ) : items.length === 0 ? (
                         <p className="p-4 md:p-6 text-sm text-muted-foreground">Nenhuma ocorrência encontrada.</p>
                     ) : (
-                        filteredItems.map((occ) => (
-                            <div
-                                key={occ.id}
-                                onClick={() => setSelectedId(occ.id)}
-                                className={`p-4 md:p-5 border-b border-border cursor-pointer transition-colors relative
+                        items.map((occ) => {
+                            const overdue = isOverdue(occ, now);
+                            return (
+                                <div
+                                    key={occ.id}
+                                    onClick={() => setSelected(occ)}
+                                    className={`p-4 md:p-5 border-b border-border cursor-pointer transition-colors relative
                 ${selectedId === occ.id ? 'bg-brand/5 border-l-4 border-l-brand' : 'hover:bg-accent/50 border-l-4 border-l-transparent'}
               `}
-                            >
-                                <div className="flex justify-between items-start mb-2">
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                        <StatusBadge status={occ.status} />
-                                        <PriorityBadge priority={occ.priority} />
+                                >
+                                    <div className="flex justify-between items-start mb-2">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                            <span className="text-xs font-black text-foreground">{occ.protocol}</span>
+                                            <StatusBadge status={occ.status} />
+                                            <PriorityBadge priority={occ.priority} />
+                                        </div>
+                                        <span
+                                            title={
+                                                overdue
+                                                    ? `Sem resposta há mais de ${FIRST_RESPONSE_LIMIT_HOURS} h`
+                                                    : `Registrada em ${formatDateTime(occ.created_at)}`
+                                            }
+                                            className={`inline-flex items-center gap-1 text-xs font-medium shrink-0 ml-2 ${overdue ? 'text-red-500 font-bold' : 'text-muted-foreground'}`}
+                                        >
+                                            {overdue && <AlertTriangle size={12} />}
+                                            {formatAge(occ.created_at, now)}
+                                        </span>
                                     </div>
-                                    <span className="text-xs text-muted-foreground font-medium shrink-0 ml-2">
-                                        {formatDate(occ.created_at)}
-                                    </span>
-                                </div>
-                                <p className="font-bold text-sm text-foreground mb-1 leading-tight line-clamp-2">
-                                    {occ.description ?? 'Sem descrição'}
-                                </p>
+                                    <p className="font-bold text-sm text-foreground mb-1 leading-tight line-clamp-2">
+                                        {occurrenceHeading(occ)}
+                                    </p>
 
-                                <div className="flex items-center justify-between mt-2">
-                                    <span className="inline-flex items-center gap-1 bg-accent px-2 py-1 rounded text-[10px] font-bold text-muted-foreground uppercase">
-                                        {occ.category}
-                                    </span>
-                                    <span className="text-xs font-semibold text-muted-foreground tracking-wide">
-                                        {unitLabel(occ)}
-                                    </span>
+                                    <div className="flex items-center justify-between mt-2">
+                                        <span className="inline-flex items-center gap-1 bg-accent px-2 py-1 rounded text-[10px] font-bold text-muted-foreground uppercase">
+                                            {occ.category_label}
+                                        </span>
+                                        <span className="text-xs font-semibold text-muted-foreground tracking-wide">
+                                            {unitLabel(occ)}
+                                        </span>
+                                    </div>
                                 </div>
-                            </div>
-                        ))
+                            );
+                        })
                     )}
                 </div>
+
+                {meta && (
+                    <Pagination page={meta.current_page} lastPage={meta.last_page} total={meta.total} onChange={setPage} />
+                )}
             </div>
 
             <div
@@ -395,7 +709,7 @@ export function TicketsInbox() {
       `}
             >
                 <button
-                    onClick={() => setSelectedId(null)}
+                    onClick={() => setSelected(null)}
                     className="lg:hidden absolute top-4 left-4 p-2 text-brand font-bold flex items-center gap-1 z-20 cursor-pointer"
                 >
                     &lsaquo; Voltar
@@ -414,38 +728,38 @@ export function TicketsInbox() {
                                 <div className="flex flex-col md:flex-row md:items-start justify-between mb-8 gap-4">
                                     <div>
                                         <div className="flex items-center gap-3 mb-3 flex-wrap">
-                                            <span className="font-bold text-muted-foreground text-sm">
-                                                #{selected.id.slice(0, 8).toUpperCase()}
-                                            </span>
+                                            <span className="font-black text-foreground text-sm">{selected.protocol}</span>
                                             <StatusBadge status={selected.status} />
                                             <PriorityBadge priority={selected.priority} />
                                         </div>
                                         <h1 className="text-3xl font-black text-foreground mb-2 tracking-tight">
-                                            {selected.category}
+                                            {occurrenceHeading(selected)}
                                         </h1>
-                                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                                            <Clock size={12} /> Registrada em {formatDate(selected.created_at)}
+                                        <span
+                                            className={`flex items-center gap-1 text-xs ${isOverdue(selected, now) ? 'text-red-500 font-bold' : 'text-muted-foreground'}`}
+                                        >
+                                            <Clock size={12} /> Registrada em {formatDateTime(selected.created_at)} (
+                                            {formatAge(selected.created_at, now)})
+                                            {isOverdue(selected, now) && ' · sem resposta'}
                                         </span>
                                     </div>
 
                                     <button
-                                        onClick={openRespondDrawer}
-                                        disabled={allowedNextStatuses.length === 0}
+                                        onClick={openStatusDrawer}
+                                        disabled={selected.allowed_transitions.length === 0}
                                         title={
-                                            allowedNextStatuses.length === 0
+                                            selected.allowed_transitions.length === 0
                                                 ? 'Ocorrência encerrada — não pode mais ser alterada'
                                                 : undefined
                                         }
                                         className="flex items-center gap-2 px-5 py-2.5 shrink-0 bg-brand text-white text-sm font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm"
                                     >
-                                        <MessageSquare size={16} strokeWidth={2.5} /> Responder Ocorrência
+                                        <MessageSquare size={16} strokeWidth={2.5} /> Atualizar status
                                     </button>
                                 </div>
 
-                                {saveError && !respondDrawerOpen && <p className="text-sm text-destructive mb-6">{saveError}</p>}
-
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                                    <InfoCard icon={<Tag size={22} strokeWidth={1.5} />} label="Categoria" value={selected.category} />
+                                    <InfoCard icon={<Tag size={22} strokeWidth={1.5} />} label="Categoria" value={selected.category_label} />
                                     <InfoCard icon={<MapPin size={22} strokeWidth={1.5} />} label="Unidade" value={unitLabel(selected)} />
                                 </div>
 
@@ -453,11 +767,12 @@ export function TicketsInbox() {
                                     <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-3">
                                         Detalhes da Ocorrência
                                     </h3>
-                                    <p className="text-sm text-foreground leading-relaxed">
+                                    <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
                                         {selected.description ?? 'Sem descrição.'}
                                     </p>
                                 </section>
 
+                                {/* TODO(#11): the photos need an authenticated route; until it exists media_url may not load. */}
                                 {selected.occurrence_media.length > 0 && (
                                     <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
                                         <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-4">
@@ -491,53 +806,106 @@ export function TicketsInbox() {
                                 )}
 
                                 <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
-                                    <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-6">
-                                        Registro de Atividades
-                                    </h3>
+                                    <div className="flex items-center justify-between mb-6">
+                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                            Histórico
+                                        </h3>
+                                        <button
+                                            onClick={() => setEventsToken((t) => t + 1)}
+                                            title="Atualizar histórico"
+                                            className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                        >
+                                            <RefreshCw size={14} />
+                                        </button>
+                                    </div>
 
-                                    <div className="space-y-6">
-                                        <div className="flex items-start gap-4 pb-6 border-b border-border/50">
-                                            <div className="flex items-center justify-center w-6 h-6 rounded-full bg-brand/10 shrink-0 mt-0.5">
-                                                <div className="w-2 h-2 rounded-full bg-brand"></div>
-                                            </div>
-                                            <div className="flex-1">
-                                                <div className="flex justify-between items-start mb-1">
-                                                    <div>
-                                                        <h4 className="font-bold text-sm text-foreground">Ocorrência registrada</h4>
-                                                        <p className="text-xs text-muted-foreground">
-                                                            Registrada via bot do WhatsApp por {selected.user?.full_name ?? 'morador'}.
-                                                        </p>
-                                                    </div>
-                                                    <span className="text-[10px] font-medium text-muted-foreground whitespace-nowrap ml-4">
-                                                        {formatDate(selected.created_at)}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
+                                    {timelineError ? (
+                                        <p className="text-xs text-destructive">{timelineError}</p>
+                                    ) : !timeline ? (
+                                        <p className="text-xs text-muted-foreground">Carregando histórico...</p>
+                                    ) : timeline.length === 0 ? (
+                                        <p className="text-xs text-muted-foreground italic">Sem eventos registrados.</p>
+                                    ) : (
+                                        <ol className="space-y-5">
+                                            {timeline.map((event) => (
+                                                <TimelineItem key={event.id} event={event} occurrence={selected} />
+                                            ))}
+                                        </ol>
+                                    )}
+                                </section>
 
-                                        {selected.admin_response && selected.responded_at ? (
-                                            <div className="flex items-start gap-4">
-                                                <div className="flex items-center justify-center w-6 h-6 rounded-full bg-brand/10 shrink-0 mt-0.5">
-                                                    <div className="w-2 h-2 rounded-full bg-brand"></div>
-                                                </div>
-                                                <div className="flex-1">
-                                                    <div className="flex justify-between items-start mb-1">
-                                                        <div>
-                                                            <h4 className="font-bold text-sm text-foreground">Resposta do síndico</h4>
-                                                            <p className="text-xs text-muted-foreground">{selected.admin_response}</p>
-                                                        </div>
-                                                        <span className="text-[10px] font-medium text-muted-foreground whitespace-nowrap ml-4">
-                                                            {formatDate(selected.responded_at)}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </div>
+                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
+                                    <div className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
+                                        <button
+                                            onClick={() => setComposerMode('public_reply')}
+                                            disabled={isClosed}
+                                            title={isClosed ? 'Ocorrência encerrada: não aceita novas respostas' : undefined}
+                                            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                                effectiveMode === 'public_reply' ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            Responder
+                                        </button>
+                                        <button
+                                            onClick={() => setComposerMode('internal_note')}
+                                            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                                effectiveMode === 'internal_note' ? 'bg-card text-amber-600 shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            Nota interna
+                                        </button>
+                                    </div>
+
+                                    <textarea
+                                        value={composerText}
+                                        onChange={(e) => setComposerText(e.target.value)}
+                                        maxLength={5000}
+                                        placeholder={
+                                            effectiveMode === 'public_reply'
+                                                ? 'Escreva uma resposta para o morador...'
+                                                : 'Anotação visível só para a administração...'
+                                        }
+                                        className={`w-full h-28 p-3 border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 transition-colors placeholder:text-muted-foreground ${
+                                            effectiveMode === 'internal_note'
+                                                ? 'bg-amber-50 border-amber-200 focus:ring-amber-300/40'
+                                                : 'bg-input-background border-border focus:ring-brand/30 focus:border-brand/60'
+                                        }`}
+                                    />
+
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3">
+                                        {effectiveMode === 'public_reply' ? (
+                                            <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={notifyOnReply}
+                                                    onChange={(e) => setNotifyOnReply(e.target.checked)}
+                                                    className="w-4 h-4 rounded border border-border"
+                                                />
+                                                Notificar morador via WhatsApp
+                                                {!hasPhone && (
+                                                    <span className="text-xs text-muted-foreground">(morador sem telefone)</span>
+                                                )}
+                                            </label>
                                         ) : (
-                                            <p className="text-xs text-muted-foreground italic">
-                                                Ainda sem resposta do síndico.
+                                            <p className="flex items-center gap-1.5 text-xs text-amber-600">
+                                                <Lock size={12} /> O morador não vê notas internas.
                                             </p>
                                         )}
+                                        <button
+                                            onClick={handleSend}
+                                            disabled={isSending || !composerText.trim()}
+                                            className="flex items-center justify-center gap-2 px-5 py-2 bg-brand text-white text-sm font-bold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                        >
+                                            <Send size={14} />
+                                            {isSending
+                                                ? 'Enviando...'
+                                                : effectiveMode === 'public_reply'
+                                                  ? 'Enviar resposta'
+                                                  : 'Salvar nota'}
+                                        </button>
                                     </div>
+
+                                    {sendError && <p className="text-xs text-destructive mt-2">{sendError}</p>}
                                 </section>
                             </>
                         ) : (
@@ -596,13 +964,35 @@ export function TicketsInbox() {
                                 </div>
                             )}
                         </div>
+
+                        <div className="space-y-2 border-t border-border pt-4 text-xs">
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Prazos</p>
+                            <p className="text-muted-foreground">
+                                Primeira resposta:{' '}
+                                <span className="font-medium text-foreground">
+                                    {selected.first_response_at ? formatDateTime(selected.first_response_at) : 'pendente'}
+                                </span>
+                            </p>
+                            {selected.resolved_at && (
+                                <p className="text-muted-foreground">
+                                    Resolvida em:{' '}
+                                    <span className="font-medium text-foreground">{formatDate(selected.resolved_at)}</span>
+                                </p>
+                            )}
+                            {selected.closed_at && (
+                                <p className="text-muted-foreground">
+                                    Encerrada em:{' '}
+                                    <span className="font-medium text-foreground">{formatDate(selected.closed_at)}</span>
+                                </p>
+                            )}
+                        </div>
                     </div>
                 </div>
             )}
 
             <div
-                className={`fixed inset-0 bg-black/30 z-40 transition-opacity duration-300 ${respondDrawerOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-                onClick={() => !isSaving && setRespondDrawerOpen(false)}
+                className={`fixed inset-0 bg-black/30 z-40 transition-opacity duration-300 ${statusDrawerOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+                onClick={() => !isSaving && setStatusDrawerOpen(false)}
             />
 
             <aside
@@ -610,20 +1000,20 @@ export function TicketsInbox() {
                     fixed top-0 right-0 h-full w-full sm:w-[420px] bg-card border-l border-border
                     z-50 flex flex-col shadow-2xl
                     transition-transform duration-300 ease-in-out
-                    ${respondDrawerOpen ? 'translate-x-0' : 'translate-x-full'}
+                    ${statusDrawerOpen ? 'translate-x-0' : 'translate-x-full'}
                 `}
             >
                 <div className="flex items-start justify-between px-6 pt-6 pb-5 border-b border-border">
                     <div>
-                        <h2 className="text-base font-semibold text-foreground">Responder Ocorrência</h2>
+                        <h2 className="text-base font-semibold text-foreground">Atualizar status</h2>
                         {selected && (
                             <p className="text-xs text-muted-foreground mt-0.5">
-                                {selected.category} · #{selected.id.slice(0, 8).toUpperCase()}
+                                {selected.protocol} · {selected.category_label}
                             </p>
                         )}
                     </div>
                     <button
-                        onClick={() => setRespondDrawerOpen(false)}
+                        onClick={() => setStatusDrawerOpen(false)}
                         className="text-muted-foreground hover:text-foreground transition-colors mt-0.5 cursor-pointer"
                     >
                         <X size={18} />
@@ -637,10 +1027,9 @@ export function TicketsInbox() {
                             <select
                                 value={pendingStatus}
                                 onChange={(e) => setPendingStatus(e.target.value as OccurrenceStatus)}
-                                disabled={allowedNextStatuses.length === 0}
-                                className="px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors disabled:opacity-50"
+                                className={`${selectClass} py-2`}
                             >
-                                {allowedNextStatuses.map((s) => (
+                                {statusChoices.map((s) => (
                                     <option key={s} value={s}>
                                         {STATUS_LABELS[s]}
                                     </option>
@@ -652,7 +1041,7 @@ export function TicketsInbox() {
                             <select
                                 value={pendingPriority}
                                 onChange={(e) => setPendingPriority(e.target.value as OccurrencePriority)}
-                                className="px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
+                                className={`${selectClass} py-2`}
                             >
                                 {PRIORITY_OPTIONS.map((p) => (
                                     <option key={p} value={p}>
@@ -664,33 +1053,25 @@ export function TicketsInbox() {
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-foreground">Resposta</label>
+                        <label className="text-xs font-medium text-foreground">Mensagem ao morador (opcional)</label>
                         <textarea
-                            value={responseText}
-                            onChange={(e) => setResponseText(e.target.value)}
-                            placeholder="Registre uma resposta para o morador..."
-                            className="w-full h-32 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
+                            value={statusMessage}
+                            onChange={(e) => setStatusMessage(e.target.value)}
+                            placeholder="Ex.: O encanador vem amanhã às 9h."
+                            className="w-full h-28 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
                         ></textarea>
+                        <p className="text-[11px] text-muted-foreground">Entra no histórico como resposta ao morador.</p>
                     </div>
 
-                    <label
-                        title={
-                            !selected?.user?.phone_number
-                                ? 'Morador sem telefone cadastrado'
-                                : !responseText.trim()
-                                  ? 'Escreva uma resposta para poder notificar'
-                                  : undefined
-                        }
-                        className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer"
-                    >
+                    <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
                         <input
                             type="checkbox"
-                            checked={notifyResident}
-                            disabled={!selected?.user?.phone_number || !responseText.trim()}
-                            onChange={(e) => setNotifyResident(e.target.checked)}
-                            className="w-4 h-4 rounded border border-border disabled:opacity-40"
+                            checked={notifyOnStatus}
+                            onChange={(e) => setNotifyOnStatus(e.target.checked)}
+                            className="w-4 h-4 rounded border border-border"
                         />
                         Notificar morador via WhatsApp
+                        {!hasPhone && <span className="text-xs text-muted-foreground">(morador sem telefone)</span>}
                     </label>
 
                     {saveError && <p className="text-xs text-destructive">{saveError}</p>}
@@ -698,14 +1079,14 @@ export function TicketsInbox() {
 
                 <div className="px-6 py-4 border-t border-border flex items-center gap-3">
                     <button
-                        onClick={handleSave}
+                        onClick={handleSaveStatus}
                         disabled={isSaving}
                         className="flex-1 py-2.5 bg-brand text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
                         {isSaving ? 'Salvando...' : 'Salvar Alterações'}
                     </button>
                     <button
-                        onClick={() => setRespondDrawerOpen(false)}
+                        onClick={() => setStatusDrawerOpen(false)}
                         disabled={isSaving}
                         className="px-5 py-2.5 border border-border text-sm font-medium text-foreground rounded-lg hover:bg-accent transition-colors disabled:opacity-50 cursor-pointer"
                     >
