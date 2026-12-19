@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { Pencil, Plus, QrCode, Search, Upload, UserCheck, UserX, Users, X } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import * as residentService from '../../services/residentService';
@@ -15,13 +15,34 @@ import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
 import type { UnitOption } from '../../components/ui/ResidentFormDrawer';
 import { ResidentImportModal } from '../../components/ui/ResidentImportModal';
 
+/** Shown when a lazy chunk fails to load (network, or a deploy removed it). */
+function ChunkLoadFailed({ onClose }: { onClose: () => void }) {
+    return (
+        <ConfirmDialog
+            open
+            title="Não foi possível abrir"
+            message="Verifique a conexão e atualize a página para tentar de novo."
+            confirmLabel="Atualizar página"
+            onConfirm={() => window.location.reload()}
+            onCancel={onClose}
+        />
+    );
+}
+
+/** React.lazy that shows ChunkLoadFailed instead of crashing the page. */
+function lazyModal<P extends { onClose: () => void }>(load: () => Promise<ComponentType<P>>) {
+    return lazy(() =>
+        load()
+            .then((component) => ({ default: component }))
+            .catch(() => ({ default: ChunkLoadFailed as ComponentType<P> })),
+    );
+}
+
 // Loaded on open: they bring libphonenumber-js and qrcode, kept out of the main bundle.
-const ResidentFormDrawer = lazy(() =>
-    import('../../components/ui/ResidentFormDrawer').then((m) => ({ default: m.ResidentFormDrawer })),
+const ResidentFormDrawer = lazyModal(() =>
+    import('../../components/ui/ResidentFormDrawer').then((m) => m.ResidentFormDrawer),
 );
-const BotPosterModal = lazy(() =>
-    import('../../components/ui/BotPosterModal').then((m) => ({ default: m.BotPosterModal })),
-);
+const BotPosterModal = lazyModal(() => import('../../components/ui/BotPosterModal').then((m) => m.BotPosterModal));
 
 const PER_PAGE = 15;
 
