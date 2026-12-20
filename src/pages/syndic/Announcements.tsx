@@ -176,6 +176,8 @@ export function Announcements() {
                                             <p className="font-semibold text-foreground truncate">{announcement.title}</p>
                                             <p className="text-xs text-muted-foreground mt-0.5">
                                                 {plural(announcement.counts.total, 'destinatário', 'destinatários')}
+                                                {announcement.counts.opted_out > 0 &&
+                                                    ` · ${plural(announcement.counts.opted_out, 'pediu', 'pediram')} para sair`}
                                             </p>
                                         </td>
                                         <td className="px-4 py-4 text-muted-foreground">{formatDateTime(announcement.created_at)}</td>
@@ -219,6 +221,7 @@ export function Announcements() {
                             setPage(1);
                             refresh();
                         }}
+                        onUncertain={refresh}
                     />
                 )}
             </Suspense>
@@ -327,13 +330,19 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                         !loadError && <p className="py-16 text-center text-sm text-muted-foreground">Carregando...</p>
                     ) : (
                         <>
-                            <dl className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                            <dl
+                                className={`grid grid-cols-2 gap-2 ${announcement.counts.opted_out > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-5'}`}
+                            >
                                 {[
                                     { label: 'Destinatários', value: announcement.counts.total },
                                     { label: 'Enviados', value: announcement.counts.sent },
                                     { label: 'Falhas', value: announcement.counts.failed },
                                     { label: 'Confirmados', value: announcement.counts.confirmed },
                                     { label: 'Pendentes', value: announcement.counts.pending },
+                                    // Counted in the total but not sent: they answered SAIR before.
+                                    ...(announcement.counts.opted_out > 0
+                                        ? [{ label: 'Pediram para sair', value: announcement.counts.opted_out }]
+                                        : []),
                                 ].map((item) => (
                                     <div key={item.label} className="rounded-lg border border-border px-3 py-2">
                                         <dt className="text-[11px] text-muted-foreground">{item.label}</dt>

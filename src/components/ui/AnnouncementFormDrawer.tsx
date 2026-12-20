@@ -25,6 +25,8 @@ interface AnnouncementFormDrawerProps {
     condominiumId: string;
     onClose: () => void;
     onCreated: (announcement: BackendAnnouncement) => void;
+    /** The request failed without an answer: it may have been created; the list should reload. */
+    onUncertain?: () => void;
 }
 
 /** Refusals of the API worded in Portuguese (CONDOMINUS#17): 5 a day, nobody to send to. */
@@ -46,7 +48,11 @@ const inputClass =
     'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors ' +
     'disabled:opacity-60';
 
-export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated }: AnnouncementFormDrawerProps) {
+/** Sem resposta (rede, timeout, 5xx): o comunicado pode ter sido criado mesmo assim. */
+const UNCERTAIN_SEND_MESSAGE =
+    'Não deu para confirmar o envio. Confira na lista se o comunicado foi criado antes de tentar de novo.';
+
+export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUncertain }: AnnouncementFormDrawerProps) {
     const {
         register,
         handleSubmit,
@@ -117,6 +123,10 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated }: An
                 }
                 setPending(null);
                 if (!mapped) setSubmitError(describeApiError(err, 'Não foi possível enviar o comunicado.'));
+            } else if (err instanceof ApiError && (err.status === 0 || err.status >= 500)) {
+                // No idempotency on the API: a second click could send it twice.
+                setSubmitError(UNCERTAIN_SEND_MESSAGE);
+                onUncertain?.();
             } else {
                 setSubmitError(describeApiError(err, 'Não foi possível enviar o comunicado.'));
             }
