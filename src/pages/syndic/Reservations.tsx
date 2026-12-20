@@ -43,14 +43,20 @@ const STATUS_STYLES: Record<ReservationStatus, string> = {
     blocked: 'text-slate-700 border-slate-300 bg-slate-100',
 };
 
+/**
+ * Availability bar (FRONT #39): the selected reservation is brand; the others show whether the
+ * time is taken (danger), may conflict (warning) or is free again (neutral). Text passes AA.
+ */
+const SELECTED_BAR_COLORS = 'bg-brand border-brand text-white';
+
 const STATUS_BAR_COLORS: Record<ReservationStatus, string> = {
-    pending: 'bg-amber-400',
-    confirmed: 'bg-success',
-    denied: 'bg-destructive/70',
-    canceled: 'bg-muted-foreground/40',
-    completed: 'bg-muted-foreground/70',
-    expired: 'bg-orange-300',
-    blocked: 'bg-slate-600',
+    pending: 'bg-amber-100 border-amber-300 text-amber-800',
+    confirmed: 'bg-red-100 border-red-300 text-red-800',
+    blocked: 'bg-red-100 border-red-300 text-red-800',
+    denied: 'bg-accent border-border text-foreground',
+    canceled: 'bg-accent border-border text-foreground',
+    completed: 'bg-accent border-border text-foreground',
+    expired: 'bg-accent border-border text-foreground',
 };
 
 function parseHM(time: string) {
@@ -536,17 +542,17 @@ export function Reservations() {
             <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
                 <div
                     className={`
-                    w-full lg:w-[340px] flex flex-col bg-card border-r border-border shrink-0 z-10
+                    w-full lg:w-[320px] xl:w-[380px] flex flex-col bg-card border-r border-border shrink-0 z-10
                     ${selectedId ? 'hidden lg:flex' : 'flex'}
                 `}
                 >
-                    <div className="p-4 md:p-6 flex flex-col h-full overflow-hidden">
-                        <div className="flex items-center justify-between mb-6">
+                    <div className="p-4 md:p-6 lg:max-xl:px-4 flex flex-col h-full overflow-hidden">
+                        <div className="flex items-center justify-between gap-2 mb-6">
                             <h3 className="font-bold text-xl text-foreground">Reservas</h3>
-                            <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-4 lg:max-xl:gap-2">
                                 <button
                                     onClick={() => setCreating(true)}
-                                    className="bg-brand text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
+                                    className="bg-brand text-white min-h-11 px-3 lg:max-xl:px-2 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 lg:max-xl:gap-1 whitespace-nowrap hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
                                 >
                                     <Plus size={16} /> Nova reserva
                                 </button>
@@ -638,7 +644,7 @@ export function Reservations() {
                                             {hasExtraFilters && (
                                                 <button
                                                     onClick={clearFilters}
-                                                    className="text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
+                                                    className="inline-flex items-center min-h-11 text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
                                                 >
                                                     Limpar filtros
                                                 </button>
@@ -651,6 +657,7 @@ export function Reservations() {
 
                         <div className="mb-4">
                             <SegmentedTabs
+                                label="Status"
                                 value={activeTab}
                                 onChange={handleTabChange}
                                 options={[
@@ -681,36 +688,38 @@ export function Reservations() {
                                 <EmptyState className="py-12" message="Nenhuma reserva encontrada." />
                             ) : (
                                 items.map((res) => (
-                                    <div
+                                    <button
                                         key={res.id}
+                                        type="button"
                                         onClick={() => setSelectedRes(res)}
-                                        className={`p-4 md:p-6 cursor-pointer transition-colors border-b border-border relative
+                                        aria-current={selectedId === res.id ? 'true' : undefined}
+                                        className={`block w-full text-left p-4 md:p-6 cursor-pointer transition-colors border-b border-border relative focus-visible:-outline-offset-2
                                             ${selectedId === res.id ? 'bg-background border-l-[3px] border-l-brand' : 'bg-card hover:bg-accent/20 border-l-[3px] border-l-transparent'}
                                         `}
                                     >
-                                        <div className="flex justify-between items-start mb-3">
-                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="flex justify-between items-start mb-3">
+                                            <span className="flex items-center gap-1.5 flex-wrap">
                                                 <span className="text-xs font-black text-foreground">{res.protocol}</span>
                                                 <StatusBadge status={res.status} />
-                                            </div>
+                                            </span>
                                             <span className="text-[11px] text-muted-foreground font-medium">
                                                 {formatDate(res.created_at)}
                                             </span>
-                                        </div>
-                                        <h4 className="font-bold text-sm text-foreground mb-1 leading-tight">
+                                        </span>
+                                        <span className="block font-bold text-sm text-foreground mb-1 leading-tight">
                                             {res.common_area?.name ?? 'Área removida'}
-                                        </h4>
-                                        <p className="text-[11px] text-muted-foreground mb-4 line-clamp-2 leading-relaxed">
+                                        </span>
+                                        <span className="text-[11px] text-muted-foreground mb-4 line-clamp-2 leading-relaxed">
                                             {isBlockReservation(res)
                                                 ? `Área bloqueada: ${formatPeriod(res.start_time, res.end_time)}.`
                                                 : `Reserva solicitada por ${res.user?.full_name ?? 'morador'} para ${formatPeriod(res.start_time, res.end_time)}.`}
-                                        </p>
-                                        <div className="flex items-center justify-between">
+                                        </span>
+                                        <span className="flex items-center justify-between">
                                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-accent text-[10px] font-bold text-muted-foreground uppercase rounded">
                                                 {res.unit ? unitLabel(res.unit, unitBlocks) : isBlockReservation(res) ? 'Condomínio' : '—'}
                                             </span>
-                                        </div>
-                                    </div>
+                                        </span>
+                                    </button>
                                 ))
                             )}
                         </div>
@@ -736,11 +745,11 @@ export function Reservations() {
                         &lsaquo; Voltar
                     </button>
 
-                    <div className="flex-1 min-h-0 overflow-y-auto p-6 md:p-8 lg:p-12 custom-scrollbar bg-background">
+                    <div className="flex-1 min-h-0 overflow-y-auto p-6 md:p-8 2xl:p-12 custom-scrollbar bg-background">
                         {selectedRes ? (
                             <div className="w-full">
-                                <div className="flex flex-col md:flex-row md:items-start justify-between mb-10 gap-6">
-                                    <div>
+                                <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row md:items-start justify-between mb-10 gap-6">
+                                    <div className="min-w-0">
                                         <span className="block font-black text-foreground text-sm mb-2">{selectedRes.protocol}</span>
                                         <h1 className="text-3xl font-black text-foreground mb-4 tracking-tight">
                                             {selectedRes.common_area?.name ?? 'Área removida'}
@@ -797,6 +806,39 @@ export function Reservations() {
                                     </div>
                                 </div>
 
+                                {/* Notebooks (lg to 2xl): the requester column is hidden, so its data sits under the title. */}
+                                <section
+                                    aria-label={isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
+                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-2xl px-6 py-4 shadow-sm"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                            {isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
+                                        </p>
+                                        <p className="font-bold text-sm text-foreground">
+                                            {selectedRes.user?.full_name ??
+                                                (isBlockReservation(selectedRes) ? 'Síndico' : 'Morador')}
+                                        </p>
+                                        {selectedRes.unit && (
+                                            <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                                {unitLabel(selectedRes.unit, unitBlocks)}
+                                                {selectedRes.unit.floor ? ` · ${selectedRes.unit.floor}º andar` : ''}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {selectedRes.user?.phone_masked && (
+                                        <div className="flex items-start gap-3 text-sm">
+                                            <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
+                                            <div>
+                                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                                    Telefone
+                                                </p>
+                                                <p className="font-medium text-foreground">{selectedRes.user.phone_masked}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </section>
+
                                 {actionError && !reasonPrompt && <p className="text-sm text-destructive mb-6">{actionError}</p>}
 
                                 {(selectedRes.decided_at || selectedRes.decision_reason || selectedRes.canceled_at || selectedRes.cancel_reason) && (
@@ -834,7 +876,7 @@ export function Reservations() {
                                     </div>
                                 )}
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:max-xl:grid-cols-1 gap-6 mb-8">
                                     <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 flex items-center gap-5 shadow-sm">
                                         <div className="w-12 h-12 rounded-full bg-brand/5 text-brand flex items-center justify-center shrink-0">
                                             <CalendarIcon size={24} strokeWidth={1.5} />
@@ -916,12 +958,11 @@ export function Reservations() {
                                                     key={res.id}
                                                     title={`${res.unit ? `${unitLabel(res.unit, unitBlocks)} · ` : ''}${formatPeriod(res.start_time, res.end_time)} · ${STATUS_LABELS[res.status]}`}
                                                     style={timelineBlockStyle(res, day, timelineRange)}
-                                                    className={`absolute top-0.5 bottom-0.5 rounded-md flex items-center justify-center px-1 transition-all
-                                                        ${STATUS_BAR_COLORS[res.status]}
-                                                        ${res.id === selectedRes.id ? 'ring-2 ring-brand z-10' : ''}
+                                                    className={`absolute top-0.5 bottom-0.5 rounded-md border flex items-center justify-center px-1 transition-all
+                                                        ${res.id === selectedRes.id ? `${SELECTED_BAR_COLORS} z-10` : STATUS_BAR_COLORS[res.status]}
                                                     `}
                                                 >
-                                                    <span className="text-[10px] font-bold text-white uppercase tracking-wider truncate">
+                                                    <span className="text-xs font-bold uppercase tracking-wide truncate">
                                                         {res.id === selectedRes.id ? 'Selecionada' : STATUS_LABELS[res.status]}
                                                     </span>
                                                 </div>
@@ -1000,7 +1041,7 @@ export function Reservations() {
                 </div>
 
                 {selectedRes && (
-                    <div className="w-[300px] bg-card p-6 shrink-0 overflow-y-auto custom-scrollbar hidden lg:block border-l border-border">
+                    <div className="w-[300px] bg-card p-6 shrink-0 overflow-y-auto custom-scrollbar hidden 2xl:block border-l border-border">
                         <div className="space-y-6">
                             <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-6">
                                 {isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}

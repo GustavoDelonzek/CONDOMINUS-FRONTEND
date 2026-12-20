@@ -63,7 +63,7 @@ export function SyndicHeader({
                         className="min-h-11 flex items-center gap-2 text-xs md:text-sm font-semibold text-brand hover:text-brand/80 transition-colors bg-brand/10 px-3 rounded-lg"
                     >
                         <ArrowLeft size={16} aria-hidden="true" />
-                        <span className="hidden xs:inline">Voltar ao Master</span>
+                        <span className="hidden xs:inline">Voltar ao painel administrativo</span>
                         <span className="xs:hidden">Voltar</span>
                     </button>
                 )}

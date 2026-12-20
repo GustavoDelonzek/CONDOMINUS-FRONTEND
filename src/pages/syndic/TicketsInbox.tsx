@@ -398,8 +398,6 @@ export function TicketsInbox() {
     const [notifyOnReply, setNotifyOnReply] = useState(true);
     const [isSending, setIsSending] = useState(false);
     const [sendError, setSendError] = useState<string | null>(null);
-    // Status to move to with the reply: answer and status change in one step (FRONT #28).
-    const [replyStatus, setReplyStatus] = useState<OccurrenceStatus | ''>('');
     const [phoneReveal, setPhoneReveal] = useState<PhoneReveal | null>(null);
 
     const [statusDrawerOpen, setStatusDrawerOpen] = useState(false);
@@ -534,7 +532,6 @@ export function TicketsInbox() {
         setComposerMode('public_reply');
         setComposerText('');
         setNotifyOnReply(true);
-        setReplyStatus('');
         setPhoneReveal(null);
         setSendError(null);
         setSaveError(null);
@@ -558,13 +555,9 @@ export function TicketsInbox() {
     const needsReason = !!selected && (selected.transitions_requiring_reason ?? []).includes(pendingStatus);
     const selectedReason = closeReasons.find((r) => r.value === closeReason) ?? null;
     const hasPhone = !!selected?.user?.phone_masked;
-    // A direct close needs a reason: that stays in the "Atualizar status" drawer.
-    const replyStatusChoices = selected
-        ? selected.allowed_transitions.filter((s) => !(selected.transitions_requiring_reason ?? []).includes(s))
-        : [];
-    const nextStatus =
-        effectiveMode === 'public_reply' && replyStatus && replyStatusChoices.includes(replyStatus) ? replyStatus : null;
-    const canSend = !!composerText.trim() || !!nextStatus;
+    // The status changes only in the "Atualizar status" drawer, the one with
+    // the note, the notice and the close reason (FRONT #43).
+    const canSend = !!composerText.trim();
     const currentPhoneReveal = phoneReveal?.id === selectedId ? phoneReveal : null;
     const canRevealPhone = !!selected?.user;
 
@@ -609,50 +602,34 @@ export function TicketsInbox() {
         setIsSending(true);
         setSendError(null);
         try {
-            if (nextStatus) {
-                // Reply and status change together: one save, one message to the resident (CONDOMINUS#16).
-                const updated = await occurrenceService.updateOccurrence(activeCondoId, sentFor, {
-                    status: nextStatus,
-                    ...(body ? { admin_response: body } : {}),
-                    notify_resident: notifyOnReply,
-                });
-                setSelected((current) => (current && current.id === updated.id ? updated : current));
-            } else {
-                const event = await occurrenceService.createOccurrenceEvent(activeCondoId, sentFor, {
-                    type: effectiveMode,
-                    body,
-                    ...(effectiveMode === 'public_reply' ? { notify_resident: notifyOnReply } : {}),
-                });
-                // A public reply changes first_response_at/admin_response on the occurrence.
-                // Mirror it here: the refetch below only refreshes the selected one
-                // when it is on the current page (there is no GET /occurrences/{id}).
-                if (effectiveMode === 'public_reply') {
-                    setSelected((current) =>
-                        current && current.id === event.occurrence_id
-                            ? {
-                                  ...current,
-                                  admin_response: body,
-                                  responded_at: event.created_at,
-                                  first_response_at: current.first_response_at ?? event.created_at,
-                              }
-                            : current,
-                    );
-                }
+            const event = await occurrenceService.createOccurrenceEvent(activeCondoId, sentFor, {
+                type: effectiveMode,
+                body,
+                ...(effectiveMode === 'public_reply' ? { notify_resident: notifyOnReply } : {}),
+            });
+            // A public reply changes first_response_at/admin_response on the occurrence.
+            // Mirror it here: the refetch below only refreshes the selected one
+            // when it is on the current page (there is no GET /occurrences/{id}).
+            if (effectiveMode === 'public_reply') {
+                setSelected((current) =>
+                    current && current.id === event.occurrence_id
+                        ? {
+                              ...current,
+                              admin_response: body,
+                              responded_at: event.created_at,
+                              first_response_at: current.first_response_at ?? event.created_at,
+                          }
+                        : current,
+                );
             }
             if (selectedIdRef.current === sentFor) {
                 setComposerText('');
                 setNotifyOnReply(true);
-                setReplyStatus('');
             }
             refreshAll();
         } catch (err) {
             if (selectedIdRef.current === sentFor) {
-                const fields = fieldErrors(err);
-                setSendError(
-                    fields.close_reason || fields.close_reason_note
-                        ? 'A ocorrência mudou. Atualize a página e tente novamente.'
-                        : describeApiError(err, 'Não foi possível registrar a mensagem.'),
-                );
+                setSendError(describeApiError(err, 'Não foi possível registrar a mensagem.'));
             }
         } finally {
             setIsSending(false);
@@ -739,7 +716,7 @@ export function TicketsInbox() {
         <div className="flex flex-col lg:flex-row h-full bg-background overflow-hidden relative">
             <div
                 className={`
-        w-full lg:w-[380px] flex flex-col bg-card border-r border-border shrink-0 z-10 shadow-[2px_0_8px_rgba(0,0,0,0.02)]
+        w-full lg:w-[320px] xl:w-[380px] flex flex-col bg-card border-r border-border shrink-0 z-10 shadow-[2px_0_8px_rgba(0,0,0,0.02)]
         ${selectedId ? 'hidden lg:flex' : 'flex'}
       `}
             >
@@ -860,7 +837,7 @@ export function TicketsInbox() {
                                     {hasExtraFilters && (
                                         <button
                                             onClick={clearFilters}
-                                            className="text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
+                                            className="inline-flex items-center min-h-11 text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
                                         >
                                             Limpar filtros
                                         </button>
@@ -872,6 +849,7 @@ export function TicketsInbox() {
 
                     <div className="mb-4">
                         <SegmentedTabs
+                            label="Status"
                             value={activeTab}
                             onChange={handleTabChange}
                             options={[
@@ -936,19 +914,21 @@ export function TicketsInbox() {
                         items.map((occ) => {
                             const overdue = isOverdue(occ, now);
                             return (
-                                <div
+                                <button
                                     key={occ.id}
+                                    type="button"
                                     onClick={() => setSelected(occ)}
-                                    className={`p-4 md:p-5 border-b border-border cursor-pointer transition-colors relative
+                                    aria-current={selectedId === occ.id ? 'true' : undefined}
+                                    className={`block w-full text-left p-4 md:p-5 border-b border-border cursor-pointer transition-colors relative focus-visible:-outline-offset-2
                 ${selectedId === occ.id ? 'bg-brand/5 border-l-4 border-l-brand' : 'hover:bg-accent/50 border-l-4 border-l-transparent'}
               `}
                                 >
-                                    <div className="flex justify-between items-start mb-2">
-                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="flex justify-between items-start mb-2">
+                                        <span className="flex items-center gap-1.5 flex-wrap">
                                             <span className="text-xs font-black text-foreground">{occ.protocol}</span>
                                             <StatusBadge status={occ.status} />
                                             <PriorityBadge priority={occ.priority} />
-                                        </div>
+                                        </span>
                                         <span
                                             title={
                                                 overdue
@@ -957,23 +937,28 @@ export function TicketsInbox() {
                                             }
                                             className={`inline-flex items-center gap-1 text-xs font-medium shrink-0 ml-2 ${overdue ? 'text-red-500 font-bold' : 'text-muted-foreground'}`}
                                         >
-                                            {overdue && <AlertTriangle size={12} />}
+                                            {overdue && <AlertTriangle size={12} aria-hidden="true" />}
+                                            {overdue && (
+                                                <span className="sr-only">
+                                                    Sem resposta há mais de {FIRST_RESPONSE_LIMIT_HOURS} h:{' '}
+                                                </span>
+                                            )}
                                             {formatAge(occ.created_at, now)}
                                         </span>
-                                    </div>
-                                    <p className="font-bold text-sm text-foreground mb-1 leading-tight line-clamp-2">
+                                    </span>
+                                    <span className="font-bold text-sm text-foreground mb-1 leading-tight line-clamp-2">
                                         {occurrenceHeading(occ)}
-                                    </p>
+                                    </span>
 
-                                    <div className="flex items-center justify-between mt-2">
+                                    <span className="flex items-center justify-between mt-2">
                                         <span className="inline-flex items-center gap-1 bg-accent px-2 py-1 rounded text-[10px] font-bold text-muted-foreground uppercase">
                                             {occ.category_label}
                                         </span>
                                         <span className="text-xs font-semibold text-muted-foreground tracking-wide">
                                             {unitLabel(occ)}
                                         </span>
-                                    </div>
-                                </div>
+                                    </span>
+                                </button>
                             );
                         })
                     )}
@@ -997,12 +982,12 @@ export function TicketsInbox() {
                     &lsaquo; Voltar
                 </button>
 
-                <div className="flex-1 overflow-y-auto p-6 md:p-8 lg:p-12 mt-10 lg:mt-0 custom-scrollbar">
+                <div className="flex-1 overflow-y-auto p-6 md:p-8 2xl:p-12 mt-10 lg:mt-0 custom-scrollbar">
                     <div className="w-full">
                         {selected ? (
                             <>
-                                <div className="flex flex-col md:flex-row md:items-start justify-between mb-8 gap-4">
-                                    <div>
+                                <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row md:items-start justify-between mb-8 gap-4">
+                                    <div className="min-w-0">
                                         <div className="flex items-center gap-3 mb-3 flex-wrap">
                                             <span className="font-black text-foreground text-sm">{selected.protocol}</span>
                                             <StatusBadge status={selected.status} />
@@ -1034,6 +1019,63 @@ export function TicketsInbox() {
                                     </button>
                                 </div>
 
+                                {/* Notebooks (lg to 2xl): the requester column is hidden, so its data sits under the title. */}
+                                <section
+                                    aria-label="Solicitante e prazos"
+                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-2xl px-6 py-4 shadow-sm"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">Solicitante</p>
+                                        <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
+                                        {(selected.unit || !selected.unit_id) && (
+                                            <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                                {unitLabel(selected)}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {selected.user?.phone_masked && (
+                                        <RequesterPhone
+                                            masked={selected.user.phone_masked}
+                                            reveal={currentPhoneReveal}
+                                            canReveal={canRevealPhone}
+                                            onReveal={() => void revealPhone()}
+                                            onHide={() => setPhoneReveal(null)}
+                                        />
+                                    )}
+                                    {selected.user?.email && (
+                                        <div className="flex items-start gap-3 text-sm min-w-0">
+                                            <Mail size={16} className="text-muted-foreground mt-0.5 shrink-0" />
+                                            <div className="min-w-0">
+                                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                                    Email
+                                                </p>
+                                                <p className="font-medium text-foreground break-all">{selected.user.email}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                    <div className="text-xs space-y-1">
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Prazos</p>
+                                        <p className="text-muted-foreground">
+                                            Primeira resposta:{' '}
+                                            <span className="font-medium text-foreground">
+                                                {selected.first_response_at ? formatDateTime(selected.first_response_at) : 'pendente'}
+                                            </span>
+                                        </p>
+                                        {selected.resolved_at && (
+                                            <p className="text-muted-foreground">
+                                                Resolvida em:{' '}
+                                                <span className="font-medium text-foreground">{formatDate(selected.resolved_at)}</span>
+                                            </p>
+                                        )}
+                                        {selected.closed_at && (
+                                            <p className="text-muted-foreground">
+                                                Encerrada em:{' '}
+                                                <span className="font-medium text-foreground">{formatDate(selected.closed_at)}</span>
+                                            </p>
+                                        )}
+                                    </div>
+                                </section>
+
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                                     <InfoCard icon={<Tag size={22} strokeWidth={1.5} />} label="Categoria" value={selected.category_label} />
                                     <InfoCard icon={<MapPin size={22} strokeWidth={1.5} />} label={selected.unit_id ? 'Unidade' : 'Origem'} value={unitLabel(selected)} />
@@ -1049,20 +1091,24 @@ export function TicketsInbox() {
                                 </section>
 
                                 <section aria-label="Responder" className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
-                                    <div className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
+                                    <div role="group" aria-label="Tipo de mensagem" className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
                                         <button
+                                            type="button"
                                             onClick={() => setComposerMode('public_reply')}
                                             disabled={isClosed}
+                                            aria-pressed={effectiveMode === 'public_reply'}
                                             title={isClosed ? 'Ocorrência encerrada: não aceita novas respostas' : undefined}
-                                            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                            className={`min-h-11 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                                                 effectiveMode === 'public_reply' ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
                                             }`}
                                         >
                                             Responder
                                         </button>
                                         <button
+                                            type="button"
                                             onClick={() => setComposerMode('internal_note')}
-                                            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                            aria-pressed={effectiveMode === 'internal_note'}
+                                            className={`min-h-11 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                                                 effectiveMode === 'internal_note' ? 'bg-card text-amber-600 shadow-sm' : 'text-muted-foreground hover:text-foreground'
                                             }`}
                                         >
@@ -1085,27 +1131,6 @@ export function TicketsInbox() {
                                                 : 'bg-input-background border-border focus:ring-brand/30 focus:border-brand/60'
                                         }`}
                                     />
-
-                                    {effectiveMode === 'public_reply' && replyStatusChoices.length > 0 && (
-                                        <div className="flex flex-wrap items-center gap-2 mt-3">
-                                            <label htmlFor="reply-status" className="text-sm font-medium text-foreground">
-                                                Status
-                                            </label>
-                                            <select
-                                                id="reply-status"
-                                                value={nextStatus ?? ''}
-                                                onChange={(e) => setReplyStatus(e.target.value as OccurrenceStatus | '')}
-                                                className={`${selectClass} min-h-11`}
-                                            >
-                                                <option value="">Manter como {STATUS_LABELS[selected.status]}</option>
-                                                {replyStatusChoices.map((s) => (
-                                                    <option key={s} value={s}>
-                                                        Mudar para {STATUS_LABELS[s]}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                    )}
 
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3">
                                         {effectiveMode === 'public_reply' ? (
@@ -1136,11 +1161,7 @@ export function TicketsInbox() {
                                                 ? 'Enviando...'
                                                 : effectiveMode === 'internal_note'
                                                   ? 'Salvar nota'
-                                                  : nextStatus && composerText.trim()
-                                                    ? 'Enviar e mudar status'
-                                                    : nextStatus
-                                                      ? 'Mudar status'
-                                                      : 'Enviar resposta'}
+                                                  : 'Enviar resposta'}
                                         </button>
                                     </div>
 
@@ -1226,7 +1247,7 @@ export function TicketsInbox() {
             </div>
 
             {selected && (
-                <div className="w-[300px] bg-card border-l border-border p-6 shrink-0 overflow-y-auto custom-scrollbar shadow-[0_0_8px_rgba(0,0,0,0.02)] hidden lg:block">
+                <div className="w-[300px] bg-card border-l border-border p-6 shrink-0 overflow-y-auto custom-scrollbar shadow-[0_0_8px_rgba(0,0,0,0.02)] hidden 2xl:block">
                     <div className="space-y-6">
                         <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Solicitante</h3>
 

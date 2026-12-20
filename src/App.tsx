@@ -28,7 +28,7 @@ import { useCondo } from './contexts/CondoContext';
 import { FullScreenLoading } from './components/ui/FullScreenLoading';
 import { NotFoundPage } from './components/ui/NotFoundPage';
 import { ErrorState } from './components/ui/ErrorState';
-import { ROLE_LABELS, destinationForRole, hasAdminAccess } from './lib/roles';
+import { destinationForRole, hasAdminAccess } from './lib/roles';
 
 function ReportsLoadFailed() {
   return (
@@ -51,7 +51,7 @@ const Reports = lazy(() =>
 function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const activeItem = location.pathname.split('/')[2] || 'dashboard';
 
   const handleNavigate = (id: string) => {
@@ -75,9 +75,6 @@ function AdminLayout() {
       <main className="flex-1 flex flex-col overflow-hidden">
         <Header
           title={adminPageTitles[activeItem] ?? 'Painel'}
-          userName={user?.name}
-          userRole={ROLE_LABELS.super_admin}
-          userInitials={user?.initials}
           onLogout={handleLogout}
         />
         <div className="flex-1 overflow-y-auto">

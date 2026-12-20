@@ -271,6 +271,7 @@ export function Residents() {
             <div className="flex flex-col md:flex-row md:items-center gap-3">
                 <div className="md:w-96">
                     <SegmentedTabs
+                        label="Situação"
                         value={activeTab}
                         onChange={handleTabChange}
                         options={[

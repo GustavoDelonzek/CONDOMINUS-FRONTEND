@@ -412,14 +412,14 @@ export function Units() {
                         <button
                             onClick={() => setPage(Math.max(1, currentPage - 1))}
                             disabled={currentPage <= 1}
-                            className="px-4 py-1.5 text-sm border border-border rounded-lg text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                            className="min-h-11 px-4 py-1.5 text-sm border border-border rounded-lg text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                         >
                             Anterior
                         </button>
                         <button
                             onClick={() => setPage(Math.min(lastPage, currentPage + 1))}
                             disabled={currentPage >= lastPage}
-                            className="px-4 py-1.5 text-sm bg-brand text-white rounded-lg hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+                            className="min-h-11 px-4 py-1.5 text-sm bg-brand text-white rounded-lg hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
                         >
                             Próxima
                         </button>
