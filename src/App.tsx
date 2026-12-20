@@ -4,10 +4,6 @@ import { Header } from './components/layout/Header';
 import { DashboardAdminCompany } from './pages/DashboardAdminCompany';
 import { Condominiums } from './pages/admin/Condominiums';
 import { CondominiumDetail } from './pages/admin/CondominiumDetail';
-import { AdminUsers } from './pages/admin/AdminUsers';
-import { Documents } from './pages/admin/Documents';
-import { Billing } from './pages/admin/Billing';
-import { Settings } from './pages/admin/Settings';
 import { SyndicSidebar } from './components/layout/SyndicSidebar';
 import { SyndicHeader } from './components/layout/SyndicHeader';
 import { SyndicDashboard } from './pages/SyndicDashboard';
@@ -40,10 +36,6 @@ function AdminLayout() {
   const handleNavigate = (id: string) => {
     if (id === 'dashboard') navigate('/admin/dashboard');
     if (id === 'condos') navigate('/admin/condos');
-    if (id === 'users') navigate('/admin/users');
-    if (id === 'documents') navigate('/admin/documents');
-    if (id === 'billing') navigate('/admin/billing');
-    if (id === 'settings') navigate('/admin/settings');
   };
 
   const handleLogout = async () => {
@@ -54,10 +46,6 @@ function AdminLayout() {
   const adminPageTitles: Record<string, string> = {
     dashboard: 'Painel',
     condos: 'Condomínios',
-    users: 'Usuários',
-    documents: 'Documentos',
-    billing: 'Cobrança',
-    settings: 'Configurações',
   };
 
   return (
@@ -76,10 +64,6 @@ function AdminLayout() {
             <Route path="dashboard" element={<DashboardAdminCompany />} />
             <Route path="condos" element={<Condominiums />} />
             <Route path="condos/:id" element={<CondominiumDetail />} />
-            <Route path="users" element={<AdminUsers />} />
-            <Route path="documents" element={<Documents />} />
-            <Route path="billing" element={<Billing />} />
-            <Route path="settings" element={<Settings />} />
             <Route index element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="*" element={<NotFoundPage homePath="/admin/dashboard" />} />
           </Routes>
