@@ -72,6 +72,8 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
     const [pending, setPending] = useState<AnnouncementFormOutput | null>(null);
     const [sending, setSending] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
+    // The last send got no answer: it may have gone, so "Enviar" stays off until the syndic goes back.
+    const [uncertain, setUncertain] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -126,6 +128,7 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
             } else if (err instanceof ApiError && (err.status === 0 || err.status >= 500)) {
                 // No idempotency on the API: a second click could send it twice.
                 setSubmitError(UNCERTAIN_SEND_MESSAGE);
+                setUncertain(true);
                 onUncertain?.();
             } else {
                 setSubmitError(describeApiError(err, 'Não foi possível enviar o comunicado.'));
@@ -300,19 +303,23 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                     <div className="px-6 py-4 border-t border-border flex items-center gap-3">
                         {pending ? (
                             <>
+                                {/* Keys: a double click on "Revisar e enviar" must not land on this button. */}
                                 <button
+                                    key="send"
                                     type="button"
                                     onClick={() => void send()}
-                                    disabled={sending}
+                                    disabled={sending || uncertain}
                                     className="flex-1 py-2.5 bg-brand text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                                 >
                                     {sending ? 'Enviando...' : 'Enviar comunicado'}
                                 </button>
                                 <button
+                                    key="back"
                                     type="button"
                                     onClick={() => {
                                         setPending(null);
                                         setSubmitError(null);
+                                        setUncertain(false);
                                     }}
                                     disabled={sending}
                                     className="px-5 py-2.5 border border-border text-sm font-medium text-foreground rounded-lg hover:bg-accent transition-colors disabled:opacity-50 cursor-pointer"
@@ -323,6 +330,7 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                         ) : (
                             <>
                                 <button
+                                    key="review"
                                     type="submit"
                                     disabled={!canContinue}
                                     className="flex-1 py-2.5 bg-brand text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
@@ -330,6 +338,7 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                                     Revisar e enviar
                                 </button>
                                 <button
+                                    key="cancel"
                                     type="button"
                                     onClick={onClose}
                                     className="px-5 py-2.5 border border-border text-sm font-medium text-foreground rounded-lg hover:bg-accent transition-colors cursor-pointer"
