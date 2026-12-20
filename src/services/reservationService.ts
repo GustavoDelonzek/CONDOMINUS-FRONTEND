@@ -123,3 +123,28 @@ export async function updateReservationStatus(
   });
   return response.data;
 }
+
+export interface CreateReservationPayload {
+  common_area_id: string;
+  unit_id: string;
+  /** The resident who asked; when missing, the API picks a resident of the unit. */
+  user_id?: string;
+  /** Start and end of one free period, as GET /common-areas/{id}/availability returns them. */
+  start_time: string;
+  end_time: string;
+  notes?: string;
+}
+
+/**
+ * A reservation made by the syndic (#31): confirmed at once. A broken rule
+ * (period taken, monthly limit, advance) comes back as a 422 with a `code`
+ * and the message in Portuguese.
+ */
+export async function createReservation(condominiumId: string, payload: CreateReservationPayload) {
+  const response = await apiRequest<ReservationResponse>('/v1/reservations', {
+    method: 'POST',
+    body: payload,
+    condoId: condominiumId,
+  });
+  return response.data;
+}

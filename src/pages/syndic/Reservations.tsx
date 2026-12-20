@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Search } from 'lucide-react';
+import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Search, Plus } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError } from '../../lib/apiErrors';
 import * as reservationService from '../../services/reservationService';
@@ -10,6 +10,7 @@ import { formatDate, formatDateTime, toLocalDateString } from '../../lib/format'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
+import { ReservationFormDrawer } from '../../components/ui/ReservationFormDrawer';
 
 const STATUS_LABELS: Record<ReservationStatus, string> = {
     pending: 'Aguardando Aprovação',
@@ -186,6 +187,7 @@ export function Reservations() {
     const [actioningId, setActioningId] = useState<string | null>(null);
     const [reasonPrompt, setReasonPrompt] = useState<ReasonPrompt | null>(null);
     const [reasonText, setReasonText] = useState('');
+    const [creating, setCreating] = useState(false);
 
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
@@ -204,6 +206,7 @@ export function Reservations() {
         setList(null);
         setSelectedRes(null);
         setReasonPrompt(null);
+        setCreating(false);
         setFilterCommonArea('');
         setCommonAreas([]);
         setPage(1);
@@ -370,6 +373,17 @@ export function Reservations() {
         }
     }
 
+    // Made by the syndic, it is already confirmed: shown under "Todos", open in the details.
+    function handleCreated(reservation: BackendReservation) {
+        setCreating(false);
+        setActionError(null);
+        setActiveTab('all');
+        setFilterStatus('');
+        setPage(1);
+        setSelectedRes(reservation);
+        setRefreshToken((t) => t + 1);
+    }
+
     function openReasonPrompt(reservation: BackendReservation, status: ReasonPrompt['status']) {
         setReasonText('');
         setActionError(null);
@@ -411,99 +425,107 @@ export function Reservations() {
                     <div className="p-4 md:p-6 flex flex-col h-full overflow-hidden">
                         <div className="flex items-center justify-between mb-6">
                             <h3 className="font-bold text-xl text-foreground">Reservas</h3>
-                            <div className="relative" ref={filterRef}>
+                            <div className="flex items-center gap-4">
                                 <button
-                                    onClick={() => setFilterPanelOpen((v) => !v)}
-                                    title="Filtrar"
-                                    className="relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                    onClick={() => setCreating(true)}
+                                    className="bg-brand text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
                                 >
-                                    <Filter size={20} strokeWidth={1.5} />
-                                    {hasExtraFilters && (
-                                        <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-brand" />
-                                    )}
+                                    <Plus size={16} /> Nova reserva
                                 </button>
+                                <div className="relative" ref={filterRef}>
+                                    <button
+                                        onClick={() => setFilterPanelOpen((v) => !v)}
+                                        title="Filtrar"
+                                        className="relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                    >
+                                        <Filter size={20} strokeWidth={1.5} />
+                                        {hasExtraFilters && (
+                                            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-brand" />
+                                        )}
+                                    </button>
 
-                                {filterPanelOpen && (
-                                    <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
-                                        <div className="flex items-center justify-between">
-                                            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                                                Filtros
-                                            </p>
-                                            <button
-                                                onClick={() => setFilterPanelOpen(false)}
-                                                className="text-muted-foreground hover:text-foreground cursor-pointer"
-                                            >
-                                                <X size={14} />
-                                            </button>
-                                        </div>
+                                    {filterPanelOpen && (
+                                        <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
+                                            <div className="flex items-center justify-between">
+                                                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                                    Filtros
+                                                </p>
+                                                <button
+                                                    onClick={() => setFilterPanelOpen(false)}
+                                                    className="text-muted-foreground hover:text-foreground cursor-pointer"
+                                                >
+                                                    <X size={14} />
+                                                </button>
+                                            </div>
 
-                                        {activeTab === 'all' && (
+                                            {activeTab === 'all' && (
+                                                <div className="flex flex-col gap-1.5">
+                                                    <label className="text-xs font-medium text-foreground">Status</label>
+                                                    <select
+                                                        value={filterStatus}
+                                                        onChange={(e) => changeFilter(setFilterStatus)(e.target.value as ReservationStatus | '')}
+                                                        className={selectClass}
+                                                    >
+                                                        <option value="">Todos os status</option>
+                                                        {STATUS_OPTIONS.map((s) => (
+                                                            <option key={s} value={s}>
+                                                                {STATUS_LABELS[s]}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                            )}
+
                                             <div className="flex flex-col gap-1.5">
-                                                <label className="text-xs font-medium text-foreground">Status</label>
+                                                <label className="text-xs font-medium text-foreground">Área comum</label>
                                                 <select
-                                                    value={filterStatus}
-                                                    onChange={(e) => changeFilter(setFilterStatus)(e.target.value as ReservationStatus | '')}
+                                                    value={filterCommonArea}
+                                                    onChange={(e) => changeFilter(setFilterCommonArea)(e.target.value)}
                                                     className={selectClass}
                                                 >
-                                                    <option value="">Todos os status</option>
-                                                    {STATUS_OPTIONS.map((s) => (
-                                                        <option key={s} value={s}>
-                                                            {STATUS_LABELS[s]}
+                                                    <option value="">Todas as áreas</option>
+                                                    {commonAreas.map((area) => (
+                                                        <option key={area.id} value={area.id}>
+                                                            {area.name}
                                                         </option>
                                                     ))}
                                                 </select>
                                             </div>
-                                        )}
 
-                                        <div className="flex flex-col gap-1.5">
-                                            <label className="text-xs font-medium text-foreground">Área comum</label>
-                                            <select
-                                                value={filterCommonArea}
-                                                onChange={(e) => changeFilter(setFilterCommonArea)(e.target.value)}
-                                                className={selectClass}
-                                            >
-                                                <option value="">Todas as áreas</option>
-                                                {commonAreas.map((area) => (
-                                                    <option key={area.id} value={area.id}>
-                                                        {area.name}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-
-                                        <div className="grid grid-cols-2 gap-2">
-                                            <div className="flex flex-col gap-1.5">
-                                                <label className="text-xs font-medium text-foreground">De</label>
-                                                <input
-                                                    type="date"
-                                                    value={filterDateFrom}
-                                                    max={filterDateTo || undefined}
-                                                    onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
-                                                    className={selectClass}
-                                                />
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <div className="flex flex-col gap-1.5">
+                                                    <label className="text-xs font-medium text-foreground">De</label>
+                                                    <input
+                                                        type="date"
+                                                        value={filterDateFrom}
+                                                        max={filterDateTo || undefined}
+                                                        onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
+                                                        className={selectClass}
+                                                    />
+                                                </div>
+                                                <div className="flex flex-col gap-1.5">
+                                                    <label className="text-xs font-medium text-foreground">Até</label>
+                                                    <input
+                                                        type="date"
+                                                        value={filterDateTo}
+                                                        min={filterDateFrom || undefined}
+                                                        onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
+                                                        className={selectClass}
+                                                    />
+                                                </div>
                                             </div>
-                                            <div className="flex flex-col gap-1.5">
-                                                <label className="text-xs font-medium text-foreground">Até</label>
-                                                <input
-                                                    type="date"
-                                                    value={filterDateTo}
-                                                    min={filterDateFrom || undefined}
-                                                    onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
-                                                    className={selectClass}
-                                                />
-                                            </div>
-                                        </div>
 
-                                        {hasExtraFilters && (
-                                            <button
-                                                onClick={clearFilters}
-                                                className="text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
-                                            >
-                                                Limpar filtros
-                                            </button>
-                                        )}
-                                    </div>
-                                )}
+                                            {hasExtraFilters && (
+                                                <button
+                                                    onClick={clearFilters}
+                                                    className="text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
+                                                >
+                                                    Limpar filtros
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         </div>
 
@@ -899,6 +921,14 @@ export function Reservations() {
                     </div>
                 )}
             </div>
+
+            {creating && activeCondoId && (
+                <ReservationFormDrawer
+                    condominiumId={activeCondoId}
+                    onClose={() => setCreating(false)}
+                    onCreated={handleCreated}
+                />
+            )}
 
             {reasonPrompt && (
                 <>

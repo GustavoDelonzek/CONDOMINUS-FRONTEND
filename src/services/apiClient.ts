@@ -21,12 +21,15 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
 export class ApiError extends Error {
   status: number;
   errors?: Record<string, string[]>;
+  /** Which rule refused it, when the API says (e.g. "SLOT_TAKEN" for a reservation). */
+  code?: string;
 
-  constructor(status: number, message: string, errors?: Record<string, string[]>) {
+  constructor(status: number, message: string, errors?: Record<string, string[]>, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.errors = errors;
+    this.code = code;
   }
 }
 
@@ -69,7 +72,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       unauthorizedHandler?.();
     }
     const message = typeof data?.message === 'string' ? data.message : `Erro ${response.status} ao chamar ${path}`;
-    throw new ApiError(response.status, message, data?.errors);
+    const code = typeof data?.code === 'string' ? data.code : undefined;
+    throw new ApiError(response.status, message, data?.errors, code);
   }
 
   return data as T;
