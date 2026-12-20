@@ -162,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   if (loadError) {
-    return <SessionLoadError message={loadError} onRetry={retrySessionLoad} onLogout={() => void logout()} />;
+    return <SessionLoadError message={loadError} onRetry={retrySessionLoad} onLogout={logout} />;
   }
 
   return (

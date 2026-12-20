@@ -51,9 +51,10 @@ export function DashboardSummaryProvider({ children }: { children: ReactNode }) 
         .getDashboardSummary(condominiumId, dashboardService.SUMMARY_PERIOD_DAYS, dashboardService.SUMMARY_PENDING_LIMIT)
         .then(
           (data) => {
-            reportSummary(condominiumId, data, requestedAt);
-            // A late answer about a condominium no longer active is dropped.
+            // A late answer about a condominium no longer active is dropped,
+            // also for the WhatsApp banner.
             if (condominiumId !== activeCondoRef.current) return;
+            reportSummary(condominiumId, data, requestedAt);
             setResult({ condominiumId, data, error: null });
           },
           (err) => {
@@ -91,8 +92,16 @@ export function DashboardSummaryProvider({ children }: { children: ReactNode }) 
       if (!last || last.condominiumId !== condominiumId || Date.now() - last.at >= POLL_MS) poll();
     }
 
+    // The interval is not realigned after a refresh or a return to the tab:
+    // skip a tick that comes too soon after the last request.
+    function tick() {
+      const last = lastRequest.current;
+      if (last && last.condominiumId === condominiumId && Date.now() - last.at < POLL_MS / 2) return;
+      poll();
+    }
+
     poll();
-    const timer = setInterval(poll, POLL_MS);
+    const timer = setInterval(tick, POLL_MS);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       clearInterval(timer);

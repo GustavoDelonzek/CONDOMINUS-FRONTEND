@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { CloudOff } from 'lucide-react';
 
 interface SessionLoadErrorProps {
   message: string;
   onRetry: () => void;
-  onLogout: () => void;
+  onLogout: () => Promise<void>;
 }
 
 /**
@@ -11,6 +12,14 @@ interface SessionLoadErrorProps {
  * down): the user stays logged in and tries again (FRONT #20).
  */
 export function SessionLoadError({ message, onRetry, onLogout }: SessionLoadErrorProps) {
+  // Logging out may wait on retries after a 429: show it is under way.
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  function handleLogout() {
+    setLoggingOut(true);
+    void onLogout().finally(() => setLoggingOut(false));
+  }
+
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center gap-4 bg-background font-sans">
       <div className="w-16 h-16 rounded-2xl bg-brand/10 text-brand flex items-center justify-center">
@@ -28,10 +37,11 @@ export function SessionLoadError({ message, onRetry, onLogout }: SessionLoadErro
           Tentar novamente
         </button>
         <button
-          onClick={onLogout}
-          className="px-5 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground rounded-lg cursor-pointer"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className="px-5 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Sair
+          {loggingOut ? 'Saindo…' : 'Sair'}
         </button>
       </div>
     </div>
