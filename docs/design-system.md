@@ -527,7 +527,7 @@ durações e o "Tentar de novo" ficam num lugar só.
 - **Posição:** canto inferior direito, 24 px das bordas no desktop. No celular (até 600 px) ocupa a
   largura com 16 px de margem. Enquanto existe o bottom nav (abaixo de `md`), o toast fica 16 px
   **acima** dele: o nav tem `data-bottom-nav` e o `index.css` sobe `--toast-offset-bottom` para
-  80 px. Sem bottom nav (login, admin), 16 px da borda.
+  80 px. Sem bottom nav (login, seleção de condomínio), 16 px da borda.
 - **Camada:** `z-toast` (§7.3), pela variável `--z-toast`, porque o CSS do sonner fica fora das
   camadas do Tailwind e teria de ser sobrescrito no `index.css`.
 - **Movimento:** entrada de 250 ms `ease-out` e saída de 150 ms (§7.4). Com
@@ -553,6 +553,14 @@ PageContainer
 
 - Páginas de lista e dashboard ocupam a largura toda até `max-w-screen-2xl`. Formulários e
   leitura usam `max-w-3xl`.
+- **Moldura do painel (`AppShell`, #44):** síndico e admin usam o mesmo `AppShell`
+  (`src/components/layout`), que muda só os itens do menu (`navigation.ts`) e o header. Menu
+  lateral a partir de `md` (ícones com dica até `lg`, ícone e nome em `lg+`); abaixo de `md`, barra
+  inferior de 64 px, com "Mais" (folha inferior) quando os itens não cabem: o síndico mostra Início,
+  Ocorrências e Reservas na barra; o admin, com dois itens, mostra os dois. O header (`AppHeader`)
+  traz o caminho "Início / Página" (no celular, logo e nome da página), a troca de condomínio e o
+  menu do usuário, com nome, papel e iniciais lidos do usuário logado. O `h1` é sempre o do
+  `PageHeader`, nunca o do header.
 - **Mestre-detalhe** (Ocorrências, Reservas):
   - abaixo de `lg`: uma coluna, com "voltar";
   - `lg`: lista de 320 px + detalhe;

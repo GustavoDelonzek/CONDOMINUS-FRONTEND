@@ -4,14 +4,19 @@ interface InitialsAvatarProps {
   size?: 'sm' | 'md';
 }
 
+/**
+ * Avatar com as iniciais. É decorativo (`aria-hidden`): fica sempre ao lado do nome, que é o texto
+ * lido. A cor vem de `lib/avatar.ts` (exceção do §3.6).
+ */
 export function InitialsAvatar({ initials, color, size = 'sm' }: InitialsAvatarProps) {
-  const sizeClass = size === 'md' ? 'w-14 h-14 text-base' : 'w-9 h-9 text-xs';
+  const sizeClass = size === 'md' ? 'size-14 text-h3' : 'size-9 text-caption';
   return (
-    <div
+    <span
+      aria-hidden="true"
       className={`${sizeClass} rounded-lg flex items-center justify-center text-white font-semibold shrink-0`}
       style={{ backgroundColor: color }}
     >
       {initials}
-    </div>
+    </span>
   );
 }

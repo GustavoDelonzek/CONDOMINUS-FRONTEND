@@ -1,11 +1,11 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { Sidebar } from './components/layout/Sidebar';
-import { Header } from './components/layout/Header';
+import { AppShell } from './components/layout/AppShell';
+import { AppHeader } from './components/layout/AppHeader';
+import { ADMIN_NAV, ADMIN_PAGE_TITLES, SYNDIC_MOBILE_BAR, SYNDIC_NAV, syndicPending } from './components/layout/navigation';
 import { DashboardAdminCompany } from './pages/DashboardAdminCompany';
 import { Condominiums } from './pages/admin/Condominiums';
 import { CondominiumDetail } from './pages/admin/CondominiumDetail';
-import { SyndicSidebar } from './components/layout/SyndicSidebar';
 import { SyndicHeader } from './components/layout/SyndicHeader';
 import { SyndicDashboard } from './pages/SyndicDashboard';
 import { Residents } from './pages/syndic/Residents';
@@ -20,6 +20,7 @@ import { WhatsAppDisconnectedBanner } from './components/layout/WhatsAppDisconne
 import { PendingAlerts } from './components/layout/PendingAlerts';
 import { WhatsAppConnectionProvider } from './contexts/WhatsAppConnectionProvider';
 import { DashboardSummaryProvider } from './contexts/DashboardSummaryProvider';
+import { usePendingCounts } from './contexts/DashboardSummaryContext';
 import { Login } from './pages/auth/Login';
 import { SelectCondominium } from './pages/auth/SelectCondominium';
 import { RequireAuth, RequireAdminAccess, RequireSyndicAccess } from './routes/guards';
@@ -56,46 +57,23 @@ const Reports = lazy(() =>
 function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout } = useAuth();
   const activeItem = location.pathname.split('/')[2] || 'dashboard';
 
-  const handleNavigate = (id: string) => {
-    if (id === 'dashboard') navigate('/admin/dashboard');
-    if (id === 'condos') navigate('/admin/condos');
-  };
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login', { replace: true });
-  };
-
-  const adminPageTitles: Record<string, string> = {
-    dashboard: 'Painel',
-    condos: 'Condomínios',
-  };
-  // One h1 per page: the detail and not-found pages render their own h1.
-  const adminTitleIsHeading = /^\/admin\/(dashboard|condos)?\/?$/.test(location.pathname);
-
   return (
-    <div className="flex min-h-screen bg-background font-sans">
-      <Sidebar activeItem={activeItem} onNavigate={handleNavigate} />
-      <main className="flex-1 flex flex-col overflow-hidden">
-        <Header
-          title={adminPageTitles[activeItem] ?? 'Painel'}
-          titleIsHeading={adminTitleIsHeading}
-          onLogout={handleLogout}
-        />
-        <div className="flex-1 overflow-y-auto">
-          <Routes>
-            <Route path="dashboard" element={<DashboardAdminCompany />} />
-            <Route path="condos" element={<Condominiums />} />
-            <Route path="condos/:id" element={<CondominiumDetail />} />
-            <Route index element={<Navigate to="/admin/dashboard" replace />} />
-            <Route path="*" element={<NotFoundPage homePath="/admin/dashboard" />} />
-          </Routes>
-        </div>
-      </main>
-    </div>
+    <AppShell
+      items={ADMIN_NAV}
+      activeItem={activeItem}
+      onNavigate={(id) => navigate(`/admin/${id}`)}
+      header={<AppHeader title={ADMIN_PAGE_TITLES[activeItem] ?? 'Página não encontrada'} />}
+    >
+      <Routes>
+        <Route path="dashboard" element={<DashboardAdminCompany />} />
+        <Route path="condos" element={<Condominiums />} />
+        <Route path="condos/:id" element={<CondominiumDetail />} />
+        <Route index element={<Navigate to="/admin/dashboard" replace />} />
+        <Route path="*" element={<NotFoundPage homePath="/admin/dashboard" />} />
+      </Routes>
+    </AppShell>
   );
 }
 
@@ -103,6 +81,7 @@ function SyndicLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const activeItem = location.pathname.split('/').pop() || 'dashboard';
+  const pendingCounts = usePendingCounts();
 
   const handleNavigate = (id: string, query?: string) => {
     if (id === 'dashboard') navigate('/syndic/dashboard');
@@ -119,45 +98,46 @@ function SyndicLayout() {
   };
 
   return (
-    <div className="flex flex-col md:flex-row h-screen overflow-hidden bg-background font-sans print:block print:h-auto print:overflow-visible print:bg-white">
-      <SyndicSidebar activeItem={activeItem} onNavigate={handleNavigate} />
-      <main className="flex-1 min-h-0 flex flex-col overflow-hidden pb-16 md:pb-0 print:block print:overflow-visible print:pb-0">
-        <SyndicHeader activeItem={activeItem} />
-        <WhatsAppDisconnectedBanner onWhatsAppPage={activeItem === 'whatsapp'} />
-        <div className="flex-1 min-h-0 overflow-y-auto print:overflow-visible">
-          <Routes>
-            <Route path="dashboard" element={<SyndicDashboard />} />
-            <Route path="residents" element={<Residents />} />
-            <Route path="blocks" element={<Blocks />} />
-            <Route path="common-areas" element={<CommonAreas />} />
-            <Route path="units" element={<Units />} />
-            <Route path="tickets" element={<TicketsInbox />} />
-            <Route path="reservations" element={<Reservations />} />
-            <Route path="announcements" element={<Announcements />} />
-            <Route path="whatsapp" element={<WhatsApp />} />
-            <Route
-              path="reports"
-              element={
-                <Suspense
-                  fallback={
-                    <PageContainer width="reading">
-                      <div className="flex justify-center py-16">
-                        <Spinner size="lg" label="Carregando relatório..." />
-                      </div>
-                    </PageContainer>
-                  }
-                >
-                  <Reports />
-                </Suspense>
+    <AppShell
+      items={SYNDIC_NAV}
+      mobileBarIds={SYNDIC_MOBILE_BAR}
+      activeItem={activeItem}
+      onNavigate={handleNavigate}
+      getPending={(id) => syndicPending(id, pendingCounts)}
+      header={<SyndicHeader activeItem={activeItem} />}
+      banner={<WhatsAppDisconnectedBanner onWhatsAppPage={activeItem === 'whatsapp'} />}
+      overlay={<PendingAlerts />}
+    >
+      <Routes>
+        <Route path="dashboard" element={<SyndicDashboard />} />
+        <Route path="residents" element={<Residents />} />
+        <Route path="blocks" element={<Blocks />} />
+        <Route path="common-areas" element={<CommonAreas />} />
+        <Route path="units" element={<Units />} />
+        <Route path="tickets" element={<TicketsInbox />} />
+        <Route path="reservations" element={<Reservations />} />
+        <Route path="announcements" element={<Announcements />} />
+        <Route path="whatsapp" element={<WhatsApp />} />
+        <Route
+          path="reports"
+          element={
+            <Suspense
+              fallback={
+                <PageContainer width="reading">
+                  <div className="flex justify-center py-16">
+                    <Spinner size="lg" label="Carregando relatório..." />
+                  </div>
+                </PageContainer>
               }
-            />
-            <Route index element={<Navigate to="/syndic/dashboard" replace />} />
-            <Route path="*" element={<NotFoundPage homePath="/syndic/dashboard" />} />
-          </Routes>
-        </div>
-      </main>
-      <PendingAlerts />
-    </div>
+            >
+              <Reports />
+            </Suspense>
+          }
+        />
+        <Route index element={<Navigate to="/syndic/dashboard" replace />} />
+        <Route path="*" element={<NotFoundPage homePath="/syndic/dashboard" />} />
+      </Routes>
+    </AppShell>
   );
 }
 

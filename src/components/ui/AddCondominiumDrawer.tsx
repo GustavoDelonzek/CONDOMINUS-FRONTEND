@@ -136,8 +136,8 @@ export function AddCondominiumDrawer({ open, onClose, onSubmit }: AddCondominium
                         />
                     </FormField>
 
-                    <div className="grid grid-cols-3 gap-3">
-                        <FormField label="Logradouro" optional className="col-span-2">
+                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 sm:items-end sm:gap-3">
+                        <FormField label="Logradouro" optional className="sm:col-span-2">
                             <Input
                                 placeholder="Rua..."
                                 value={form.logradouro}
@@ -161,8 +161,8 @@ export function AddCondominiumDrawer({ open, onClose, onSubmit }: AddCondominium
                         />
                     </FormField>
 
-                    <div className="grid grid-cols-3 gap-3">
-                        <FormField label="Cidade" optional className="col-span-2">
+                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 sm:items-end sm:gap-3">
+                        <FormField label="Cidade" optional className="sm:col-span-2">
                             <Input
                                 placeholder="ex.: Curitiba"
                                 value={form.cidade}
