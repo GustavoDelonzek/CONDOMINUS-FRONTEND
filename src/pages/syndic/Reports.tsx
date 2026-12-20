@@ -142,7 +142,7 @@ function BarsCard({
             <YAxis
                 type="category"
                 dataKey="label"
-                width={110}
+                width={120}
                 tick={{ fill: AXIS_COLOR, fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
@@ -207,7 +207,7 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
     if (rating.average !== null && rating.count > 0) {
         ratingValue = `${formatScore(rating.average)} de 5`;
         const satisfied = Math.round((rating.satisfied / rating.count) * 100);
-        ratingDetail = `${plural(rating.count, 'nota', 'notas')} (${satisfied}% com 4 ou 5) de ${plural(rating.requested, 'pedido', 'pedidos')}`;
+        ratingDetail = `${plural(rating.count, 'nota recebida', 'notas recebidas')} (${satisfied}% com 4 ou 5) · ${plural(rating.requested, 'pedido enviado', 'pedidos enviados')}`;
     }
 
     return (
@@ -215,7 +215,7 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 print:grid-cols-2">
                 <StatTile
                     icon={<Wrench size={18} />}
-                    label="Ocorrências abertas"
+                    label="Ocorrências registradas"
                     value={String(opened.total)}
                     detail={`Criadas entre ${formatDay(report.period.from)} e ${formatDay(report.period.to)}`}
                 />
@@ -226,19 +226,19 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
 
             {opened.total === 0 ? (
                 <div className="bg-card border border-border rounded-xl shadow-sm">
-                    <EmptyState icon={<BarChart3 size={24} />} message="Nenhuma ocorrência aberta no período." />
+                    <EmptyState icon={<BarChart3 size={24} />} message="Nenhuma ocorrência registrada no período." />
                 </div>
             ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 print:grid-cols-1">
                     <BarsCard
                         title="Por categoria"
-                        caption="Ocorrências abertas no período"
+                        caption="Ocorrências registradas no período"
                         data={byCategory}
                         printing={printing}
                     />
                     <BarsCard
                         title="Por status"
-                        caption="Situação atual das ocorrências abertas no período"
+                        caption="Situação atual das ocorrências registradas no período"
                         data={byStatus}
                         printing={printing}
                     />
@@ -247,7 +247,7 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
 
             <section className="text-xs text-muted-foreground flex flex-col gap-1 break-inside-avoid">
                 <h3 className="font-semibold text-foreground">Como os números são calculados</h3>
-                <p>Ocorrências abertas: criadas no período, com o status de hoje.</p>
+                <p>Ocorrências registradas: criadas no período, com o status de hoje.</p>
                 <p>1ª resposta: tempo entre a abertura e a primeira resposta ao morador, das ocorrências respondidas pela primeira vez no período.</p>
                 <p>Resolução: tempo entre a abertura e a resolução, das ocorrências resolvidas no período. Reabertas e encerradas sem resolver não contam.</p>
                 <p>A mediana é o tempo do meio: uma ocorrência esquecida por semanas muda a média, não a mediana.</p>
@@ -351,7 +351,7 @@ export function Reports() {
                 <button
                     type="button"
                     onClick={() => window.print()}
-                    disabled={!report || isLoading}
+                    disabled={!report || isLoading || loadError !== null}
                     className="print:hidden self-start min-h-11 px-4 rounded-lg border border-border bg-card text-sm font-semibold text-foreground flex items-center gap-2 hover:bg-accent cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <Printer size={16} aria-hidden="true" />

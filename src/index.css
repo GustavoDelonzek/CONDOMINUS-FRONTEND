@@ -248,6 +248,11 @@ html {
     display: none !important;
   }
 
+  /* Report (FRONT #11): no grey body filling the rest of the last page. */
+  body:has(.report-page) {
+    background: white;
+  }
+
   .bot-poster {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
