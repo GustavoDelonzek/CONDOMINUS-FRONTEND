@@ -197,7 +197,9 @@ export async function listUnansweredOccurrences(
 ) {
   const perPage = params.perPage ?? 20;
   const page = params.page ?? 1;
-  const unanswered: BackendOccurrence[] = [];
+  // Keyed by id: a row created or answered between two page reads shifts the
+  // pages, so the same occurrence can come back on the next one.
+  const byId = new Map<string, BackendOccurrence>();
   let first: OccurrenceListMeta | null = null;
   for (let fetchPage = 1; fetchPage <= MAX_UNANSWERED_PAGES; fetchPage++) {
     const { items, meta } = await listOccurrences(condominiumId, {
@@ -207,9 +209,12 @@ export async function listUnansweredOccurrences(
       perPage: MAX_PER_PAGE,
     });
     first ??= meta;
-    unanswered.push(...items.filter((o) => o.status === 'open' && !o.first_response_at));
+    for (const o of items) {
+      if (o.status === 'open' && !o.first_response_at && !byId.has(o.id)) byId.set(o.id, o);
+    }
     if (meta.current_page >= meta.last_page) break;
   }
+  const unanswered = [...byId.values()];
   const meta: OccurrenceListMeta = {
     ...(first as OccurrenceListMeta),
     current_page: page,
