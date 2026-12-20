@@ -1,0 +1,41 @@
+import { AlertTriangle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { isWhatsAppDropped, useWhatsAppConnection } from '../../contexts/WhatsAppConnectionContext';
+import { useNow } from '../../hooks/useDebouncedValue';
+import { formatAge, formatDateTime } from '../../lib/format';
+
+/**
+ * Banner on top of every page of the syndic panel while the condominium's
+ * WhatsApp is down (CONDOMINUS#47). It goes away by itself once the
+ * summary says it is connected again.
+ */
+export function WhatsAppDisconnectedBanner({ onWhatsAppPage }: { onWhatsAppPage: boolean }) {
+    const { whatsapp } = useWhatsAppConnection();
+    const now = useNow();
+
+    if (!isWhatsAppDropped(whatsapp)) return null;
+
+    return (
+        <div
+            role="alert"
+            className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 px-4 md:px-8 py-2.5 bg-destructive/10 border-b border-destructive/20 shrink-0"
+        >
+            <div className="flex items-start sm:items-center gap-2 flex-1 min-w-0">
+                <AlertTriangle size={18} className="text-destructive shrink-0" />
+                <p className="text-sm text-foreground">
+                    <span className="font-bold text-destructive">WhatsApp desconectado</span> desde{' '}
+                    {formatDateTime(whatsapp.disconnected_since)} ({formatAge(whatsapp.disconnected_since, now)}). O bot não
+                    está respondendo os moradores.
+                </p>
+            </div>
+            {!onWhatsAppPage && (
+                <Link
+                    to="/syndic/whatsapp"
+                    className="text-sm font-semibold text-white bg-destructive hover:bg-destructive/90 px-3 py-1.5 rounded-lg self-start sm:self-auto shrink-0"
+                >
+                    Reconectar
+                </Link>
+            )}
+        </div>
+    );
+}

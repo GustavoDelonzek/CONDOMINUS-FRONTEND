@@ -14,17 +14,18 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCondo } from '../contexts/CondoContext';
+import { isWhatsAppDropped, useWhatsAppConnection } from '../contexts/WhatsAppConnectionContext';
 import { describeApiError } from '../lib/apiErrors';
 import { formatAge, formatDateTime, formatDuration, toLocalDateString } from '../lib/format';
 import { useNow } from '../hooks/useDebouncedValue';
 import * as dashboardService from '../services/dashboardService';
-import type { DashboardSummary, PendingOccurrence, PendingReservation } from '../services/dashboardService';
+import type { DashboardSummary, DashboardWhatsApp, PendingOccurrence, PendingReservation } from '../services/dashboardService';
 import { CATEGORY_LABELS } from '../services/occurrenceService';
 
-/** Period of the KPIs, in days (today included). */
-const PERIOD_DAYS = 30;
+/** Shared with the WhatsApp banner poll so the API cache serves both. */
+const PERIOD_DAYS = dashboardService.SUMMARY_PERIOD_DAYS;
 /** Items per list in "Precisa da sua atenção". */
-const PENDING_LIMIT = 5;
+const PENDING_LIMIT = dashboardService.SUMMARY_PENDING_LIMIT;
 
 const WHATSAPP_ALERTS: Record<string, { title: string; text: string }> = {
     not_configured: {
@@ -176,28 +177,36 @@ function ReservationItem({ item, now }: { item: PendingReservation; now: number 
     );
 }
 
-function WhatsAppAlert({ status }: { status: string }) {
-    const alert = WHATSAPP_ALERTS[status] ?? WHATSAPP_ALERT_FALLBACK;
+function WhatsAppAlert({ whatsapp, now }: { whatsapp: DashboardWhatsApp; now: number }) {
+    // A connected number that went down (CONDOMINUS#47), whatever the
+    // provider says now ("close", "connecting"...).
+    const dropped = isWhatsAppDropped(whatsapp);
+    const alert = dropped ? WHATSAPP_ALERTS.close : (WHATSAPP_ALERTS[whatsapp.status] ?? WHATSAPP_ALERT_FALLBACK);
     return (
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-destructive/10 border border-destructive/20 rounded-xl px-4 py-3">
             <AlertTriangle size={20} className="text-destructive shrink-0" />
             <div className="flex-1">
                 <p className="text-sm font-bold text-destructive">{alert.title}</p>
+                {dropped && (
+                    <p className="text-sm text-foreground">
+                        Desde {formatDateTime(whatsapp.disconnected_since)} ({formatAge(whatsapp.disconnected_since, now)}).
+                    </p>
+                )}
                 <p className="text-sm text-foreground">{alert.text}</p>
             </div>
             <Link
                 to="/syndic/whatsapp"
                 className="text-sm font-semibold text-white bg-destructive hover:bg-destructive/90 px-3 py-1.5 rounded-lg self-start sm:self-auto shrink-0"
             >
-                Abrir WhatsApp
+                {dropped ? 'Reconectar' : 'Abrir WhatsApp'}
             </Link>
         </div>
     );
 }
 
-function Attention({ summary, now }: { summary: DashboardSummary; now: number }) {
+function Attention({ summary, whatsapp, now }: { summary: DashboardSummary; whatsapp: DashboardWhatsApp; now: number }) {
     const { occurrences, reservations } = summary.pending;
-    const whatsappDown = !summary.whatsapp.connected;
+    const whatsappDown = !whatsapp.connected;
     const nothingPending = occurrences.total === 0 && reservations.total === 0 && !whatsappDown;
 
     return (
@@ -212,7 +221,7 @@ function Attention({ summary, now }: { summary: DashboardSummary; now: number })
                 </div>
             ) : (
                 <>
-                    {whatsappDown && <WhatsAppAlert status={summary.whatsapp.status} />}
+                    {whatsappDown && <WhatsAppAlert whatsapp={whatsapp} now={now} />}
 
                     {occurrences.total > 0 && (
                         <PendingGroup
@@ -297,6 +306,7 @@ function Kpis({ summary }: { summary: DashboardSummary }) {
 export function SyndicDashboard() {
     const { user } = useAuth();
     const { activeCondoId, activeMembership } = useCondo();
+    const { whatsapp: liveWhatsApp, reportSummary } = useWhatsAppConnection();
     const now = useNow();
     const [refreshToken, setRefreshToken] = useState(0);
     const [summary, setSummary] = useState<{ key: string; data: DashboardSummary } | null>(null);
@@ -307,11 +317,15 @@ export function SyndicDashboard() {
     useEffect(() => {
         if (!activeCondoId) return;
         let cancelled = false;
-        const key = `${activeCondoId}|${refreshToken}`;
+        const condominiumId = activeCondoId;
+        const key = `${condominiumId}|${refreshToken}`;
+        const requestedAt = Date.now();
         dashboardService
-            .getDashboardSummary(activeCondoId, PERIOD_DAYS, PENDING_LIMIT)
+            .getDashboardSummary(condominiumId, PERIOD_DAYS, PENDING_LIMIT)
             .then((data) => {
-                if (!cancelled) setSummary({ key, data });
+                if (cancelled) return;
+                setSummary({ key, data });
+                reportSummary(condominiumId, data, requestedAt);
             })
             .catch((err) => {
                 if (cancelled) return;
@@ -320,7 +334,7 @@ export function SyndicDashboard() {
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId, refreshToken]);
+    }, [activeCondoId, refreshToken, reportSummary]);
 
     // Data of another condominium never stays on screen; a refresh of the
     // same one keeps the previous numbers until the new ones arrive.
@@ -372,7 +386,9 @@ export function SyndicDashboard() {
 
             {shown && (
                 <div className={`flex flex-col gap-6 transition-opacity ${isFetching ? 'opacity-60' : ''}`}>
-                    <Attention summary={shown} now={now} />
+                    {/* The WhatsApp state follows the panel's polling: the alert
+                        goes away by itself on reconnect (CONDOMINUS#47). */}
+                    <Attention summary={shown} whatsapp={liveWhatsApp ?? shown.whatsapp} now={now} />
                     <Kpis summary={shown} />
                 </div>
             )}

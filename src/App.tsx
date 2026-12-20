@@ -18,6 +18,8 @@ import { Units } from './pages/syndic/Units';
 import { TicketsInbox } from './pages/syndic/TicketsInbox';
 import { Reservations } from './pages/syndic/Reservations';
 import { WhatsApp } from './pages/syndic/WhatsApp';
+import { WhatsAppDisconnectedBanner } from './components/layout/WhatsAppDisconnectedBanner';
+import { WhatsAppConnectionProvider } from './contexts/WhatsAppConnectionProvider';
 import { Login } from './pages/auth/Login';
 import { SelectCondominium } from './pages/auth/SelectCondominium';
 import { RequireAuth, RequireAdminAccess, RequireSyndicAccess } from './routes/guards';
@@ -110,6 +112,7 @@ function SyndicLayout() {
       <SyndicSidebar activeItem={activeItem} onNavigate={handleNavigate} onLogout={handleLogout} />
       <main className="flex-1 min-h-0 flex flex-col overflow-hidden pb-16 md:pb-0">
         <SyndicHeader activeItem={activeItem} />
+        <WhatsAppDisconnectedBanner onWhatsAppPage={activeItem === 'whatsapp'} />
         <div className="flex-1 min-h-0 overflow-y-auto">
           <Routes>
             <Route path="dashboard" element={<SyndicDashboard />} />
@@ -174,7 +177,9 @@ function App() {
         path="/syndic/*"
         element={
           <RequireSyndicAccess>
-            <SyndicLayout />
+            <WhatsAppConnectionProvider>
+              <SyndicLayout />
+            </WhatsAppConnectionProvider>
           </RequireSyndicAccess>
         }
       />

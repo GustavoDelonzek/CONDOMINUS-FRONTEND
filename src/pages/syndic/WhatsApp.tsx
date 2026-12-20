@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MessageCircle, Smartphone, RefreshCw, ArrowDownLeft, ArrowUpRight, CheckCircle2 } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
+import { useWhatsAppConnection } from '../../contexts/WhatsAppConnectionContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { ApiError } from '../../services/apiClient';
 import * as whatsappService from '../../services/whatsappService';
@@ -111,6 +112,8 @@ function NewOccurrenceAlertSetting() {
 
 export function WhatsApp() {
     const { activeCondoId } = useCondo();
+    // Seen open here: the disconnected banner goes away at once (CONDOMINUS#47).
+    const { reportConnected } = useWhatsAppConnection();
     const [status, setStatus] = useState<WhatsAppInstanceStatus>('not_configured');
     const [phoneNumber, setPhoneNumber] = useState<string | null>(null);
     const [qrCode, setQrCode] = useState<string | null>(null);
@@ -133,6 +136,7 @@ export function WhatsApp() {
                 setStatus(res.status);
                 setPhoneNumber(res.phone_number_connected);
                 setLoadError(null);
+                if (res.status === 'open') reportConnected(activeCondoId);
             })
             .catch((err) => {
                 if (cancelled) return;
@@ -144,7 +148,7 @@ export function WhatsApp() {
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId, refreshToken]);
+    }, [activeCondoId, refreshToken, reportConnected]);
 
     useEffect(() => {
         if (!activeCondoId) return;
@@ -165,37 +169,49 @@ export function WhatsApp() {
 
     useEffect(() => {
         if (status !== 'connecting' || !activeCondoId) return;
+        let cancelled = false;
         const interval = setInterval(() => {
             whatsappService
                 .getInstanceStatus(activeCondoId)
                 .then((res) => {
+                    if (cancelled) return;
                     setStatus(res.status);
                     setPhoneNumber(res.phone_number_connected);
                     if (res.status === 'open') {
                         setQrCode(null);
                         setRefreshToken((t) => t + 1);
+                        reportConnected(activeCondoId);
                     }
                 })
                 .catch(() => {});
         }, 3000);
-        return () => clearInterval(interval);
-    }, [status, activeCondoId]);
+        return () => {
+            cancelled = true;
+            clearInterval(interval);
+        };
+    }, [status, activeCondoId, reportConnected]);
 
     const isAwaitingScan = status === 'connecting' && !!qrCode;
 
     useEffect(() => {
         if (!isAwaitingScan || !activeCondoId) return;
+        let cancelled = false;
         const interval = setInterval(() => {
             whatsappService
                 .connectInstance(activeCondoId)
                 .then((res) => {
+                    if (cancelled) return;
                     setStatus(res.status);
                     setQrCode(res.status === 'open' ? null : res.qrcode);
+                    if (res.status === 'open') reportConnected(activeCondoId);
                 })
                 .catch(() => {});
         }, 20000);
-        return () => clearInterval(interval);
-    }, [isAwaitingScan, activeCondoId]);
+        return () => {
+            cancelled = true;
+            clearInterval(interval);
+        };
+    }, [isAwaitingScan, activeCondoId, reportConnected]);
 
     async function handleConnect() {
         if (!activeCondoId) return;
@@ -205,6 +221,7 @@ export function WhatsApp() {
             const res = await whatsappService.connectInstance(activeCondoId);
             setStatus(res.status);
             setQrCode(res.qrcode);
+            if (res.status === 'open') reportConnected(activeCondoId);
         } catch (err) {
             setConnectError(err instanceof ApiError ? err.message : 'Não foi possível conectar o WhatsApp.');
         } finally {

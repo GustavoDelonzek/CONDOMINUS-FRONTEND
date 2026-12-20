@@ -25,6 +25,17 @@ export interface PendingReservation {
   age_seconds: number;
 }
 
+/** Last state stored for the instance (not asked to the provider). */
+export interface DashboardWhatsApp {
+  /** "open" (connected), "close", "connecting" or "not_configured". */
+  status: string;
+  connected: boolean;
+  /** When a connected instance went down (CONDOMINUS#47); null while connected or never connected. */
+  disconnected_since: string | null;
+  /** When the state was last received or asked; null if never. */
+  checked_at: string | null;
+}
+
 export interface DashboardSummary {
   period: {
     days: number;
@@ -53,8 +64,7 @@ export interface DashboardSummary {
     /** Pending reservations, the soonest event first. */
     reservations: { total: number; items: PendingReservation[] };
   };
-  /** Last state stored for the instance (not asked to the provider). */
-  whatsapp: { status: string; connected: boolean };
+  whatsapp: DashboardWhatsApp;
   /** When it was computed: the API caches it for up to 60 s. */
   generated_at: string;
 }
@@ -64,8 +74,20 @@ interface DashboardSummaryResponse {
   data: DashboardSummary;
 }
 
+/**
+ * Period of the KPIs, in days (today included), and items per pending list.
+ * The home and the WhatsApp banner poll both use them, so the API cache
+ * serves both.
+ */
+export const SUMMARY_PERIOD_DAYS = 30;
+export const SUMMARY_PENDING_LIMIT = 5;
+
 /** Home of the panel (CONDOMINUS#32): pending items, KPIs of the period and the WhatsApp state. */
-export async function getDashboardSummary(condominiumId: string, days = 30, limit = 5) {
+export async function getDashboardSummary(
+  condominiumId: string,
+  days = SUMMARY_PERIOD_DAYS,
+  limit = SUMMARY_PENDING_LIMIT
+) {
   const response = await apiRequest<DashboardSummaryResponse>(`/v1/dashboard/summary?days=${days}&limit=${limit}`, {
     condoId: condominiumId,
   });
