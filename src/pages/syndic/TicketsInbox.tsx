@@ -240,10 +240,18 @@ export function TicketsInbox() {
     const [filterDateFrom, setFilterDateFrom] = useState('');
     const [filterDateTo, setFilterDateTo] = useState('');
     const [sort, setSort] = useState<OccurrenceSort>(TAB_DEFAULT_SORT.open);
-    // ?busca=OC-42 (a link from the home) opens the screen searching for it;
-    // the first load then selects the occurrence found.
-    const [searchParams] = useSearchParams();
+    // ?busca=OC-42&id=<uuid> (a link from the home) opens the screen searching
+    // for it; the first load then selects that occurrence (or the first found).
+    // The params are read once and then removed from the URL, so clearing the
+    // search and reloading does not bring it back.
+    const [searchParams, setSearchParams] = useSearchParams();
     const [searchText, setSearchText] = useState(() => searchParams.get('busca') ?? '');
+    const [linkedId] = useState(() => searchParams.get('id'));
+    useEffect(() => {
+        if (searchParams.has('busca') || searchParams.has('id')) {
+            setSearchParams({}, { replace: true });
+        }
+    }, [searchParams, setSearchParams]);
     const search = useDebouncedValue(searchText.trim());
     const [page, setPage] = useState(1);
     const [refreshToken, setRefreshToken] = useState(0);
@@ -338,7 +346,10 @@ export function TicketsInbox() {
                 const firstLoad = autoSelectedCondoRef.current !== activeCondoId;
                 autoSelectedCondoRef.current = activeCondoId;
                 setSelected((current) => {
-                    if (!current) return firstLoad ? (result.items[0] ?? null) : null;
+                    if (!current) {
+                        if (!firstLoad) return null;
+                        return result.items.find((o) => o.id === linkedId) ?? result.items[0] ?? null;
+                    }
                     return result.items.find((o) => o.id === current.id) ?? current;
                 });
             })
@@ -349,7 +360,7 @@ export function TicketsInbox() {
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId, params, refreshToken]);
+    }, [activeCondoId, params, refreshToken, linkedId]);
 
     const selectedId = selected?.id ?? null;
     // Read after an await: a reply must not touch the box of an occurrence

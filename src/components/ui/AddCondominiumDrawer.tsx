@@ -122,7 +122,7 @@ export function AddCondominiumDrawer({ open, onClose, onSubmit }: AddCondominium
 
                 <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
 
-                    <Field label="Condominium Name">
+                    <Field label="Nome do condomínio">
                         <input
                             type="text"
                             placeholder="ex.: Residencial das Flores"

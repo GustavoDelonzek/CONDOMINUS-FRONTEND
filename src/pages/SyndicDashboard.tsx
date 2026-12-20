@@ -15,7 +15,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useCondo } from '../contexts/CondoContext';
 import { describeApiError } from '../lib/apiErrors';
-import { formatAge, formatDateTime, formatDuration } from '../lib/format';
+import { formatAge, formatDateTime, formatDuration, toLocalDateString } from '../lib/format';
 import { useNow } from '../hooks/useDebouncedValue';
 import * as dashboardService from '../services/dashboardService';
 import type { DashboardSummary, PendingOccurrence, PendingReservation } from '../services/dashboardService';
@@ -128,7 +128,7 @@ function PendingGroup({
 
 function OccurrenceItem({ item, now }: { item: PendingOccurrence; now: number }) {
     return (
-        <PendingRow to={`/syndic/tickets?busca=${encodeURIComponent(item.protocol)}`}>
+        <PendingRow to={`/syndic/tickets?busca=${encodeURIComponent(item.protocol)}&id=${encodeURIComponent(item.id)}`}>
             <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-bold text-muted-foreground">{item.protocol}</span>
                 <span className="text-sm font-semibold text-foreground truncate">
@@ -147,12 +147,17 @@ function OccurrenceItem({ item, now }: { item: PendingOccurrence; now: number })
 
 function ReservationItem({ item, now }: { item: PendingReservation; now: number }) {
     const isPast = item.start_time !== null && new Date(item.start_time).getTime() < now;
-    const event = item.start_time
-        ? `${formatDateTime(item.start_time)}${item.end_time ? ` às ${formatTime(item.end_time)}` : ''}`
-        : null;
+    // A booking that ends on another day (e.g. a multi-day block) shows the
+    // full end date, as the Reservations screen does.
+    const end = item.start_time && item.end_time
+        ? toLocalDateString(item.start_time) === toLocalDateString(item.end_time)
+            ? ` às ${formatTime(item.end_time)}`
+            : ` até ${formatDateTime(item.end_time)}`
+        : '';
+    const event = item.start_time ? `${formatDateTime(item.start_time)}${end}` : null;
 
     return (
-        <PendingRow to={`/syndic/reservations?busca=${encodeURIComponent(item.protocol)}`}>
+        <PendingRow to={`/syndic/reservations?busca=${encodeURIComponent(item.protocol)}&id=${encodeURIComponent(item.id)}`}>
             <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-bold text-muted-foreground">{item.protocol}</span>
                 <span className="text-sm font-semibold text-foreground truncate">

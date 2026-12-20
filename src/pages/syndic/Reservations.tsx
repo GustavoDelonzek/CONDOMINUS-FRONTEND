@@ -208,10 +208,18 @@ export function Reservations() {
     const [filterCommonArea, setFilterCommonArea] = useState('');
     const [filterDateFrom, setFilterDateFrom] = useState('');
     const [filterDateTo, setFilterDateTo] = useState('');
-    // ?busca=OC-42 (a link from the home) opens the screen searching for it;
-    // the first load then selects the reservation found.
-    const [searchParams] = useSearchParams();
+    // ?busca=RS-17&id=<uuid> (a link from the home) opens the screen searching
+    // for it; the first load then selects that reservation (or the first found).
+    // The params are read once and then removed from the URL, so clearing the
+    // search and reloading does not bring it back.
+    const [searchParams, setSearchParams] = useSearchParams();
     const [searchText, setSearchText] = useState(() => searchParams.get('busca') ?? '');
+    const [linkedId] = useState(() => searchParams.get('id'));
+    useEffect(() => {
+        if (searchParams.has('busca') || searchParams.has('id')) {
+            setSearchParams({}, { replace: true });
+        }
+    }, [searchParams, setSearchParams]);
     const search = useDebouncedValue(searchText.trim());
     const [page, setPage] = useState(1);
     const [refreshToken, setRefreshToken] = useState(0);
@@ -313,7 +321,10 @@ export function Reservations() {
                 const firstLoad = autoSelectedCondoRef.current !== activeCondoId;
                 autoSelectedCondoRef.current = activeCondoId;
                 setSelectedRes((current) => {
-                    if (!current) return firstLoad ? (result.items[0] ?? null) : null;
+                    if (!current) {
+                        if (!firstLoad) return null;
+                        return result.items.find((r) => r.id === linkedId) ?? result.items[0] ?? null;
+                    }
                     return result.items.find((r) => r.id === current.id) ?? current;
                 });
             })
@@ -324,7 +335,7 @@ export function Reservations() {
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId, params, refreshToken]);
+    }, [activeCondoId, params, refreshToken, linkedId]);
 
     // The day of the selected reservation in its area, asked to the API (it may
     // not be on the current page). A day holds few reservations. It keeps what
