@@ -97,7 +97,7 @@ function StatTile({ icon, label, value, detail }: { icon: ReactNode; label: stri
                 </div>
                 <span className="text-sm font-semibold text-muted-foreground">{label}</span>
             </div>
-            <span className="text-3xl font-bold text-foreground leading-none">{value}</span>
+            <span className="text-3xl font-bold text-foreground leading-none tabular-nums">{value}</span>
             <span className="text-xs text-muted-foreground">{detail}</span>
         </div>
     );

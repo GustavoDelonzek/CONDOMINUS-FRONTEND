@@ -69,7 +69,7 @@ function KpiCard({
                 <div className="w-9 h-9 rounded-full bg-brand/10 text-brand flex items-center justify-center shrink-0">{icon}</div>
                 <span className="text-sm font-semibold text-muted-foreground">{label}</span>
             </div>
-            <span className="text-3xl font-bold text-foreground leading-none">{value}</span>
+            <span className="text-3xl font-bold text-foreground leading-none tabular-nums">{value}</span>
             <span className="text-xs text-muted-foreground">{detail}</span>
         </Link>
     );

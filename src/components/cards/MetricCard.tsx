@@ -24,7 +24,7 @@ export function MetricCard({
                     <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                         {label}
                     </span>
-                    <span className="text-3xl font-bold text-foreground leading-none mt-1">
+                    <span className="text-3xl font-bold text-foreground leading-none mt-1 tabular-nums">
                         {value}
                     </span>
                 </div>

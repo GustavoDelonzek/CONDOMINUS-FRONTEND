@@ -101,6 +101,11 @@
   --sidebar-icon: oklch(0.708 0 0);
 }
 
+/* Inter self-hosted via @fontsource-variable/inter (imported in main.tsx), FRONT #34. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -161,6 +166,11 @@
     @apply bg-background text-foreground;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Numbers in tables line up column by column (FRONT #34). */
+  table {
+    font-variant-numeric: tabular-nums;
   }
 
   button, a, [role="button"], select, summary {
