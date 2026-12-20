@@ -93,6 +93,8 @@ export async function apiRequestBlob(path: string, options: Pick<RequestOptions,
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       headers: {
+        // Without it Laravel renders auth errors as HTML (500), not a JSON 401.
+        Accept: 'application/json',
         ...(effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {}),
         ...(effectiveCondoId ? { 'X-Condo-Id': effectiveCondoId } : {}),
       },

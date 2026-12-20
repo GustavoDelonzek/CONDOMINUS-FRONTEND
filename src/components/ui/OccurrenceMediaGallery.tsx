@@ -35,7 +35,7 @@ export function OccurrenceMediaGallery({ condominiumId, occurrenceId, protocol, 
                         condominiumId={condominiumId}
                         occurrenceId={occurrenceId}
                         item={item}
-                        label={`Foto ${index + 1} de ${media.length} da ocorrência ${protocol}`}
+                        label={`Anexo ${index + 1} de ${media.length} da ocorrência ${protocol}`}
                         fileName={`${protocol}-anexo-${index + 1}`}
                         onOpen={setViewing}
                     />
@@ -50,6 +50,22 @@ type LoadState =
     | { status: 'loading' }
     | { status: 'error'; message: string }
     | { status: 'ready'; url: string; blobType: string };
+
+const EXTENSIONS: Record<string, string> = {
+    'application/pdf': 'pdf',
+    'video/mp4': 'mp4',
+    'audio/ogg': 'ogg',
+    'audio/mpeg': 'mp3',
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+};
+
+/** Download name with an extension, so the saved file opens by double-click. */
+function withExtension(fileName: string, mimeType: string) {
+    const ext = EXTENSIONS[mimeType.split(';')[0].trim().toLowerCase()];
+    return ext ? `${fileName}.${ext}` : fileName;
+}
 
 function describeMediaError(err: unknown) {
     if (err instanceof ApiError) {
@@ -126,7 +142,7 @@ function MediaThumb({
     }
 
     // The API's mime_type first; the response's type covers older rows.
-    const mimeType = item.mime_type ?? state.blobType;
+    const mimeType = item.mime_type || state.blobType;
     if (mimeType.startsWith('image/')) {
         return (
             <ImageThumb
@@ -145,7 +161,7 @@ function MediaThumb({
     return (
         <a
             href={state.url}
-            download={fileName}
+            download={withExtension(fileName, mimeType)}
             className={`${box} bg-accent flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-foreground transition-colors`}
         >
             <MediaIcon type={item.media_type} />
@@ -194,14 +210,28 @@ function ImageThumb({
 function MediaLightbox({ viewing, onClose }: { viewing: Viewing; onClose: () => void }) {
     const closeRef = useRef<HTMLButtonElement>(null);
 
+    // Focus goes to the close button, back to the thumbnail on close; the page
+    // behind does not scroll while the dialog is open.
     useEffect(() => {
+        const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
         closeRef.current?.focus();
+        return () => {
+            document.body.style.overflow = previousOverflow;
+            previous?.focus();
+        };
     }, []);
 
-    // Esc closes even when the focus is outside the dialog.
+    // Esc closes even when the focus is outside the dialog. The close button is
+    // the only focusable element, so Tab stays on it.
     useEffect(() => {
         function onKeyDown(e: KeyboardEvent) {
             if (e.key === 'Escape') onClose();
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                closeRef.current?.focus();
+            }
         }
         document.addEventListener('keydown', onKeyDown);
         return () => document.removeEventListener('keydown', onKeyDown);
