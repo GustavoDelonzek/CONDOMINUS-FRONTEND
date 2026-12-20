@@ -76,7 +76,6 @@ function AdminLayout() {
 function SyndicLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout } = useAuth();
   const activeItem = location.pathname.split('/').pop() || 'dashboard';
 
   const handleNavigate = (id: string) => {
@@ -90,14 +89,9 @@ function SyndicLayout() {
     if (id === 'whatsapp') navigate('/syndic/whatsapp');
   };
 
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login', { replace: true });
-  };
-
   return (
     <div className="flex flex-col md:flex-row h-screen overflow-hidden bg-background font-sans">
-      <SyndicSidebar activeItem={activeItem} onNavigate={handleNavigate} onLogout={handleLogout} />
+      <SyndicSidebar activeItem={activeItem} onNavigate={handleNavigate} />
       <main className="flex-1 min-h-0 flex flex-col overflow-hidden pb-16 md:pb-0">
         <SyndicHeader activeItem={activeItem} />
         <WhatsAppDisconnectedBanner onWhatsAppPage={activeItem === 'whatsapp'} />

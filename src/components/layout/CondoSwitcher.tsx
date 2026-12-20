@@ -38,10 +38,13 @@ export function CondoSwitcher() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 hover:border-brand/30 transition-colors cursor-pointer"
+        aria-label={`Condomínio ${activeMembership.condominiumName}. Trocar condomínio`}
+        aria-haspopup="true"
+        aria-expanded={open}
+        className="min-h-11 flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 hover:border-brand/30 transition-colors cursor-pointer"
       >
         <div className="w-7 h-7 rounded-full bg-brand/10 flex items-center justify-center text-brand shrink-0">
-          <Building2 size={14} />
+          <Building2 size={14} aria-hidden="true" />
         </div>
         <div className="min-w-0 hidden sm:block text-left">
           <p className="text-xs font-bold text-foreground truncate max-w-[140px]">
@@ -51,7 +54,7 @@ export function CondoSwitcher() {
             {ROLE_LABELS[activeMembership.role]}
           </p>
         </div>
-        <ChevronDown size={14} className={`text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={14} aria-hidden="true" className={`text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
@@ -66,7 +69,8 @@ export function CondoSwitcher() {
                 key={m.condominiumId}
                 type="button"
                 onClick={() => handleSelect(m.condominiumId)}
-                className={`w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-accent transition-colors cursor-pointer ${
+                aria-current={selected ? 'true' : undefined}
+                className={`w-full min-h-11 flex items-center gap-2 px-3 py-2 text-left hover:bg-accent transition-colors cursor-pointer ${
                   selected ? 'bg-brand/5' : ''
                 }`}
               >
