@@ -51,6 +51,7 @@ src/
   components/   layout (menus, cabeçalhos, avisos) e componentes de UI
   contexts/     sessão, condomínio ativo, status do WhatsApp, resumo do painel
   services/     chamadas à API (um arquivo por recurso)
+  hooks/        hooks reutilizáveis
   routes/       guardas de rota por papel
   lib/          utilitários (telefone, formatação, papéis, erros da API)
 ```
