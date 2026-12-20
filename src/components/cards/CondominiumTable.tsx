@@ -6,6 +6,7 @@ import { formatDate } from '../../lib/format';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { SearchInput } from '@/components/ui/SearchInput';
+import { cardVariants } from '@/components/ui/cardVariants';
 
 interface CondominiumTableProps {
     data: BackendCondominium[];
@@ -35,7 +36,7 @@ export function CondominiumTable({
     onSearchChange,
 }: CondominiumTableProps) {
     return (
-        <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
+        <div className={cardVariants({ padding: 'none' })}>
             <div className="flex flex-col sm:flex-row sm:items-start justify-between px-6 py-5 border-b border-border gap-4">
                 <div>
                     <h2 className="text-base font-semibold text-foreground">Condomínios</h2>

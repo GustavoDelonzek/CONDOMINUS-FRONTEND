@@ -14,6 +14,10 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
+import { Card } from '@/components/ui/Card';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SkeletonList } from '@/components/ui/Skeleton';
 
 /** One item per rule, shown as chips: they wrap instead of making a paragraph on the phone (FRONT #43). */
 function rulesSummary(rules: BookingRules | null): string[] {
@@ -110,41 +114,38 @@ export function CommonAreas() {
     }
 
     return (
-        <div className="flex flex-col gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
-            <div>
-                <h1 className="text-h1 text-foreground">Áreas Comuns</h1>
-                <p className="text-muted-foreground mt-0.5 text-sm">Gerencie as áreas comuns e as regras de reserva deste condomínio.</p>
-            </div>
+        <PageContainer>
+            <PageHeader
+                title="Áreas comuns"
+                description="Gerencie as áreas comuns e as regras de reserva deste condomínio."
+            />
 
-            <form
-                onSubmit={handleCreate}
-                className="flex flex-col sm:flex-row gap-3 bg-card border border-border rounded-xl p-4 shadow-sm"
-            >
-                <Input
-                    aria-label="Nome da nova área comum"
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    placeholder="Nome da área (ex.: Salão de Festas)"
-                    className="sm:flex-1"
-                />
-                <Button
-                    type="submit"
-                    disabled={!newName.trim()}
-                    loading={creating}
-                    leftIcon={<Plus aria-hidden="true" />}
-                >
-                    {creating ? 'Criando...' : 'Adicionar área'}
-                </Button>
-            </form>
+            <Card padding="sm">
+                <form onSubmit={handleCreate} className="flex flex-col sm:flex-row gap-3">
+                    <Input
+                        aria-label="Nome da nova área comum"
+                        value={newName}
+                        onChange={(e) => setNewName(e.target.value)}
+                        placeholder="Nome da área (ex.: Salão de Festas)"
+                        className="sm:flex-1"
+                    />
+                    <Button
+                        type="submit"
+                        disabled={!newName.trim()}
+                        loading={creating}
+                        leftIcon={<Plus aria-hidden="true" />}
+                    >
+                        {creating ? 'Criando...' : 'Adicionar área'}
+                    </Button>
+                </form>
+            </Card>
             {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
 
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
 
-            <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
+            <Card padding="none">
                 {isLoading ? (
-                    <div className="flex items-center justify-center py-16 text-muted-foreground text-sm">
-                        Carregando...
-                    </div>
+                    <SkeletonList label="Carregando áreas comuns..." />
                 ) : items.length === 0 ? (
                     <EmptyState icon={<MapPin size={24} />} message="Nenhuma área comum cadastrada ainda." />
                 ) : (
@@ -206,7 +207,7 @@ export function CommonAreas() {
                         })}
                     </div>
                 )}
-            </div>
+            </Card>
 
             <EditCommonAreaDrawer area={editTarget} onClose={() => setEditTarget(null)} onSubmit={handleSaveEdit} />
 
@@ -224,6 +225,6 @@ export function CommonAreas() {
                 }}
             />
             {deleteError && <p className="text-xs text-destructive text-right">{deleteError}</p>}
-        </div>
+        </PageContainer>
     );
 }

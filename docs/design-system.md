@@ -319,10 +319,10 @@ projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (deci
 | `FormField` / `Form` / `FieldGroup` | `label`, `hint`, `error`, `required \| optional`, `counter`, `name` (react-hook-form); gera id e aria | 5 `Field` locais | #38 |
 | `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `SearchInput`, `Label` | `invalid`, `size` (`Input`, `Select`); `label` e `description` (`Checkbox`, `Switch`) | 11 `inputClass` | #38 |
 | `Badge` | `tone: neutral \| brand \| success \| warning \| danger \| info`, `variant: soft \| solid \| outline`, `size: sm (12 px) \| md (14 px)`, `dot`, `asChild`; raio `rounded-sm`, sem caixa alta | 4 formatos | #39 |
-| `PageContainer`, `PageHeader` | `title`, `description`, `actions`, `breadcrumb` | 5 estilos de título | #40 |
-| `Card`, `StatCard` | `padding`; `label`, `value`, `delta`, `icon`, `tone` | 3 receitas | #40 |
-| `DataList` | colunas declaradas uma vez; tabela em `md+`, cards no celular | tabelas com scroll horizontal | #40 |
-| `Skeleton`, `Spinner` | — | 20 "Carregando..." | #40 |
+| `PageContainer`, `PageHeader` | `width: full \| reading`, `fill`; `title`, `description`, `actions`, `breadcrumb`, `titleId` | 5 estilos de título | #40 |
+| `Card`, `CardHeader`, `StatCard` | `padding: none \| sm \| md \| lg`, `flat`, `as`; `label`, `value`, `icon`, `tone`, `detail`, `delta`, `loading`, `size: sm \| md`, `to` | 3 receitas, `MetricCard` | #40 |
+| `DataList` | `columns` (`header`, `cell`, `mobile`, `align`), `items`, `getKey`, `label`, `loading`, `empty`, `breakpoint: md \| lg` | tabelas com scroll horizontal | #40 |
+| `Skeleton`, `SkeletonList`, `Spinner` | `className`; `rows`, `avatar`, `label`; `size`, `label` | 20 "Carregando..." | #40 |
 | `Tabs` / `SegmentedControl` | Tabs (WAI-ARIA) para trocar de conteúdo; Segmented (`aria-pressed`) para filtro | `SegmentedTabs` misto | #42 |
 | `Toast` (sonner) | `toast.success/error` | nenhum retorno hoje | a criar |
 | `EmptyState`, `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; alinhar aos tokens | — | #40 |
@@ -437,6 +437,74 @@ texto curto, sem ícone nem busca. Se um dia precisar de opção rica ou busca, 
 clicável e a linha tem 44 px no celular; `description` vira texto de apoio ligado por
 `aria-describedby`. `Checkbox` para opção dentro de formulário com "Salvar"; `Switch` para
 preferência que vale na hora (ex.: aviso de novas ocorrências no WhatsApp).
+
+### 8.4 Composição de página: PageContainer, PageHeader, Card, StatCard, DataList, Skeleton e Spinner
+
+`src/components/ui/PageContainer.tsx`, `PageHeader.tsx`, `Card.tsx` (com `cardVariants.ts`),
+`StatCard.tsx`, `DataList.tsx`, `Skeleton.tsx` e `Spinner.tsx`.
+
+**PageContainer.** Moldura de toda página: padding de 16 px, 24 px em `md+` e 32 px em `xl+`, e
+`gap-6` entre as seções (§4). Não rola sozinho: o scroll é o da área de conteúdo do layout (nada de
+`h-full overflow-y-auto` na página, que criava scroll aninhado).
+
+| Prop | Uso |
+|---|---|
+| `width="full"` (padrão) | Listas e dashboards, até `max-w-screen-2xl` (1536 px), centralizado |
+| `width="reading"` | Formulário e leitura, até `max-w-3xl` (768 px). Hoje: Relatório |
+| `fill` | Mestre-detalhe (Ocorrências, Reservas): altura toda, sem padding nem largura máxima; as colunas têm scroll e padding próprios. A página passa `lg:flex-row` quando põe as colunas lado a lado |
+
+**PageHeader.** `title` vira o único `h1` da página, em `text-h1`; `description` em `body-sm`
+`muted-foreground`; `actions` à direita a partir de `md` e abaixo do título no celular;
+`breadcrumb` é uma linha opcional acima do título (ex.: "Voltar" de detalhe). O caminho
+"Início / Página" continua no header do layout, como `<nav>`. Na coluna da lista de um
+mestre-detalhe, passe `className="flex-row items-center justify-between"` para manter o título e
+os botões na mesma linha também no celular.
+
+**Card.** Uma receita só: `bg-card`, `border-border`, `rounded-lg` (12 px, §7.1) e elevação 1
+(`shadow-xs` + borda, §7.2).
+
+| Prop | Valores |
+|---|---|
+| `padding` | `none` (lista, tabela ou `DataList` encostados na borda; corta o excesso), `sm` 16 px, `md` (padrão) 24 px (16 px no celular), `lg` 32 px (24 px no celular) |
+| `flat` | Sem sombra (elevação 0): card dentro de outra superfície branca, como o painel de detalhe de Ocorrências ou um `Sheet` |
+| `as` | `div` (padrão), `section`, `article`, `aside`, `li` |
+
+Elemento que não pode ser `Card` (ex.: `<form>` que é o próprio card do login) usa
+`cardVariants({ padding })` no `className`. `CardHeader` dá o título do card (`h2` por padrão ou
+`h3`, estilo `h3`), `description` em `caption` e `actions` à direita.
+
+**StatCard.** Número ou dado em destaque dentro de um `Card`. `size="md"` (padrão) é o KPI: ícone
+num círculo do `tone` (`softToneClasses`, §3.3), rótulo em `body-sm` 500, valor em `text-display`
+com `tabular-nums`, `detail` e `delta` (`{ label, tone }`) em `caption`. `size="sm"` é o dado de um
+detalhe (Categoria, Data, Horário): ícone à esquerda, rótulo em `caption`, valor em `text-h3`.
+`loading` troca valor e detalhe por skeleton; `to` torna o card inteiro um link; `flat` como no
+`Card`. Ícone: lucide de 20 px com `strokeWidth={1.75}` (§6.2).
+
+**DataList.** Lista de registros responsiva (§9.7): `<table>` a partir do `breakpoint` e `<ul>` de
+cards abaixo dele, com as colunas declaradas uma vez. Nunca scroll horizontal. Vai dentro de
+`Card padding="none"`, seguido do `Pagination`.
+
+| Campo da coluna | Uso |
+|---|---|
+| `id`, `header` | Identificador e cabeçalho; no card do celular o `header` vira o rótulo (`<dt>`) |
+| `cell(item)` | Conteúdo, o mesmo na tabela e no card |
+| `mobile` | `primary` (topo do card, sem rótulo), `actions` (canto superior direito), `detail` (padrão: linha "rótulo: valor") ou `hidden` |
+| `align` | `right` para números e ações |
+| `className` | Classe extra da célula da tabela (ex.: `whitespace-nowrap` no telefone) |
+
+Props da lista: `items` (`null` enquanto a primeira carga não chegou: mostra skeleton), `getKey`,
+`label` (vira `<caption>` da tabela e `aria-label` da lista), `loading`, `loadingRows`, `empty`
+(normalmente um `EmptyState`) e `breakpoint` (`md` padrão; `lg` com mais de 5 colunas, como
+Moradores e Comunicados, para a tabela não ficar espremida ao lado do menu recolhido). Ação de
+linha é `IconButton` com o nome do item no `aria-label` ("Editar Ana Ribeiro").
+
+**Skeleton e Spinner.** `Skeleton` é um bloco `bg-muted` com `animate-pulse` (parado com
+`prefers-reduced-motion`), decorativo (`aria-hidden`); o formato vem do `className`. Quem anuncia
+o carregamento é o contêiner: `SkeletonList` (`rows`, `avatar`, `label`, `divided`) já é um
+`role="status"` com o `label` em `sr-only`. `Spinner` (`size: sm | md | lg`) é só para espera sem
+formato conhecido (página carregando, convite do cartaz); com `label`, vira `role="status"`. Lista
+e card usam skeleton, nunca texto "Carregando...". Contadores de abas (`SegmentedTabs`) recebem
+`count: null` enquanto carregam e mostram "(–)", nunca um "(0)" provisório (§9.5).
 
 ---
 

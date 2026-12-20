@@ -8,6 +8,8 @@ import { AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
+import { cardVariants } from '@/components/ui/cardVariants';
+import { cn } from '@/lib/utils';
 
 export function Login() {
   const { login, sessionExpired } = useAuth();
@@ -69,7 +71,7 @@ export function Login() {
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="bg-card border border-border rounded-xl shadow-sm p-6 md:p-8 flex flex-col gap-5"
+            className={cn(cardVariants({ padding: 'lg' }), 'flex flex-col gap-5')}
           >
             {/* Um erro só para os dois campos: os dois ficam inválidos e apontam para a mensagem. */}
             <FormField label="E-mail" required>

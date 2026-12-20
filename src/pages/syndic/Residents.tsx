@@ -22,6 +22,10 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { SearchInput } from '@/components/ui/SearchInput';
+import { Card } from '@/components/ui/Card';
+import { DataList, type DataListColumn } from '@/components/ui/DataList';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
 
 // Loaded on open: they bring libphonenumber-js and qrcode, kept out of the main bundle.
 const ResidentFormDrawer = lazyModal(() =>
@@ -205,27 +209,130 @@ export function Residents() {
         }
     }
 
+    const columns: DataListColumn<BackendResident>[] = [
+        {
+            id: 'name',
+            header: 'Nome',
+            mobile: 'primary',
+            cell: (resident) => (
+                <div className="flex items-center gap-3">
+                    <InitialsAvatar initials={initialsFor(resident.full_name)} color={colorFor(resident.user_id)} />
+                    <p className="font-medium text-foreground">{resident.full_name}</p>
+                </div>
+            ),
+        },
+        {
+            id: 'unit',
+            header: 'Unidade/Bloco',
+            cell: (resident) => {
+                const unit = unitLabel(resident);
+                if (!unit) return <span className="text-muted-foreground">—</span>;
+                return (
+                    <>
+                        <p className="font-medium text-foreground">{unit.unit}</p>
+                        {unit.block && <p className="text-caption text-muted-foreground">{unit.block}</p>}
+                    </>
+                );
+            },
+        },
+        {
+            id: 'phone',
+            header: 'Telefone',
+            className: 'whitespace-nowrap',
+            cell: (resident) => <span className="text-muted-foreground tabular-nums">{resident.phone_masked ?? '—'}</span>,
+        },
+        {
+            id: 'role',
+            header: 'Perfil',
+            cell: (resident) =>
+                resident.role === 'porter' ? (
+                    <Badge tone={RESIDENT_ROLE.porter.tone}>{RESIDENT_ROLE.porter.label}</Badge>
+                ) : resident.relationship ? (
+                    <Badge tone={RESIDENT_RELATIONSHIP[resident.relationship]?.tone ?? 'neutral'}>
+                        {RESIDENT_RELATIONSHIP[resident.relationship]?.label ??
+                            resident.relationship_label ??
+                            resident.relationship}
+                    </Badge>
+                ) : (
+                    <span className="text-caption text-muted-foreground">{RESIDENT_ROLE.resident.label}</span>
+                ),
+        },
+        {
+            id: 'status',
+            header: 'Status',
+            cell: (resident) => (
+                <div className="flex flex-wrap items-center gap-1">
+                    <Badge tone={RESIDENT_STATUS[resident.status].tone} dot>
+                        {RESIDENT_STATUS[resident.status].label}
+                    </Badge>
+                    {/* Said in the bot the unit is not theirs (CONDOMINUS#44); saving the record clears it. */}
+                    {resident.onboarding?.status === 'disputed' && (
+                        <span title="No WhatsApp, a pessoa disse que a unidade não é dela. Confira o cadastro e salve para o bot perguntar de novo.">
+                            <Badge tone={RESIDENT_ONBOARDING.disputed.tone}>{RESIDENT_ONBOARDING.disputed.label}</Badge>
+                        </span>
+                    )}
+                </div>
+            ),
+        },
+        {
+            id: 'actions',
+            header: 'Ações',
+            align: 'right',
+            mobile: 'actions',
+            cell: (resident) => {
+                const busy = actioningId === resident.id;
+                return (
+                    <div className="flex items-center justify-end gap-1">
+                        <IconButton
+                            onClick={() => setFormTarget(resident)}
+                            title="Editar"
+                            aria-label={`Editar ${resident.full_name}`}
+                            icon={<Pencil />}
+                        />
+                        {resident.status === 'active' ? (
+                            <IconButton
+                                variant="danger"
+                                onClick={() => setDeactivateTarget(resident)}
+                                disabled={busy}
+                                title="Desativar"
+                                aria-label={`Desativar ${resident.full_name}`}
+                                icon={<UserX />}
+                            />
+                        ) : (
+                            <IconButton
+                                variant="success"
+                                onClick={() => void handleReactivate(resident)}
+                                disabled={busy}
+                                title="Reativar"
+                                aria-label={`Reativar ${resident.full_name}`}
+                                icon={<UserCheck />}
+                            />
+                        )}
+                    </div>
+                );
+            },
+        },
+    ];
+
     return (
-        <div className="flex flex-col gap-4 md:gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-h1 text-foreground">Moradores</h1>
-                    <p className="text-muted-foreground mt-0.5 text-xs md:text-sm">
-                        Cadastre moradores e porteiros. É pelo telefone cadastrado que eles são atendidos no WhatsApp.
-                    </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <Button variant="secondary" onClick={() => setPosterOpen(true)} leftIcon={<QrCode aria-hidden="true" />}>
-                        Gerar cartaz do bot
-                    </Button>
-                    <Button variant="secondary" onClick={() => setImportOpen(true)} leftIcon={<Upload aria-hidden="true" />}>
-                        Importar CSV
-                    </Button>
-                    <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
-                        Novo morador
-                    </Button>
-                </div>
-            </div>
+        <PageContainer>
+            <PageHeader
+                title="Moradores"
+                description="Cadastre moradores e porteiros. É pelo telefone cadastrado que eles são atendidos no WhatsApp."
+                actions={
+                    <>
+                        <Button variant="secondary" onClick={() => setPosterOpen(true)} leftIcon={<QrCode aria-hidden="true" />}>
+                            Gerar cartaz do bot
+                        </Button>
+                        <Button variant="secondary" onClick={() => setImportOpen(true)} leftIcon={<Upload aria-hidden="true" />}>
+                            Importar CSV
+                        </Button>
+                        <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
+                            Novo morador
+                        </Button>
+                    </>
+                }
+            />
 
             {notices.length > 0 && (
                 <div className="flex items-start gap-3 bg-warning-soft border border-warning-accent/40 text-warning-soft-foreground text-sm rounded-lg px-4 py-3">
@@ -252,9 +359,9 @@ export function Residents() {
                         value={activeTab}
                         onChange={handleTabChange}
                         options={[
-                            { value: 'active', label: 'Ativos', count: counts?.active ?? 0 },
-                            { value: 'inactive', label: 'Inativos', count: counts?.inactive ?? 0 },
-                            { value: 'all', label: 'Todos', count: (counts?.active ?? 0) + (counts?.inactive ?? 0) },
+                            { value: 'active', label: 'Ativos', count: counts ? counts.active : null },
+                            { value: 'inactive', label: 'Inativos', count: counts ? counts.inactive : null },
+                            { value: 'all', label: 'Todos', count: counts ? counts.active + counts.inactive : null },
                         ]}
                     />
                 </div>
@@ -270,124 +377,28 @@ export function Residents() {
 
             {loadError && <ErrorState message={loadError} onRetry={refresh} />}
 
-            <div
-                className={`bg-card border border-border rounded-xl shadow-sm overflow-hidden flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''} ${!list && loadError ? 'hidden' : ''}`}
-            >
-                {!list ? (
-                    !loadError && <p className="px-6 py-16 text-center text-sm text-muted-foreground">Carregando...</p>
-                ) : items.length === 0 ? (
-                    <EmptyState
-                        icon={<Users size={24} />}
-                        message={search ? 'Nenhum morador encontrado para essa busca.' : 'Nenhum morador nesta lista.'}
+            {!(!list && loadError) && (
+                <Card
+                    padding="none"
+                    className={`flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''}`}
+                >
+                    <DataList
+                        label="Moradores"
+                        items={list ? items : null}
+                        columns={columns}
+                        getKey={(resident) => resident.id}
+                        breakpoint="lg"
+                        empty={
+                            <EmptyState
+                                icon={<Users size={24} />}
+                                message={search ? 'Nenhum morador encontrado para essa busca.' : 'Nenhum morador nesta lista.'}
+                            />
+                        }
                     />
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm whitespace-nowrap">
-                            <thead className="bg-accent/50 text-xs text-muted-foreground uppercase tracking-wider font-semibold border-b border-border">
-                                <tr>
-                                    <th className="px-6 py-4">Nome</th>
-                                    <th className="px-6 py-4">Unidade/Bloco</th>
-                                    <th className="px-6 py-4">Telefone</th>
-                                    <th className="px-6 py-4">Perfil</th>
-                                    <th className="px-6 py-4">Status</th>
-                                    <th className="px-6 py-4 text-right">Ações</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border">
-                                {items.map((resident) => {
-                                    const unit = unitLabel(resident);
-                                    const busy = actioningId === resident.id;
-                                    return (
-                                        <tr key={resident.id} className="hover:bg-accent/30 transition-colors">
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center gap-3">
-                                                    <InitialsAvatar
-                                                        initials={initialsFor(resident.full_name)}
-                                                        color={colorFor(resident.user_id)}
-                                                    />
-                                                    <p className="font-semibold text-foreground">{resident.full_name}</p>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                {unit ? (
-                                                    <>
-                                                        <p className="font-semibold text-foreground">{unit.unit}</p>
-                                                        {unit.block && (
-                                                            <p className="text-xs text-muted-foreground mt-0.5">{unit.block}</p>
-                                                        )}
-                                                    </>
-                                                ) : (
-                                                    <span className="text-muted-foreground">—</span>
-                                                )}
-                                            </td>
-                                            <td className="px-6 py-4 text-muted-foreground font-medium">
-                                                {resident.phone_masked ?? '—'}
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                {resident.role === 'porter' ? (
-                                                    <Badge tone={RESIDENT_ROLE.porter.tone}>{RESIDENT_ROLE.porter.label}</Badge>
-                                                ) : resident.relationship ? (
-                                                    <Badge tone={RESIDENT_RELATIONSHIP[resident.relationship]?.tone ?? 'neutral'}>
-                                                        {RESIDENT_RELATIONSHIP[resident.relationship]?.label ?? resident.relationship_label ?? resident.relationship}
-                                                    </Badge>
-                                                ) : (
-                                                    <span className="text-xs text-muted-foreground">{RESIDENT_ROLE.resident.label}</span>
-                                                )}
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex flex-wrap items-center gap-1.5">
-                                                    <Badge tone={RESIDENT_STATUS[resident.status].tone} dot>
-                                                        {RESIDENT_STATUS[resident.status].label}
-                                                    </Badge>
-                                                    {/* Said in the bot the unit is not theirs (CONDOMINUS#44); saving the record clears it. */}
-                                                    {resident.onboarding?.status === 'disputed' && (
-                                                        <span title="No WhatsApp, a pessoa disse que a unidade não é dela. Confira o cadastro e salve para o bot perguntar de novo.">
-                                                            <Badge tone={RESIDENT_ONBOARDING.disputed.tone}>
-                                                                {RESIDENT_ONBOARDING.disputed.label}
-                                                            </Badge>
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center justify-end gap-1">
-                                                    <IconButton
-                                                        onClick={() => setFormTarget(resident)}
-                                                        title="Editar"
-                                                        aria-label="Editar"
-                                                        icon={<Pencil />}
-                                                    />
-                                                    {resident.status === 'active' ? (
-                                                        <IconButton
-                                                            variant="danger"
-                                                            onClick={() => setDeactivateTarget(resident)}
-                                                            disabled={busy}
-                                                            title="Desativar"
-                                                            aria-label="Desativar"
-                                                            icon={<UserX />}
-                                                        />
-                                                    ) : (
-                                                        <IconButton
-                                                            variant="success"
-                                                            onClick={() => void handleReactivate(resident)}
-                                                            disabled={busy}
-                                                            title="Reativar"
-                                                            aria-label="Reativar"
-                                                            icon={<UserCheck />}
-                                                        />
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
 
-                {meta && <Pagination page={page} lastPage={meta.last_page} total={meta.total} onChange={setPage} />}
-            </div>
+                    {meta && <Pagination page={page} lastPage={meta.last_page} total={meta.total} onChange={setPage} />}
+                </Card>
+            )}
 
             <Suspense fallback={null}>
                 {activeCondoId && formTarget !== undefined && (
@@ -435,6 +446,6 @@ export function Residents() {
                 onConfirm={() => void handleDeactivate()}
                 onCancel={() => setDeactivateTarget(null)}
             />
-        </div>
+        </PageContainer>
     );
 }

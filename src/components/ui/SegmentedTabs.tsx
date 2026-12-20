@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react';
 interface SegmentedTabsOption<T extends string> {
     value: T;
     label: string;
-    count: number;
+    /** `null` enquanto carrega: mostra "–", nunca um "(0)" provisório (§9.5). */
+    count: number | null;
 }
 
 interface SegmentedTabsProps<T extends string> {
@@ -64,7 +65,15 @@ export function SegmentedTabs<T extends string>({ label, value, onChange, option
                         value === opt.value ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
                     }`}
                 >
-                    {opt.label} ({opt.count})
+                    {opt.label}{' '}
+                    {opt.count === null ? (
+                        <>
+                            <span aria-hidden="true">(–)</span>
+                            <span className="sr-only">(carregando)</span>
+                        </>
+                    ) : (
+                        `(${opt.count})`
+                    )}
                 </button>
             ))}
         </div>

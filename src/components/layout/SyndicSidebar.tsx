@@ -15,7 +15,7 @@ const menuItems = [
   { id: 'residents', icon: Users, label: 'Moradores' },
   { id: 'blocks', icon: Layers, label: 'Blocos' },
   { id: 'units', icon: DoorOpen, label: 'Unidades' },
-  { id: 'common-areas', icon: MapPin, label: 'Áreas Comuns' },
+  { id: 'common-areas', icon: MapPin, label: 'Áreas comuns' },
   { id: 'tickets', icon: Wrench, label: 'Ocorrências' },
   { id: 'reservations', icon: Calendar, label: 'Reservas' },
   { id: 'announcements', icon: Megaphone, label: 'Comunicados' },

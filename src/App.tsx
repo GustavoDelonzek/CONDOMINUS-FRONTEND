@@ -28,16 +28,20 @@ import { useCondo } from './contexts/CondoContext';
 import { FullScreenLoading } from './components/ui/FullScreenLoading';
 import { NotFoundPage } from './components/ui/NotFoundPage';
 import { ErrorState } from './components/ui/ErrorState';
+import { PageContainer } from './components/ui/PageContainer';
+import { PageHeader } from './components/ui/PageHeader';
+import { Spinner } from './components/ui/Spinner';
 import { destinationForRole, hasAdminAccess } from './lib/roles';
 
 function ReportsLoadFailed() {
   return (
-    <div className="p-4 md:p-8">
+    <PageContainer width="reading">
+      <PageHeader title="Relatório de ocorrências" />
       <ErrorState
         message="Não foi possível abrir o relatório. Verifique a conexão e tente de novo."
         onRetry={() => window.location.reload()}
       />
-    </div>
+    </PageContainer>
   );
 }
 
@@ -135,9 +139,11 @@ function SyndicLayout() {
               element={
                 <Suspense
                   fallback={
-                    <p role="status" className="p-4 md:p-8 text-sm text-muted-foreground">
-                      Carregando relatório…
-                    </p>
+                    <PageContainer width="reading">
+                      <div className="flex justify-center py-16">
+                        <Spinner size="lg" label="Carregando relatório..." />
+                      </div>
+                    </PageContainer>
                   }
                 >
                   <Reports />

@@ -17,6 +17,11 @@ import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
+import { Card } from '@/components/ui/Card';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Pagination } from '@/components/ui/Pagination';
+import { SkeletonList } from '@/components/ui/Skeleton';
 
 const PAGE_SIZE = 20;
 /** Names shown in a unit's row before "+N". */
@@ -220,52 +225,48 @@ export function Units() {
     }
 
     return (
-        <div className="flex flex-col gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
-            <div>
-                <h1 className="text-h1 text-foreground">Unidades</h1>
-                <p className="text-muted-foreground mt-0.5 text-sm">Gerencie as unidades deste condomínio.</p>
-            </div>
+        <PageContainer>
+            <PageHeader title="Unidades" description="Gerencie as unidades deste condomínio." />
 
-            <form
-                onSubmit={handleCreate}
-                className="flex flex-col sm:flex-row flex-wrap gap-3 bg-card border border-border rounded-xl p-4 shadow-sm"
-            >
-                <Select
-                    aria-label="Bloco da nova unidade"
-                    value={newBlockId}
-                    onChange={(e) => setNewBlockId(e.target.value)}
-                    className="sm:w-48 sm:shrink-0"
-                >
-                    <option value="">Selecione o bloco</option>
-                    {blocks.map((b) => (
-                        <option key={b.id} value={b.id}>
-                            {b.name}
-                        </option>
-                    ))}
-                </Select>
-                <Input
-                    aria-label="Número da nova unidade"
-                    value={newNumber}
-                    onChange={(e) => setNewNumber(e.target.value)}
-                    placeholder="Número (ex.: 101)"
-                    className="sm:flex-1 sm:min-w-36"
-                />
-                <Input
-                    aria-label="Andar da nova unidade"
-                    value={newFloor}
-                    onChange={(e) => setNewFloor(e.target.value)}
-                    placeholder="Andar (ex.: 1)"
-                    className="sm:flex-1 sm:min-w-36"
-                />
-                <Button
-                    type="submit"
-                    disabled={!newBlockId || !newNumber.trim() || !newFloor.trim()}
-                    loading={creating}
-                    leftIcon={<Plus aria-hidden="true" />}
-                >
-                    {creating ? 'Criando...' : 'Adicionar unidade'}
-                </Button>
-            </form>
+            <Card padding="sm">
+                <form onSubmit={handleCreate} className="flex flex-col sm:flex-row flex-wrap gap-3">
+                    <Select
+                        aria-label="Bloco da nova unidade"
+                        value={newBlockId}
+                        onChange={(e) => setNewBlockId(e.target.value)}
+                        className="sm:w-48 sm:shrink-0"
+                    >
+                        <option value="">Selecione o bloco</option>
+                        {blocks.map((b) => (
+                            <option key={b.id} value={b.id}>
+                                {b.name}
+                            </option>
+                        ))}
+                    </Select>
+                    <Input
+                        aria-label="Número da nova unidade"
+                        value={newNumber}
+                        onChange={(e) => setNewNumber(e.target.value)}
+                        placeholder="Número (ex.: 101)"
+                        className="sm:flex-1 sm:min-w-36"
+                    />
+                    <Input
+                        aria-label="Andar da nova unidade"
+                        value={newFloor}
+                        onChange={(e) => setNewFloor(e.target.value)}
+                        placeholder="Andar (ex.: 1)"
+                        className="sm:flex-1 sm:min-w-36"
+                    />
+                    <Button
+                        type="submit"
+                        disabled={!newBlockId || !newNumber.trim() || !newFloor.trim()}
+                        loading={creating}
+                        leftIcon={<Plus aria-hidden="true" />}
+                    >
+                        {creating ? 'Criando...' : 'Adicionar unidade'}
+                    </Button>
+                </form>
+            </Card>
             {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
             {blocks.length === 0 && (
                 <p className="text-xs text-muted-foreground -mt-4">
@@ -319,11 +320,9 @@ export function Units() {
                 </p>
             )}
 
-            <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
+            <Card padding="none">
                 {isLoading ? (
-                    <div className="flex items-center justify-center py-16 text-muted-foreground text-sm">
-                        Carregando...
-                    </div>
+                    <SkeletonList label="Carregando unidades..." />
                 ) : items.length === 0 ? (
                     <EmptyState icon={<DoorOpen size={24} />} message="Nenhuma unidade encontrada." />
                 ) : (
@@ -404,30 +403,8 @@ export function Units() {
                     </div>
                 )}
 
-                <div className="flex items-center justify-between px-6 py-4 border-t border-border">
-                    <p className="text-xs text-muted-foreground">
-                        Página <span className="font-semibold text-foreground">{currentPage}</span> de{' '}
-                        <span className="font-semibold text-foreground">{lastPage}</span> —{' '}
-                        {sorted.length.toLocaleString()} resultados
-                    </p>
-                    <div className="flex items-center gap-2">
-                        <Button
-                            variant="secondary"
-                            onClick={() => setPage(Math.max(1, currentPage - 1))}
-                            disabled={currentPage <= 1}
-                        >
-                            Anterior
-                        </Button>
-                        <Button
-                            variant="secondary"
-                            onClick={() => setPage(Math.min(lastPage, currentPage + 1))}
-                            disabled={currentPage >= lastPage}
-                        >
-                            Próxima
-                        </Button>
-                    </div>
-                </div>
-            </div>
+                <Pagination page={currentPage} lastPage={lastPage} total={sorted.length} onChange={setPage} />
+            </Card>
 
             <ConfirmDialog
                 open={!!deleteTarget}
@@ -443,6 +420,6 @@ export function Units() {
                 }}
             />
             {deleteError && <p className="text-xs text-destructive text-right">{deleteError}</p>}
-        </div>
+        </PageContainer>
     );
 }

@@ -12,6 +12,10 @@ import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
+import { Card } from '@/components/ui/Card';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SkeletonList } from '@/components/ui/Skeleton';
 
 export function Blocks() {
     const { activeCondoId } = useCondo();
@@ -146,32 +150,28 @@ export function Blocks() {
     }
 
     return (
-        <div className="flex flex-col gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
-            <div>
-                <h1 className="text-h1 text-foreground">Blocos</h1>
-                <p className="text-muted-foreground mt-0.5 text-sm">Gerencie os blocos deste condomínio.</p>
-            </div>
+        <PageContainer>
+            <PageHeader title="Blocos" description="Gerencie os blocos deste condomínio." />
 
-            <form
-                onSubmit={handleCreate}
-                className="flex flex-col sm:flex-row gap-3 bg-card border border-border rounded-xl p-4 shadow-sm"
-            >
-                <Input
-                    aria-label="Nome do novo bloco"
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    placeholder="Nome do bloco (ex.: Bloco A)"
-                    className="sm:flex-1"
-                />
-                <Button
-                    type="submit"
-                    disabled={!newName.trim()}
-                    loading={creating}
-                    leftIcon={<Plus aria-hidden="true" />}
-                >
-                    {creating ? 'Criando...' : 'Adicionar bloco'}
-                </Button>
-            </form>
+            <Card padding="sm">
+                <form onSubmit={handleCreate} className="flex flex-col sm:flex-row gap-3">
+                    <Input
+                        aria-label="Nome do novo bloco"
+                        value={newName}
+                        onChange={(e) => setNewName(e.target.value)}
+                        placeholder="Nome do bloco (ex.: Bloco A)"
+                        className="sm:flex-1"
+                    />
+                    <Button
+                        type="submit"
+                        disabled={!newName.trim()}
+                        loading={creating}
+                        leftIcon={<Plus aria-hidden="true" />}
+                    >
+                        {creating ? 'Criando...' : 'Adicionar bloco'}
+                    </Button>
+                </form>
+            </Card>
             {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
 
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
@@ -181,11 +181,9 @@ export function Blocks() {
                 </p>
             )}
 
-            <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
+            <Card padding="none">
                 {isLoading ? (
-                    <div className="flex items-center justify-center py-16 text-muted-foreground text-sm">
-                        Carregando...
-                    </div>
+                    <SkeletonList label="Carregando blocos..." />
                 ) : items.length === 0 ? (
                     <EmptyState icon={<Layers size={24} />} message="Nenhum bloco cadastrado ainda." />
                 ) : (
@@ -252,7 +250,7 @@ export function Blocks() {
                         })}
                     </div>
                 )}
-            </div>
+            </Card>
 
             <ConfirmDialog
                 open={!!deleteTarget}
@@ -268,6 +266,6 @@ export function Blocks() {
                 }}
             />
             {deleteError && <p className="text-xs text-destructive text-right">{deleteError}</p>}
-        </div>
+        </PageContainer>
     );
 }

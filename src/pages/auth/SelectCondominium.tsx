@@ -13,6 +13,8 @@ import {
   whatsAppOnlyMemberships,
 } from '../../lib/roles';
 import { Button } from '@/components/ui/Button';
+import { cardVariants } from '@/components/ui/cardVariants';
+import { cn } from '@/lib/utils';
 
 const ADMIN_OPTION_ID = '__admin__';
 
@@ -64,7 +66,7 @@ export function SelectCondominium() {
             </p>
           </div>
 
-          <div className="bg-card border border-border rounded-xl shadow-sm p-6 md:p-8 flex flex-col gap-3">
+          <div className={cn(cardVariants({ padding: 'lg' }), 'flex flex-col gap-3')}>
             <div className="flex flex-col gap-3 max-h-80 overflow-y-auto custom-scrollbar pr-1 -mr-1">
               {showAdminOption && (
                 <button
@@ -215,7 +217,7 @@ function WhatsAppOnlyAccess({ memberships, onLogout }: { memberships: Membership
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md flex flex-col items-center gap-6">
-        <div className="w-full bg-card border border-border rounded-xl shadow-sm p-6 md:p-8 flex flex-col items-center gap-4 text-center">
+        <div className={cn(cardVariants({ padding: 'lg' }), 'w-full flex flex-col items-center gap-4 text-center')}>
           <div className="w-14 h-14 rounded-xl bg-brand/10 text-brand flex items-center justify-center">
             <MessageCircle size={28} />
           </div>

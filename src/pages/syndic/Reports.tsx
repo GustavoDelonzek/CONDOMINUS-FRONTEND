@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Bar, BarChart, CartesianGrid, LabelList, Tooltip, XAxis, YAxis } from 'recharts';
 import { AlertCircle, BarChart3, CheckCircle2, Clock, Printer, Star, Wrench } from 'lucide-react';
@@ -13,6 +13,11 @@ import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
+import { Card, CardHeader } from '@/components/ui/Card';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { StatCard } from '@/components/ui/StatCard';
 
 /** Status in the order of the occurrence's life, not by count. */
 const STATUS_ORDER: OccurrenceStatus[] = ['open', 'in_progress', 'resolved', 'closed'];
@@ -88,17 +93,23 @@ function usePrinting() {
     return printing;
 }
 
-function StatTile({ icon, label, value, detail }: { icon: ReactNode; label: string; value: string; detail: ReactNode }) {
+/** On paper the tiles are lighter: no shadow and less padding. */
+const STAT_PRINT = 'break-inside-avoid print:shadow-none print:p-3';
+
+/** The report's shape while it loads: four tiles and a chart card. */
+function ReportSkeleton() {
     return (
-        <div className="bg-card border border-border rounded-xl p-5 flex flex-col gap-3 shadow-sm break-inside-avoid print:shadow-none print:p-3">
-            <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-brand/10 text-brand flex items-center justify-center shrink-0 print:hidden">
-                    {icon}
-                </div>
-                <span className="text-sm font-semibold text-muted-foreground">{label}</span>
+        <div role="status" className="flex flex-col gap-6">
+            <span className="sr-only">Carregando relatório...</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {[0, 1, 2, 3].map((i) => (
+                    <StatCard key={i} label={<Skeleton className="h-4 w-32" />} value={null} loading />
+                ))}
             </div>
-            <span className="text-3xl font-bold text-foreground leading-none tabular-nums">{value}</span>
-            <span className="text-xs text-muted-foreground">{detail}</span>
+            <Card className="flex flex-col gap-3">
+                <Skeleton className="h-5 w-40" />
+                <Skeleton className="h-48 w-full" />
+            </Card>
         </div>
     );
 }
@@ -160,11 +171,8 @@ function BarsCard({
     // "relative" keeps the sr-only table inside the card: positioned against the
     // page, it stretched the document and the phone got a second scroll (FRONT #43).
     return (
-        <section className="relative bg-card border border-border rounded-xl p-5 shadow-sm flex flex-col gap-3 min-w-0 break-inside-avoid print:shadow-none">
-            <div>
-                <h2 className="text-h3 text-foreground">{title}</h2>
-                <p className="text-xs text-muted-foreground">{caption}</p>
-            </div>
+        <Card as="section" className="relative flex flex-col gap-3 min-w-0 break-inside-avoid print:shadow-none">
+            <CardHeader title={title} description={caption} />
             <div aria-hidden="true">{chart}</div>
             {/* Same numbers for screen readers (the chart is hidden from them). */}
             <table className="sr-only">
@@ -184,7 +192,7 @@ function BarsCard({
                     ))}
                 </tbody>
             </table>
-        </section>
+        </Card>
     );
 }
 
@@ -214,24 +222,43 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
 
     return (
         <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 print:grid-cols-2">
-                <StatTile
-                    icon={<Wrench size={18} />}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 print:grid-cols-2">
+                <StatCard
+                    className={STAT_PRINT}
+                    icon={<Wrench strokeWidth={1.75} />}
                     label="Ocorrências registradas"
                     value={String(opened.total)}
                     detail={`Criadas entre ${formatDay(report.period.from)} e ${formatDay(report.period.to)}`}
                 />
-                <StatTile icon={<Clock size={18} />} label="Até a 1ª resposta" value={firstResponse.value} detail={firstResponse.detail} />
-                <StatTile icon={<CheckCircle2 size={18} />} label="Até a resolução" value={resolved.value} detail={resolved.detail} />
-                <StatTile icon={<Star size={18} />} label="Avaliação do atendimento" value={ratingValue} detail={ratingDetail} />
+                <StatCard
+                    className={STAT_PRINT}
+                    icon={<Clock strokeWidth={1.75} />}
+                    label="Até a 1ª resposta"
+                    value={firstResponse.value}
+                    detail={firstResponse.detail}
+                />
+                <StatCard
+                    className={STAT_PRINT}
+                    icon={<CheckCircle2 strokeWidth={1.75} />}
+                    label="Até a resolução"
+                    value={resolved.value}
+                    detail={resolved.detail}
+                />
+                <StatCard
+                    className={STAT_PRINT}
+                    icon={<Star strokeWidth={1.75} />}
+                    label="Avaliação do atendimento"
+                    value={ratingValue}
+                    detail={ratingDetail}
+                />
             </div>
 
             {opened.total === 0 ? (
-                <div className="bg-card border border-border rounded-xl shadow-sm">
+                <Card padding="none">
                     <EmptyState icon={<BarChart3 size={24} />} message="Nenhuma ocorrência registrada no período." />
-                </div>
+                </Card>
             ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 print:grid-cols-1">
+                <div className="grid grid-cols-1 gap-4">
                     <BarsCard
                         title="Por categoria"
                         caption="Ocorrências registradas no período"
@@ -334,29 +361,34 @@ export function Reports() {
     }
 
     return (
-        <div className="report-page p-4 md:p-8 flex flex-col gap-6 max-w-6xl print:p-0 print:max-w-none print:gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                <div>
-                    <h1 className="text-h1 text-foreground">Relatório de ocorrências</h1>
-                    {/* On paper, which condominium and when: it goes to the assembly. */}
-                    <p className="hidden print:block text-sm text-foreground">{activeMembership?.condominiumName}</p>
-                    {report && (
-                        <p className="text-sm text-muted-foreground">
-                            {formatDay(report.period.from)} a {formatDay(report.period.to)} ({plural(report.period.days, 'dia', 'dias')})
-                            <span className="hidden print:inline"> · gerado em {formatDateTime(report.generated_at)}</span>
-                        </p>
-                    )}
-                </div>
-                <Button
-                    variant="secondary"
-                    className="print:hidden self-start"
-                    onClick={() => window.print()}
-                    disabled={!report || isLoading || loadError !== null}
-                    leftIcon={<Printer aria-hidden="true" />}
-                >
-                    Imprimir
-                </Button>
-            </div>
+        <PageContainer width="reading" className="report-page print:p-0 print:max-w-none print:gap-4">
+            <PageHeader
+                title="Relatório de ocorrências"
+                description={
+                    <>
+                        {/* On paper, which condominium and when: it goes to the assembly. */}
+                        <span className="hidden print:block text-foreground">{activeMembership?.condominiumName}</span>
+                        {report && (
+                            <>
+                                {formatDay(report.period.from)} a {formatDay(report.period.to)} (
+                                {plural(report.period.days, 'dia', 'dias')})
+                                <span className="hidden print:inline"> · gerado em {formatDateTime(report.generated_at)}</span>
+                            </>
+                        )}
+                    </>
+                }
+                actions={
+                    <Button
+                        variant="secondary"
+                        className="print:hidden"
+                        onClick={() => window.print()}
+                        disabled={!report || isLoading || loadError !== null}
+                        leftIcon={<Printer aria-hidden="true" />}
+                    >
+                        Imprimir
+                    </Button>
+                }
+            />
 
             <div className="print:hidden flex flex-col gap-3">
                 <div role="group" aria-label="Período" className="flex flex-wrap gap-1 bg-accent/50 rounded-xl p-1 self-start">
@@ -366,7 +398,7 @@ export function Reports() {
                             type="button"
                             aria-pressed={preset === option.value}
                             onClick={() => choosePreset(option.value)}
-                            className={`min-h-11 px-3 cursor-pointer rounded-lg text-sm font-bold transition-colors ${
+                            className={`min-h-11 px-3 cursor-pointer rounded-lg text-sm font-semibold transition-colors ${
                                 preset === option.value ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
                             }`}
                         >
@@ -422,9 +454,7 @@ export function Reports() {
             )}
 
             {isLoading && !report ? (
-                <p role="status" className="text-sm text-muted-foreground py-8">
-                    Carregando relatório…
-                </p>
+                <ReportSkeleton />
             ) : (
                 report && (
                     <div className={`flex flex-col gap-6 print:gap-4 ${isLoading ? 'opacity-60' : ''}`} aria-busy={isLoading}>
@@ -432,6 +462,6 @@ export function Reports() {
                     </div>
                 )
             )}
-        </div>
+        </PageContainer>
     );
 }

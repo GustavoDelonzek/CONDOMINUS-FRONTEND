@@ -8,7 +8,7 @@ export function InitialsAvatar({ initials, color, size = 'sm' }: InitialsAvatarP
   const sizeClass = size === 'md' ? 'w-14 h-14 text-base' : 'w-9 h-9 text-xs';
   return (
     <div
-      className={`${sizeClass} rounded-lg flex items-center justify-center text-white font-bold shrink-0`}
+      className={`${sizeClass} rounded-lg flex items-center justify-center text-white font-semibold shrink-0`}
       style={{ backgroundColor: color }}
     >
       {initials}

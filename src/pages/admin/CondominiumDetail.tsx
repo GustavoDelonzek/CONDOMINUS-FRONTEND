@@ -9,11 +9,14 @@ import * as unitService from '../../services/unitService';
 import * as commonAreaService from '../../services/commonAreaService';
 import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
 import { initialsFor, colorFor } from '../../lib/avatar';
-import { MetricCard } from '../../components/cards/MetricCard';
+import { Spinner } from '@/components/ui/Spinner';
+import { StatCard } from '@/components/ui/StatCard';
 import { formatDate } from '../../lib/format';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
+import { cardVariants } from '@/components/ui/cardVariants';
+import { cn } from '@/lib/utils';
 
 function useResourceCount(id: string | undefined, fetcher: (condominiumId: string) => Promise<{ meta: { total: number } }>) {
     const [count, setCount] = useState<number | null>(null);
@@ -110,8 +113,8 @@ export function CondominiumDetail() {
             </Button>
 
             {isLoading && (
-                <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">
-                    Carregando...
+                <div className="flex justify-center py-16">
+                    <Spinner size="lg" label="Carregando condomínio..." />
                 </div>
             )}
 
@@ -123,7 +126,7 @@ export function CondominiumDetail() {
 
             {condominium && !isLoading && (
                 <div className="flex flex-col gap-6">
-                    <div className="bg-card border border-border rounded-xl shadow-sm p-6 flex flex-col sm:flex-row sm:items-center gap-4">
+                    <div className={cn(cardVariants(), 'flex flex-col sm:flex-row sm:items-center gap-4')}>
                         <InitialsAvatar initials={initialsFor(condominium.name)} color={colorFor(condominium.id)} size="md" />
                         <div className="min-w-0 flex-1">
                             <h1 className="text-h1 text-foreground truncate">{condominium.name}</h1>
@@ -138,7 +141,7 @@ export function CondominiumDetail() {
 
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                         <div className="lg:col-span-2 flex flex-col gap-6">
-                            <div className="bg-card border border-border rounded-xl shadow-sm p-6 flex flex-col gap-5">
+                            <div className={cn(cardVariants(), 'flex flex-col gap-5')}>
                                 <h2 className="text-sm font-semibold text-foreground uppercase tracking-wide">
                                     Editar informações
                                 </h2>
@@ -169,34 +172,37 @@ export function CondominiumDetail() {
 
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                 <div title={blocks.failed ? 'Não foi possível consultar blocos deste condomínio (erro de permissão)' : undefined}>
-                                    <MetricCard
+                                    <StatCard
                                         label="Blocos"
-                                        value={blocks.failed ? 'N/D' : (blocks.count?.toLocaleString() ?? '...')}
-                                        icon={<Layers className="w-6 h-6 text-brand" />}
-                                        iconBg="bg-brand/10"
+                                        value={blocks.failed ? 'N/D' : blocks.count?.toLocaleString()}
+                                        loading={!blocks.failed && blocks.count === null}
+                                        icon={<Layers strokeWidth={1.75} />}
+                                        tone="brand"
                                     />
                                 </div>
                                 <div title={units.failed ? 'Não foi possível consultar unidades deste condomínio (erro de permissão)' : undefined}>
-                                    <MetricCard
+                                    <StatCard
                                         label="Unidades"
-                                        value={units.failed ? 'N/D' : (units.count?.toLocaleString() ?? '...')}
-                                        icon={<DoorOpen className="w-6 h-6 text-success" />}
-                                        iconBg="bg-success/10"
+                                        value={units.failed ? 'N/D' : units.count?.toLocaleString()}
+                                        loading={!units.failed && units.count === null}
+                                        icon={<DoorOpen strokeWidth={1.75} />}
+                                        tone="success"
                                     />
                                 </div>
                                 <div title={commonAreas.failed ? 'Não foi possível consultar áreas comuns deste condomínio (erro de permissão)' : undefined}>
-                                    <MetricCard
-                                        label="Áreas Comuns"
-                                        value={commonAreas.failed ? 'N/D' : (commonAreas.count?.toLocaleString() ?? '...')}
-                                        icon={<MapPin className="w-6 h-6 text-info" />}
-                                        iconBg="bg-info/10"
+                                    <StatCard
+                                        label="Áreas comuns"
+                                        value={commonAreas.failed ? 'N/D' : commonAreas.count?.toLocaleString()}
+                                        loading={!commonAreas.failed && commonAreas.count === null}
+                                        icon={<MapPin strokeWidth={1.75} />}
+                                        tone="info"
                                     />
                                 </div>
                             </div>
                         </div>
 
                         <div className="flex flex-col gap-6">
-                            <div className="bg-card border border-border rounded-xl shadow-sm p-6 flex flex-col gap-4">
+                            <div className={cn(cardVariants(), 'flex flex-col gap-4')}>
                                 <h2 className="text-sm font-semibold text-foreground uppercase tracking-wide">Ações</h2>
                                 <Button
                                     variant="secondary"
