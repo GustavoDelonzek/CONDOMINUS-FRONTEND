@@ -9,7 +9,7 @@ o bot e a integração com o WhatsApp ficam no repositório `CONDOMINUS` (Larave
 - **Login e seleção de condomínio** (`/login`, `/select-condominium`).
 - **Área do síndico** (`/syndic/*`): início com resumo e pendências, moradores (cadastro,
   importação por CSV e cartaz com QR), blocos, unidades, áreas comuns, ocorrências,
-  reservas e conexão do WhatsApp.
+  reservas, comunicados pelo WhatsApp e conexão do WhatsApp.
 - **Área do administrador da plataforma** (`/admin/*`): painel e condomínios.
 
 ## Stack

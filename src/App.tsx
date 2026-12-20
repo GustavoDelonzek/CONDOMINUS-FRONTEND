@@ -14,6 +14,7 @@ import { CommonAreas } from './pages/syndic/CommonAreas';
 import { Units } from './pages/syndic/Units';
 import { TicketsInbox } from './pages/syndic/TicketsInbox';
 import { Reservations } from './pages/syndic/Reservations';
+import { Announcements } from './pages/syndic/Announcements';
 import { WhatsApp } from './pages/syndic/WhatsApp';
 import { WhatsAppDisconnectedBanner } from './components/layout/WhatsAppDisconnectedBanner';
 import { PendingAlerts } from './components/layout/PendingAlerts';
@@ -107,6 +108,7 @@ function SyndicLayout() {
     // A pending badge opens the inbox on "Sem resposta" (FRONT #30).
     if (id === 'tickets') navigate(query ? `/syndic/tickets?${query}` : '/syndic/tickets');
     if (id === 'reservations') navigate('/syndic/reservations');
+    if (id === 'announcements') navigate('/syndic/announcements');
     if (id === 'whatsapp') navigate('/syndic/whatsapp');
     if (id === 'reports') navigate('/syndic/reports');
   };
@@ -126,6 +128,7 @@ function SyndicLayout() {
             <Route path="units" element={<Units />} />
             <Route path="tickets" element={<TicketsInbox />} />
             <Route path="reservations" element={<Reservations />} />
+            <Route path="announcements" element={<Announcements />} />
             <Route path="whatsapp" element={<WhatsApp />} />
             <Route
               path="reports"
