@@ -12,6 +12,8 @@ import { initialsFor, colorFor } from '../../lib/avatar';
 import { MetricCard } from '../../components/cards/MetricCard';
 import { formatDate } from '../../lib/format';
 import { Button } from '@/components/ui/Button';
+import { FormField } from '@/components/ui/FormField';
+import { Input } from '@/components/ui/Input';
 
 function useResourceCount(id: string | undefined, fetcher: (condominiumId: string) => Promise<{ meta: { total: number } }>) {
     const [count, setCount] = useState<number | null>(null);
@@ -142,25 +144,17 @@ export function CondominiumDetail() {
                                 </h2>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                                    <div className="flex flex-col gap-1.5">
-                                        <label className="text-sm font-medium text-foreground">Nome</label>
-                                        <input
-                                            type="text"
-                                            value={name}
-                                            onChange={(e) => setName(e.target.value)}
-                                            className="w-full px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
-                                        />
-                                    </div>
+                                    <FormField
+                                        label="Nome"
+                                        required
+                                        error={name.trim() ? undefined : 'Informe o nome do condomínio.'}
+                                    >
+                                        <Input value={name} onChange={(e) => setName(e.target.value)} />
+                                    </FormField>
 
-                                    <div className="flex flex-col gap-1.5">
-                                        <label className="text-sm font-medium text-foreground">Endereço</label>
-                                        <input
-                                            type="text"
-                                            value={addressFull}
-                                            onChange={(e) => setAddressFull(e.target.value)}
-                                            className="w-full px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
-                                        />
-                                    </div>
+                                    <FormField label="Endereço" optional>
+                                        <Input value={addressFull} onChange={(e) => setAddressFull(e.target.value)} />
+                                    </FormField>
                                 </div>
 
                                 {saveError && <p className="text-xs text-destructive">{saveError}</p>}

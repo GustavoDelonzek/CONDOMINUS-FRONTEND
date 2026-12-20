@@ -10,6 +10,8 @@ import { CATEGORY_LABELS, type OccurrenceCategory, type OccurrenceStatus } from 
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
+import { FormField } from '@/components/ui/FormField';
+import { Input } from '@/components/ui/Input';
 
 const STATUS_LABELS: Record<OccurrenceStatus, string> = {
     open: 'Aberta',
@@ -335,9 +337,6 @@ export function Reports() {
         setPeriod({ from: customFrom, to: customTo });
     }
 
-    const inputClass =
-        'min-h-11 px-3 rounded-lg bg-input-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30';
-
     return (
         <div className="report-page p-4 md:p-8 flex flex-col gap-6 max-w-6xl print:p-0 print:max-w-none print:gap-4">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -382,29 +381,30 @@ export function Reports() {
 
                 {preset === 'custom' && (
                     <form onSubmit={applyCustom} noValidate className="flex flex-wrap items-end gap-3">
-                        <label className="flex flex-col gap-1.5 text-xs font-medium text-foreground">
-                            De
-                            <input
+                        {/* Um erro só para o período: os dois campos ficam inválidos e apontam para ele. */}
+                        <FormField label="De" required>
+                            <Input
                                 type="date"
                                 value={customFrom}
                                 max={customTo || undefined}
                                 onChange={(e) => setCustomFrom(e.target.value)}
-                                className={inputClass}
+                                invalid={!!customError}
+                                aria-describedby={customError ? 'report-period-error' : undefined}
                             />
-                        </label>
-                        <label className="flex flex-col gap-1.5 text-xs font-medium text-foreground">
-                            Até
-                            <input
+                        </FormField>
+                        <FormField label="Até" required>
+                            <Input
                                 type="date"
                                 value={customTo}
                                 min={customFrom || undefined}
                                 onChange={(e) => setCustomTo(e.target.value)}
-                                className={inputClass}
+                                invalid={!!customError}
+                                aria-describedby={customError ? 'report-period-error' : undefined}
                             />
-                        </label>
+                        </FormField>
                         <Button type="submit">Aplicar</Button>
                         {customError && (
-                            <p role="alert" className="w-full text-sm text-destructive">
+                            <p id="report-period-error" role="alert" className="w-full text-caption text-danger">
                                 {customError}
                             </p>
                         )}

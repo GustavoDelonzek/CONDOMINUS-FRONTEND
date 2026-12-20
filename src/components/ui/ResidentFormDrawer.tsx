@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, useWatch, type Path } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as residentService from '../../services/residentService';
@@ -11,6 +11,9 @@ import {
     type ResidentFormOutput,
 } from '../../lib/schemas';
 import { Button } from '@/components/ui/Button';
+import { Form, FormField } from '@/components/ui/FormField';
+import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 export interface UnitOption {
@@ -44,11 +47,6 @@ const API_FIELDS: Record<string, Path<ResidentFormInput>> = {
     relationship: 'relationship',
 };
 
-const inputClass =
-    'w-full px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground ' +
-    'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors ' +
-    'disabled:opacity-60';
-
 export function ResidentFormDrawer({
     condominiumId,
     resident,
@@ -59,15 +57,7 @@ export function ResidentFormDrawer({
 }: ResidentFormDrawerProps) {
     const isEdit = !!resident;
 
-    const {
-        register,
-        handleSubmit,
-        control,
-        setValue,
-        getValues,
-        setError,
-        formState: { errors, isSubmitting: submitting },
-    } = useForm<ResidentFormInput, unknown, ResidentFormOutput>({
+    const form = useForm<ResidentFormInput, unknown, ResidentFormOutput>({
         resolver: zodResolver(residentFormSchema),
         mode: 'onTouched',
         defaultValues: {
@@ -81,6 +71,15 @@ export function ResidentFormDrawer({
             relationship: resident?.relationship ?? '',
         },
     });
+    const {
+        register,
+        handleSubmit,
+        control,
+        setValue,
+        getValues,
+        setError,
+        formState: { isSubmitting: submitting },
+    } = form;
 
     // The list has only the masked phone: the edit asks for the full one.
     const [originalPhone, setOriginalPhone] = useState<string | null>(null);
@@ -154,155 +153,117 @@ export function ResidentFormDrawer({
             }}
         >
             <SheetContent size="md">
-                <form onSubmit={handleSubmit(save)} noValidate className="flex min-h-0 flex-1 flex-col">
-                    <SheetHeader
-                        title={isEdit ? 'Editar cadastro' : 'Novo morador'}
-                        description={isEdit ? resident?.full_name : 'Morador ou porteiro atendido pelo WhatsApp.'}
-                        closeDisabled={submitting}
-                    />
+                <Form {...form}>
+                    <form onSubmit={handleSubmit(save)} noValidate className="flex min-h-0 flex-1 flex-col">
+                        <SheetHeader
+                            title={isEdit ? 'Editar cadastro' : 'Novo morador'}
+                            description={isEdit ? resident?.full_name : 'Morador ou porteiro atendido pelo WhatsApp.'}
+                            closeDisabled={submitting}
+                        />
 
-                    <SheetBody className="flex flex-col gap-5">
-                        {detailError && (
-                            <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                                {detailError} Você ainda pode alterar nome, papel e unidade; deixe o telefone em
-                                branco para manter o atual.
-                            </div>
-                        )}
+                        <SheetBody className="flex flex-col gap-5">
+                            {detailError && (
+                                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
+                                    {detailError} Você ainda pode alterar nome, papel e unidade; deixe o telefone em
+                                    branco para manter o atual.
+                                </div>
+                            )}
 
-                        <Field label="Nome" htmlFor="resident-name" error={errors.name?.message}>
-                            <input
-                                id="resident-name"
-                                type="text"
-                                {...register('name')}
-                                maxLength={255}
-                                data-autofocus
-                                placeholder="Nome completo"
-                                className={inputClass}
-                            />
-                        </Field>
+                            <FormField label="Nome" name="name" required>
+                                <Input {...register('name')} maxLength={255} data-autofocus placeholder="Nome completo" />
+                            </FormField>
 
-                        <Field
-                            label="Telefone (WhatsApp)"
-                            htmlFor="resident-phone"
-                            error={errors.phone?.message}
-                            hint="É por este número que o morador fala com o bot."
-                        >
-                            <input
-                                id="resident-phone"
-                                type="tel"
-                                inputMode="tel"
-                                autoComplete="off"
-                                disabled={loadingDetail}
-                                {...register('phone', {
-                                    onBlur: () => {
-                                        const parsed = parsePhone(getValues('phone'));
-                                        if (parsed) setValue('phone', parsed.display, { shouldValidate: true });
-                                    },
-                                })}
-                                maxLength={30}
-                                placeholder={loadingDetail ? 'Carregando...' : '(11) 98765-4321'}
-                                className={inputClass}
-                            />
-                        </Field>
+                            <FormField
+                                label="Telefone (WhatsApp)"
+                                name="phone"
+                                required={!isEdit}
+                                hint="É por este número que o morador fala com o bot."
+                            >
+                                <Input
+                                    type="tel"
+                                    inputMode="tel"
+                                    autoComplete="off"
+                                    disabled={loadingDetail}
+                                    {...register('phone', {
+                                        onBlur: () => {
+                                            const parsed = parsePhone(getValues('phone'));
+                                            if (parsed) setValue('phone', parsed.display, { shouldValidate: true });
+                                        },
+                                    })}
+                                    maxLength={30}
+                                    placeholder={loadingDetail ? 'Carregando...' : '(11) 98765-4321'}
+                                />
+                            </FormField>
 
-                        <Field label="Papel" htmlFor="resident-role" error={errors.role?.message}>
-                            <select id="resident-role" {...register('role')} className={inputClass}>
-                                <option value="resident">Morador</option>
-                                <option value="porter">Porteiro</option>
-                            </select>
-                        </Field>
+                            <FormField label="Papel" name="role" required>
+                                <Select {...register('role')}>
+                                    <option value="resident">Morador</option>
+                                    <option value="porter">Porteiro</option>
+                                </Select>
+                            </FormField>
 
-                        {isResident && (
-                            <>
-                                <Field label="Unidade" htmlFor="resident-unit" error={errors.unitId?.message}>
-                                    <select
-                                        id="resident-unit"
-                                        {...register('unitId')}
-                                        // Controlled: the unit list may arrive after the drawer opens.
-                                        value={values.unitId ?? ''}
-                                        className={inputClass}
+                            {isResident && (
+                                <>
+                                    <FormField
+                                        label="Unidade"
+                                        name="unitId"
+                                        required
+                                        hint={
+                                            unitsError ? (
+                                                <span className="text-danger">Não foi possível carregar as unidades.</span>
+                                            ) : units.length === 0 ? (
+                                                'Nenhuma unidade cadastrada. Cadastre as unidades antes dos moradores.'
+                                            ) : undefined
+                                        }
                                     >
-                                        <option value="">Selecione a unidade</option>
-                                        {/* The current unit, even if the list could not load. */}
-                                        {resident?.unit && !units.some((u) => u.id === resident.unit?.id) && (
-                                            <option value={resident.unit.id}>
-                                                {[resident.unit.block?.name, resident.unit.number].filter(Boolean).join(' · ')}
-                                            </option>
-                                        )}
-                                        {units.map((u) => (
-                                            <option key={u.id} value={u.id}>
-                                                {u.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    {unitsError && (
-                                        <p className="text-caption text-destructive">Não foi possível carregar as unidades.</p>
-                                    )}
-                                    {!unitsError && units.length === 0 && (
-                                        <p className="text-caption text-muted-foreground">
-                                            Nenhuma unidade cadastrada. Cadastre as unidades antes dos moradores.
-                                        </p>
-                                    )}
-                                </Field>
+                                        <Select
+                                            {...register('unitId')}
+                                            // Controlled: the unit list may arrive after the drawer opens.
+                                            value={values.unitId ?? ''}
+                                        >
+                                            <option value="">Selecione a unidade</option>
+                                            {/* The current unit, even if the list could not load. */}
+                                            {resident?.unit && !units.some((u) => u.id === resident.unit?.id) && (
+                                                <option value={resident.unit.id}>
+                                                    {[resident.unit.block?.name, resident.unit.number].filter(Boolean).join(' · ')}
+                                                </option>
+                                            )}
+                                            {units.map((u) => (
+                                                <option key={u.id} value={u.id}>
+                                                    {u.label}
+                                                </option>
+                                            ))}
+                                        </Select>
+                                    </FormField>
 
-                                <Field
-                                    label="Vínculo com a unidade"
-                                    htmlFor="resident-relationship"
-                                    error={errors.relationship?.message}
-                                >
-                                    <select id="resident-relationship" {...register('relationship')} className={inputClass}>
-                                        <option value="">Não informado</option>
-                                        {RELATIONSHIP_OPTIONS.map((opt) => (
-                                            <option key={opt.value} value={opt.value}>
-                                                {opt.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </Field>
-                            </>
-                        )}
+                                    <FormField label="Vínculo com a unidade" name="relationship" optional>
+                                        <Select {...register('relationship')}>
+                                            <option value="">Não informado</option>
+                                            {RELATIONSHIP_OPTIONS.map((opt) => (
+                                                <option key={opt.value} value={opt.value}>
+                                                    {opt.label}
+                                                </option>
+                                            ))}
+                                        </Select>
+                                    </FormField>
+                                </>
+                            )}
 
-                        {submitError && <p className="text-caption text-destructive">{submitError}</p>}
-                    </SheetBody>
+                            {submitError && <p className="text-caption text-destructive">{submitError}</p>}
+                        </SheetBody>
 
-                    <SheetFooter>
-                        <Button variant="secondary" size="lg" onClick={onClose} disabled={submitting}>
-                            Cancelar
-                        </Button>
-                        <Button type="submit" size="lg" disabled={!canSubmit} loading={submitting}>
-                            {submitting ? 'Salvando...' : isEdit ? 'Salvar alterações' : 'Cadastrar morador'}
-                        </Button>
-                    </SheetFooter>
-                </form>
+                        <SheetFooter>
+                            <Button variant="secondary" size="lg" onClick={onClose} disabled={submitting}>
+                                Cancelar
+                            </Button>
+                            <Button type="submit" size="lg" disabled={!canSubmit} loading={submitting}>
+                                {submitting ? 'Salvando...' : isEdit ? 'Salvar alterações' : 'Cadastrar morador'}
+                            </Button>
+                        </SheetFooter>
+                    </form>
+                </Form>
             </SheetContent>
         </Sheet>
     );
 }
 
-function Field({
-    label,
-    htmlFor,
-    error,
-    hint,
-    children,
-}: {
-    label: string;
-    htmlFor: string;
-    error?: string | null;
-    hint?: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="flex flex-col gap-1.5">
-            <label htmlFor={htmlFor} className="text-xs font-medium text-foreground">
-                {label}
-            </label>
-            {children}
-            {error ? (
-                <p className="text-caption text-destructive">{error}</p>
-            ) : (
-                hint && <p className="text-caption text-muted-foreground">{hint}</p>
-            )}
-        </div>
-    );
-}

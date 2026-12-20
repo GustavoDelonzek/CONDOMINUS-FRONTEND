@@ -5,6 +5,7 @@ import { initialsFor, colorFor } from '../../lib/avatar';
 import { formatDate } from '../../lib/format';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { SearchInput } from '@/components/ui/SearchInput';
 
 interface CondominiumTableProps {
     data: BackendCondominium[];
@@ -43,12 +44,12 @@ export function CondominiumTable({
                     </p>
                 </div>
                 <div className="flex items-center gap-3">
-                    <input
-                        type="text"
+                    <SearchInput
+                        aria-label="Buscar condomínio por nome"
                         placeholder="Buscar por nome..."
                         value={search}
                         onChange={(e) => onSearchChange(e.target.value)}
-                        className="px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
+                        className="sm:w-64"
                     />
                     {canCreate && (
                         <Button onClick={onAddCondominium} leftIcon={<Plus aria-hidden="true" />}>

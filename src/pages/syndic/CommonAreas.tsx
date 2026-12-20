@@ -11,6 +11,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { Input } from '@/components/ui/Input';
 
 /** One item per rule, shown as chips: they wrap instead of making a paragraph on the phone (FRONT #43). */
 function rulesSummary(rules: BookingRules | null): string[] {
@@ -117,12 +118,12 @@ export function CommonAreas() {
                 onSubmit={handleCreate}
                 className="flex flex-col sm:flex-row gap-3 bg-card border border-border rounded-xl p-4 shadow-sm"
             >
-                <input
-                    type="text"
+                <Input
+                    aria-label="Nome da nova área comum"
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="Nome da área (ex.: Salão de Festas)"
-                    className="flex-1 px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
+                    className="flex-1"
                 />
                 <Button
                     type="submit"

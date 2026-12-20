@@ -5,6 +5,7 @@ import type { ImportReport, ImportRow } from '../../services/residentService';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { ApiError } from '../../services/apiClient';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
 
 interface ResidentImportModalProps {
@@ -121,8 +122,9 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                        <label className="flex-1 flex items-center gap-2 px-3 py-2 text-sm bg-input-background border border-border rounded-lg cursor-pointer hover:bg-accent/50 transition-colors min-w-0">
-                            <FileSpreadsheet size={16} className="text-muted-foreground shrink-0" />
+                        {/* Seletor de arquivo com a aparência de campo (§8.3); o input fica escondido e recebe o foco. */}
+                        <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-3 text-body-sm transition-colors duration-150 hover:bg-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:opacity-50 md:min-h-10">
+                            <FileSpreadsheet aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                             <span className={`truncate ${file ? 'text-foreground' : 'text-muted-foreground'}`}>
                                 {file ? file.name : 'Escolher arquivo .csv'}
                             </span>
@@ -183,15 +185,12 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                             </div>
 
                             {(report.summary.error > 0 || report.summary.warning > 0) && (
-                                <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer self-start">
-                                    <input
-                                        type="checkbox"
-                                        checked={onlyProblems}
-                                        onChange={(e) => setOnlyProblems(e.target.checked)}
-                                        className="w-4 h-4 rounded border-border"
-                                    />
-                                    Mostrar só linhas com erro ou aviso
-                                </label>
+                                <Checkbox
+                                    className="self-start"
+                                    checked={onlyProblems}
+                                    onCheckedChange={(checked) => setOnlyProblems(checked === true)}
+                                    label="Mostrar só linhas com erro ou aviso"
+                                />
                             )}
 
                             <div className="border border-border rounded-xl overflow-x-auto">

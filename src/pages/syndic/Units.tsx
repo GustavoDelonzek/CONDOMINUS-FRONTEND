@@ -14,6 +14,9 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { naturalCompare } from '../../lib/sort';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { Input } from '@/components/ui/Input';
+import { SearchInput } from '@/components/ui/SearchInput';
+import { Select } from '@/components/ui/Select';
 
 const PAGE_SIZE = 20;
 /** Names shown in a unit's row before "+N". */
@@ -216,13 +219,6 @@ export function Units() {
         }
     }
 
-    const selectClass =
-        'px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground ' +
-        'focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
-    const inputClass =
-        'px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground ' +
-        'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
-
     return (
         <div className="flex flex-col gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
             <div>
@@ -234,27 +230,32 @@ export function Units() {
                 onSubmit={handleCreate}
                 className="flex flex-col sm:flex-row flex-wrap gap-3 bg-card border border-border rounded-xl p-4 shadow-sm"
             >
-                <select value={newBlockId} onChange={(e) => setNewBlockId(e.target.value)} className={selectClass}>
+                <Select
+                    aria-label="Bloco da nova unidade"
+                    value={newBlockId}
+                    onChange={(e) => setNewBlockId(e.target.value)}
+                    className="sm:w-48 sm:shrink-0"
+                >
                     <option value="">Selecione o bloco</option>
                     {blocks.map((b) => (
                         <option key={b.id} value={b.id}>
                             {b.name}
                         </option>
                     ))}
-                </select>
-                <input
-                    type="text"
+                </Select>
+                <Input
+                    aria-label="Número da nova unidade"
                     value={newNumber}
                     onChange={(e) => setNewNumber(e.target.value)}
                     placeholder="Número (ex.: 101)"
-                    className={`flex-1 min-w-[140px] ${inputClass}`}
+                    className="flex-1 sm:min-w-36"
                 />
-                <input
-                    type="text"
+                <Input
+                    aria-label="Andar da nova unidade"
                     value={newFloor}
                     onChange={(e) => setNewFloor(e.target.value)}
                     placeholder="Andar (ex.: 1)"
-                    className={`flex-1 min-w-[140px] ${inputClass}`}
+                    className="flex-1 sm:min-w-36"
                 />
                 <Button
                     type="submit"
@@ -273,13 +274,14 @@ export function Units() {
             )}
 
             <div className="flex flex-col sm:flex-row gap-3">
-                <select
+                <Select
+                    aria-label="Filtrar por bloco"
                     value={filterBlockId}
                     onChange={(e) => {
                         setFilterBlockId(e.target.value);
                         setPage(1);
                     }}
-                    className={selectClass}
+                    className="sm:w-48 sm:shrink-0"
                 >
                     <option value="">Todos os blocos</option>
                     {blocks.map((b) => (
@@ -287,26 +289,26 @@ export function Units() {
                             {b.name}
                         </option>
                     ))}
-                </select>
-                <input
-                    type="text"
+                </Select>
+                <SearchInput
+                    aria-label="Buscar por número"
                     value={filterNumber}
                     onChange={(e) => {
                         setFilterNumber(e.target.value);
                         setPage(1);
                     }}
                     placeholder="Buscar por número..."
-                    className={inputClass}
+                    className="sm:flex-1"
                 />
-                <input
-                    type="text"
+                <SearchInput
+                    aria-label="Buscar por andar"
                     value={filterFloor}
                     onChange={(e) => {
                         setFilterFloor(e.target.value);
                         setPage(1);
                     }}
                     placeholder="Buscar por andar..."
-                    className={inputClass}
+                    className="sm:flex-1"
                 />
             </div>
 
@@ -332,18 +334,20 @@ export function Units() {
                                 <div key={unit.id} className="flex items-center gap-3 px-6 py-4">
                                     {isEditing ? (
                                         <>
-                                            <input
-                                                type="text"
+                                            <Input
+                                                aria-label={`Número da unidade ${unit.number}`}
                                                 value={editNumber}
                                                 onChange={(e) => setEditNumber(e.target.value)}
                                                 autoFocus
-                                                className={`w-28 py-1.5 ${inputClass}`}
+                                                invalid={!editNumber.trim()}
+                                                className="w-28"
                                             />
-                                            <input
-                                                type="text"
+                                            <Input
+                                                aria-label={`Andar da unidade ${unit.number}`}
                                                 value={editFloor}
                                                 onChange={(e) => setEditFloor(e.target.value)}
-                                                className={`w-28 py-1.5 ${inputClass}`}
+                                                invalid={!editFloor.trim()}
+                                                className="w-28"
                                             />
                                             <span className="flex-1 text-xs text-muted-foreground truncate">
                                                 {blockName(unit.block_id)}

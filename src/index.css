@@ -62,9 +62,6 @@
   --chart-4: #CC79A7;
   --chart-5: #56B4E9;
 
-  /* Dívida da #38 (campos): fundo dos inputs atuais. O FormField novo usa --card e --input. */
-  --input-background: #F3F3F5;
-
   /* Navegação lateral: apontam para os tokens acima. */
   --sidebar: var(--card);
   --sidebar-accent: var(--accent);
@@ -167,8 +164,6 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-
-  --color-input-background: var(--input-background);
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-accent: var(--sidebar-accent);

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-    Search,
     Filter,
     Phone,
     Mail,
@@ -48,7 +47,13 @@ import { OccurrenceMediaGallery } from '../../components/ui/OccurrenceMediaGalle
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { FormField } from '@/components/ui/FormField';
 import { IconButton } from '@/components/ui/IconButton';
+import { Input } from '@/components/ui/Input';
+import { SearchInput } from '@/components/ui/SearchInput';
+import { Select } from '@/components/ui/Select';
+import { Textarea } from '@/components/ui/Textarea';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 const PER_PAGE = 20;
@@ -112,9 +117,6 @@ const TAB_DEFAULT_SORT: Record<InboxTab, OccurrenceSort> = {
     closed: 'newest',
     all: 'newest',
 };
-
-const selectClass =
-    'px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
 
 function StatusBadge({ status }: { status: OccurrenceStatus }) {
     return (
@@ -759,12 +761,10 @@ export function TicketsInbox() {
                                     </div>
 
                                     {activeTab === 'all' && (
-                                        <div className="flex flex-col gap-1.5">
-                                            <label className="text-xs font-medium text-foreground">Status</label>
-                                            <select
+                                        <FormField label="Status">
+                                            <Select
                                                 value={filterStatus}
                                                 onChange={(e) => changeFilter(setFilterStatus)(e.target.value as OccurrenceStatus | '')}
-                                                className={selectClass}
                                             >
                                                 <option value="">Todos os status</option>
                                                 {STATUS_OPTIONS.map((s) => (
@@ -772,16 +772,14 @@ export function TicketsInbox() {
                                                         {STATUS_LABELS[s]}
                                                     </option>
                                                 ))}
-                                            </select>
-                                        </div>
+                                            </Select>
+                                        </FormField>
                                     )}
 
-                                    <div className="flex flex-col gap-1.5">
-                                        <label className="text-xs font-medium text-foreground">Categoria</label>
-                                        <select
+                                    <FormField label="Categoria">
+                                        <Select
                                             value={filterCategory}
                                             onChange={(e) => changeFilter(setFilterCategory)(e.target.value as OccurrenceCategory | '')}
-                                            className={selectClass}
                                         >
                                             <option value="">Todas as categorias</option>
                                             {CATEGORY_OPTIONS.map((c) => (
@@ -789,15 +787,13 @@ export function TicketsInbox() {
                                                     {CATEGORY_LABELS[c]}
                                                 </option>
                                             ))}
-                                        </select>
-                                    </div>
+                                        </Select>
+                                    </FormField>
 
-                                    <div className="flex flex-col gap-1.5">
-                                        <label className="text-xs font-medium text-foreground">Prioridade</label>
-                                        <select
+                                    <FormField label="Prioridade">
+                                        <Select
                                             value={filterPriority}
                                             onChange={(e) => changeFilter(setFilterPriority)(e.target.value as OccurrencePriority | '')}
-                                            className={selectClass}
                                         >
                                             <option value="">Todas as prioridades</option>
                                             {PRIORITY_OPTIONS.map((p) => (
@@ -805,43 +801,37 @@ export function TicketsInbox() {
                                                     {PRIORITY_LABELS[p]}
                                                 </option>
                                             ))}
-                                        </select>
-                                    </div>
+                                        </Select>
+                                    </FormField>
 
                                     <div className="grid grid-cols-2 gap-2">
-                                        <div className="flex flex-col gap-1.5">
-                                            <label className="text-xs font-medium text-foreground">De</label>
-                                            <input
+                                        <FormField label="De">
+                                            <Input
                                                 type="date"
                                                 value={filterDateFrom}
                                                 max={filterDateTo || undefined}
                                                 onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
-                                                className={selectClass}
                                             />
-                                        </div>
-                                        <div className="flex flex-col gap-1.5">
-                                            <label className="text-xs font-medium text-foreground">Até</label>
-                                            <input
+                                        </FormField>
+                                        <FormField label="Até">
+                                            <Input
                                                 type="date"
                                                 value={filterDateTo}
                                                 min={filterDateFrom || undefined}
                                                 onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
-                                                className={selectClass}
                                             />
-                                        </div>
+                                        </FormField>
                                     </div>
 
-                                    <div className="flex flex-col gap-1.5">
-                                        <label className="text-xs font-medium text-foreground">Ordenar</label>
-                                        <select
+                                    <FormField label="Ordenar">
+                                        <Select
                                             value={sort}
                                             onChange={(e) => changeFilter(setSort)(e.target.value as OccurrenceSort)}
-                                            className={selectClass}
                                         >
                                             <option value="oldest">Mais antigas primeiro</option>
                                             <option value="newest">Mais recentes primeiro</option>
-                                        </select>
-                                    </div>
+                                        </Select>
+                                    </FormField>
 
                                     {hasExtraFilters && (
                                         <Button variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
@@ -884,17 +874,13 @@ export function TicketsInbox() {
                         )}
                     </div>
 
-                    <div className="relative">
-                        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                        <input
-                            type="text"
-                            value={searchText}
-                            onChange={(e) => setSearchText(e.target.value)}
-                            maxLength={100}
-                            placeholder="Buscar por protocolo (OC-42) ou texto..."
-                            className="w-full pl-9 pr-4 py-2 bg-accent/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-brand placeholder:text-muted-foreground"
-                        />
-                    </div>
+                    <SearchInput
+                        aria-label="Buscar ocorrência por protocolo ou texto"
+                        value={searchText}
+                        onChange={(e) => setSearchText(e.target.value)}
+                        maxLength={100}
+                        placeholder="Buscar por protocolo (OC-42) ou texto..."
+                    />
                 </div>
 
                 <div className={`flex-1 overflow-y-auto custom-scrollbar transition-opacity ${isFetching && list ? 'opacity-60' : ''}`}>
@@ -1125,7 +1111,8 @@ export function TicketsInbox() {
                                         </button>
                                     </div>
 
-                                    <textarea
+                                    <Textarea
+                                        aria-label={effectiveMode === 'public_reply' ? 'Resposta ao morador' : 'Nota interna'}
                                         value={composerText}
                                         onChange={(e) => setComposerText(e.target.value)}
                                         maxLength={5000}
@@ -1134,27 +1121,17 @@ export function TicketsInbox() {
                                                 ? 'Escreva uma resposta para o morador...'
                                                 : 'Anotação visível só para a administração...'
                                         }
-                                        className={`w-full h-28 p-3 border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 transition-colors placeholder:text-muted-foreground ${
-                                            effectiveMode === 'internal_note'
-                                                ? 'bg-amber-50 border-amber-200 focus:ring-amber-300/40'
-                                                : 'bg-input-background border-border focus:ring-brand/30 focus:border-brand/60'
-                                        }`}
+                                        className={`h-28 resize-none ${effectiveMode === 'internal_note' ? 'bg-warning-soft' : ''}`}
                                     />
 
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3">
                                         {effectiveMode === 'public_reply' ? (
-                                            <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={notifyOnReply}
-                                                    onChange={(e) => setNotifyOnReply(e.target.checked)}
-                                                    className="w-4 h-4 rounded border border-border"
-                                                />
-                                                Notificar morador via WhatsApp
-                                                {!hasPhone && (
-                                                    <span className="text-xs text-muted-foreground">(morador sem telefone)</span>
-                                                )}
-                                            </label>
+                                            <Checkbox
+                                                checked={notifyOnReply}
+                                                onCheckedChange={(checked) => setNotifyOnReply(checked === true)}
+                                                label="Notificar morador via WhatsApp"
+                                                description={hasPhone ? undefined : 'Morador sem telefone cadastrado.'}
+                                            />
                                         ) : (
                                             <p className="flex items-center gap-1.5 text-xs text-amber-600">
                                                 <Lock size={12} /> O morador não vê notas internas.
@@ -1339,37 +1316,33 @@ export function TicketsInbox() {
 
                     <SheetBody className="flex flex-col gap-5">
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="flex flex-col gap-1.5">
-                                <label className="text-xs font-medium text-foreground">Status</label>
-                                <select
+                            <FormField label="Status" required>
+                                <Select
                                     value={pendingStatus}
                                     onChange={(e) => {
                                         setPendingStatus(e.target.value as OccurrenceStatus);
                                         setCloseErrors({});
                                     }}
-                                    className={`${selectClass} py-2`}
                                 >
                                     {statusChoices.map((s) => (
                                         <option key={s} value={s}>
                                             {STATUS_LABELS[s]}
                                         </option>
                                     ))}
-                                </select>
-                            </div>
-                            <div className="flex flex-col gap-1.5">
-                                <label className="text-xs font-medium text-foreground">Prioridade</label>
-                                <select
+                                </Select>
+                            </FormField>
+                            <FormField label="Prioridade" required>
+                                <Select
                                     value={pendingPriority}
                                     onChange={(e) => setPendingPriority(e.target.value as OccurrencePriority)}
-                                    className={`${selectClass} py-2`}
                                 >
                                     {PRIORITY_OPTIONS.map((p) => (
                                         <option key={p} value={p}>
                                             {PRIORITY_LABELS[p]}
                                         </option>
                                     ))}
-                                </select>
-                            </div>
+                                </Select>
+                            </FormField>
                         </div>
 
                         {needsReason && (
@@ -1377,18 +1350,22 @@ export function TicketsInbox() {
                                 <p className="text-caption text-muted-foreground">
                                     Fechar direto pede um motivo. Ele fica só no histórico do painel; o morador não vê.
                                 </p>
-                                <div className="flex flex-col gap-1.5">
-                                    <label htmlFor="close-reason" className="text-xs font-medium text-foreground">
-                                        Motivo do encerramento
-                                    </label>
-                                    <select
-                                        id="close-reason"
+                                <FormField
+                                    label="Motivo do encerramento"
+                                    required
+                                    error={
+                                        closeErrors.close_reason ??
+                                        (closeReasons.length === 0
+                                            ? 'Não foi possível carregar os motivos. Atualize a página.'
+                                            : undefined)
+                                    }
+                                >
+                                    <Select
                                         value={closeReason}
                                         onChange={(e) => {
                                             setCloseReason(e.target.value as OccurrenceCloseReason | '');
                                             setCloseErrors({});
                                         }}
-                                        className={`${selectClass} py-2`}
                                     >
                                         <option value="">Selecione...</option>
                                         {closeReasons.map((r) => (
@@ -1396,23 +1373,16 @@ export function TicketsInbox() {
                                                 {r.label}
                                             </option>
                                         ))}
-                                    </select>
-                                    {closeReasons.length === 0 && (
-                                        <p className="text-xs text-destructive">
-                                            Não foi possível carregar os motivos. Atualize a página.
-                                        </p>
-                                    )}
-                                    {closeErrors.close_reason && (
-                                        <p className="text-xs text-destructive">{closeErrors.close_reason}</p>
-                                    )}
-                                </div>
+                                    </Select>
+                                </FormField>
                                 {closeReason && (
-                                    <div className="flex flex-col gap-1.5">
-                                        <label htmlFor="close-reason-note" className="text-xs font-medium text-foreground">
-                                            {selectedReason?.requires_note ? 'Descreva o motivo' : 'Detalhe (opcional)'}
-                                        </label>
-                                        <textarea
-                                            id="close-reason-note"
+                                    <FormField
+                                        label={selectedReason?.requires_note ? 'Descreva o motivo' : 'Detalhe'}
+                                        required={selectedReason?.requires_note}
+                                        optional={!selectedReason?.requires_note}
+                                        error={closeErrors.close_reason_note}
+                                    >
+                                        <Textarea
                                             value={closeReasonNote}
                                             maxLength={500}
                                             onChange={(e) => {
@@ -1420,37 +1390,32 @@ export function TicketsInbox() {
                                                 setCloseErrors({});
                                             }}
                                             placeholder={closeReason === 'duplicate' ? 'Ex.: Duplicada da OC-12.' : undefined}
-                                            className="w-full h-20 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
-                                        ></textarea>
-                                        {closeErrors.close_reason_note && (
-                                            <p className="text-xs text-destructive">{closeErrors.close_reason_note}</p>
-                                        )}
-                                    </div>
+                                            className="h-20 resize-none"
+                                        />
+                                    </FormField>
                                 )}
                             </div>
                         )}
 
-                        <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-medium text-foreground">Mensagem ao morador (opcional)</label>
-                            <textarea
+                        <FormField
+                            label="Mensagem ao morador"
+                            optional
+                            hint="Entra no histórico como resposta ao morador."
+                        >
+                            <Textarea
                                 value={statusMessage}
                                 onChange={(e) => setStatusMessage(e.target.value)}
                                 placeholder="Ex.: O encanador vem amanhã às 9h."
-                                className="w-full h-28 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
-                            ></textarea>
-                            <p className="text-caption text-muted-foreground">Entra no histórico como resposta ao morador.</p>
-                        </div>
-
-                        <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={notifyOnStatus}
-                                onChange={(e) => setNotifyOnStatus(e.target.checked)}
-                                className="w-4 h-4 rounded border border-border"
+                                className="h-28 resize-none"
                             />
-                            Notificar morador via WhatsApp
-                            {!hasPhone && <span className="text-xs text-muted-foreground">(morador sem telefone)</span>}
-                        </label>
+                        </FormField>
+
+                        <Checkbox
+                            checked={notifyOnStatus}
+                            onCheckedChange={(checked) => setNotifyOnStatus(checked === true)}
+                            label="Notificar morador via WhatsApp"
+                            description={hasPhone ? undefined : 'Morador sem telefone cadastrado.'}
+                        />
 
                         {saveError && <p className="text-caption text-destructive">{saveError}</p>}
                     </SheetBody>

@@ -1,7 +1,9 @@
-import { Search, Loader2 } from 'lucide-react';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { fetchCep } from '../../services/cepService';
 import { Button } from '@/components/ui/Button';
+import { FormField } from '@/components/ui/FormField';
+import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 interface AddCondominiumDrawerProps {
@@ -108,92 +110,73 @@ export function AddCondominiumDrawer({ open, onClose, onSubmit }: AddCondominium
                 />
 
                 <SheetBody className="flex flex-col gap-5">
-
-                    <Field label="Nome do condomínio">
-                        <input
-                            type="text"
+                    <FormField label="Nome do condomínio" required>
+                        <Input
                             placeholder="ex.: Residencial das Flores"
                             value={form.name}
                             onChange={(e) => handleChange('name', e.target.value)}
-                            className={inputClass}
+                            data-autofocus
                         />
-                    </Field>
+                    </FormField>
 
-                    <Field label="CEP" hint={cepError ?? undefined}>
-                        <div className="relative">
-                            <input
-                                type="text"
-                                placeholder="00000-000"
-                                value={form.cep}
-                                onChange={(e) => handleCepChange(e.target.value)}
-                                maxLength={9}
-                                className={`${inputClass} pr-9 ${cepError ? 'border-destructive focus:border-destructive focus:ring-destructive/30' : ''}`}
-                            />
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                                {cepLoading
-                                    ? <Loader2 size={14} className="animate-spin" />
-                                    : <Search size={14} />
-                                }
-                            </span>
-                        </div>
-                        {cepError && (
-                            <p className="text-xs text-destructive">{cepError}</p>
-                        )}
-                    </Field>
+                    <FormField
+                        label="CEP"
+                        optional
+                        error={cepError ?? undefined}
+                        hint={cepLoading ? 'Buscando o endereço...' : 'Com o CEP, o endereço é preenchido sozinho.'}
+                    >
+                        <Input
+                            inputMode="numeric"
+                            autoComplete="postal-code"
+                            placeholder="00000-000"
+                            value={form.cep}
+                            onChange={(e) => handleCepChange(e.target.value)}
+                            maxLength={9}
+                            aria-busy={cepLoading || undefined}
+                        />
+                    </FormField>
 
-                    <div className="grid grid-cols-[1fr_80px] gap-3">
-                        <Field label="Logradouro">
-                            <input
-                                type="text"
+                    <div className="grid grid-cols-3 gap-3">
+                        <FormField label="Logradouro" optional className="col-span-2">
+                            <Input
                                 placeholder="Rua..."
                                 value={form.logradouro}
                                 onChange={(e) => handleChange('logradouro', e.target.value)}
-                                className={inputClass}
                             />
-                        </Field>
-                        <Field label="Número">
-                            <input
-                                type="text"
+                        </FormField>
+                        <FormField label="Número" optional>
+                            <Input
                                 placeholder="123"
                                 value={form.numero}
                                 onChange={(e) => handleChange('numero', e.target.value)}
-                                className={inputClass}
                             />
-                        </Field>
+                        </FormField>
                     </div>
 
-                    <Field label="Bairro">
-                        <input
-                            type="text"
+                    <FormField label="Bairro" optional>
+                        <Input
                             placeholder="ex.: Centro"
                             value={form.bairro}
                             onChange={(e) => handleChange('bairro', e.target.value)}
-                            className={inputClass}
                         />
-                    </Field>
+                    </FormField>
 
-                    <div className="grid grid-cols-[1fr_100px] gap-3">
-                        <Field label="Cidade">
-                            <input
-                                type="text"
+                    <div className="grid grid-cols-3 gap-3">
+                        <FormField label="Cidade" optional className="col-span-2">
+                            <Input
                                 placeholder="ex.: Curitiba"
                                 value={form.cidade}
                                 onChange={(e) => handleChange('cidade', e.target.value)}
-                                className={inputClass}
                             />
-                        </Field>
-                        <Field label="Estado">
-                            <select
-                                value={form.estado}
-                                onChange={(e) => handleChange('estado', e.target.value)}
-                                className={`${inputClass} appearance-none`}
-                            >
+                        </FormField>
+                        <FormField label="Estado" optional>
+                            <Select value={form.estado} onChange={(e) => handleChange('estado', e.target.value)}>
                                 <option value="">UF</option>
                                 {ESTADOS_BR.map((uf) => (
                                     <option key={uf} value={uf}>{uf}</option>
                                 ))}
-                            </select>
-                        </Field>
+                            </Select>
+                        </FormField>
                     </div>
 
                     {submitError && (
@@ -214,25 +197,3 @@ export function AddCondominiumDrawer({ open, onClose, onSubmit }: AddCondominium
     );
 }
 
-const inputClass =
-    'w-full px-3 py-2 text-sm bg-input-background border border-border rounded-lg ' +
-    'text-foreground placeholder:text-muted-foreground ' +
-    'focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
-
-function Field({
-    label,
-    hint,
-    children,
-}: {
-    label: string;
-    hint?: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-foreground">{label}</label>
-            {children}
-            {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-        </div>
-    );
-}

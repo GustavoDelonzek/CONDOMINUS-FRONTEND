@@ -5,6 +5,8 @@ import * as whatsappService from '../../services/whatsappService';
 import type { InviteLinkResponse } from '../../services/whatsappService';
 import { formatPhone, parsePhone } from '../../lib/phone';
 import { Button } from '@/components/ui/Button';
+import { FormField } from '@/components/ui/FormField';
+import { Input } from '@/components/ui/Input';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
 
 interface BotPosterModalProps {
@@ -17,10 +19,6 @@ interface BotPosterModalProps {
 function waMeLink(e164: string, text: string) {
     return `https://wa.me/${e164.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 }
-
-const inputClass =
-    'w-full px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground ' +
-    'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
 
 /**
  * Printable poster with the QR code and the wa.me link of the condominium's
@@ -119,12 +117,13 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
                             </p>
                         ) : (
                             !loadingInvite && (
-                                <div className="flex flex-col gap-1.5">
-                                    <label htmlFor="bot-phone" className="text-xs font-medium text-foreground">
-                                        Número do WhatsApp do condomínio
-                                    </label>
-                                    <input
-                                        id="bot-phone"
+                                <FormField
+                                    label="Número do WhatsApp do condomínio"
+                                    required
+                                    error={typedPhone.trim() && !typedParsed ? 'Telefone inválido. Use DDD e número.' : undefined}
+                                    hint="O número do bot ainda não está disponível. Digite o número do chip do condomínio."
+                                >
+                                    <Input
                                         type="tel"
                                         inputMode="tel"
                                         value={typedPhone}
@@ -132,18 +131,8 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
                                         maxLength={30}
                                         autoFocus
                                         placeholder="(11) 98765-4321"
-                                        className={inputClass}
                                     />
-                                    <p
-                                        className={`text-caption ${
-                                            typedPhone.trim() && !typedParsed ? 'text-destructive' : 'text-muted-foreground'
-                                        }`}
-                                    >
-                                        {typedPhone.trim() && !typedParsed
-                                            ? 'Telefone inválido. Use DDD e número.'
-                                            : 'O número do bot ainda não está disponível. Digite o número do chip do condomínio.'}
-                                    </p>
-                                </div>
+                                </FormField>
                             )
                         )}
                     </div>

@@ -11,6 +11,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { Input } from '@/components/ui/Input';
 
 export function Blocks() {
     const { activeCondoId } = useCondo();
@@ -155,12 +156,12 @@ export function Blocks() {
                 onSubmit={handleCreate}
                 className="flex flex-col sm:flex-row gap-3 bg-card border border-border rounded-xl p-4 shadow-sm"
             >
-                <input
-                    type="text"
+                <Input
+                    aria-label="Nome do novo bloco"
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="Nome do bloco (ex.: Bloco A)"
-                    className="flex-1 px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
+                    className="flex-1"
                 />
                 <Button
                     type="submit"
@@ -195,12 +196,13 @@ export function Blocks() {
                                 <div key={block.id} className="flex items-center gap-3 px-6 py-4">
                                     {isEditing ? (
                                         <>
-                                            <input
-                                                type="text"
+                                            <Input
+                                                aria-label={`Nome do bloco ${block.name}`}
                                                 value={editName}
                                                 onChange={(e) => setEditName(e.target.value)}
                                                 autoFocus
-                                                className="flex-1 px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
+                                                invalid={!editName.trim()}
+                                                className="flex-1"
                                             />
                                             {editError && <p className="text-xs text-destructive shrink-0">{editError}</p>}
                                             <IconButton

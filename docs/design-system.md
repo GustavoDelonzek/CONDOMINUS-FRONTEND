@@ -287,8 +287,8 @@ projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (deci
 | `IconButton` | `aria-label` obrigatório no tipo, `size`, `variant` | ~12 variações | #36 |
 | `Dialog` / `ConfirmDialog` | `title`, `description`, rodapé padrão | 13 overlays à mão | #37 |
 | `Sheet` | `side: right \| bottom`, `size: sm (400) \| md (480) \| lg (640)`, largura total no celular | drawers à mão | #37 |
-| `FormField` | `label`, `hint`, `error`, `required \| optional`, gera id e aria | 5 `Field` locais | #38 |
-| `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `SearchInput` | `invalid`, `size` | 11 `inputClass` | #38 |
+| `FormField` / `Form` / `FieldGroup` | `label`, `hint`, `error`, `required \| optional`, `counter`, `name` (react-hook-form); gera id e aria | 5 `Field` locais | #38 |
+| `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `SearchInput`, `Label` | `invalid`, `size` (`Input`, `Select`); `label` e `description` (`Checkbox`, `Switch`) | 11 `inputClass` | #38 |
 | `Badge` | `tone`, `variant: soft \| solid \| outline`, `dot` | 4 formatos | #39 |
 | `PageContainer`, `PageHeader` | `title`, `description`, `actions`, `breadcrumb` | 5 estilos de título | #40 |
 | `Card`, `StatCard` | `padding`; `label`, `value`, `delta`, `icon`, `tone` | 3 receitas | #40 |
@@ -367,6 +367,47 @@ rouba o elemento para onde o foco volta). Para impedir o fechamento enquanto sal
 **O que não é Button:** item de lista ou de menu, opção de seleção (cards de condomínio, horários,
 dias), abas e controles segmentados (`aria-pressed`) e item de navegação. Esses usam o componente
 próprio (`Tabs`/`SegmentedControl`, #42; `DataList`, #40; `Dialog`, #37).
+
+### 8.3 Campos de formulário
+
+`src/components/ui/FormField.tsx`, `Input.tsx`, `Textarea.tsx`, `Select.tsx`, `SearchInput.tsx`,
+`Checkbox.tsx`, `Switch.tsx`, `Label.tsx` e `fieldVariants.ts`. Base: `input`, `textarea`,
+`checkbox`, `switch`, `label` e `form` do shadcn/ui, ajustados aos tokens.
+
+**Aparência.** Borda `--input` (3,1:1, §3.1), fundo `--card`, raio `rounded-md`. Altura de 40 px no
+desktop e 44 px abaixo de `md` (`size="md"`, padrão); `size="sm"` dá 32 px no desktop, só em toolbar
+densa. Texto de 16 px no celular e 14 px a partir de `md` (`text-body md:text-body-sm`, o
+`text-base md:text-sm` do shadcn), para o iOS não dar zoom. Foco: anel global (§7.5) e borda
+`--primary`. Desabilitado: fundo `--muted`. Erro (`aria-invalid`): borda e anel `--danger`.
+
+**FormField.** Envolve um único campo e liga sozinho `htmlFor`, `id` (`useId`), `aria-invalid`,
+`aria-required` e `aria-describedby` (ajuda e erro). O erro aparece com ícone e texto `caption`
+abaixo do campo, além da borda. Props: `label`, `hint`, `error`, `required` (só `aria-required`),
+`optional` (mostra "(opcional)"), `counter` ("42/120" à direita do rótulo) e `name`.
+
+- **Conteúdo:** a maioria dos campos é obrigatória, então **marca-se o opcional**, não o
+  obrigatório. Sem asterisco.
+- **Com react-hook-form:** envolva o `<form>` em `<Form {...form}>` (o `FormProvider`, como o `form`
+  do shadcn) e passe `name` ao `FormField`; o erro sai do `formState` do campo. Os campos usam
+  `{...register('campo')}` normalmente.
+- **Sem react-hook-form:** passe `error` direto.
+- **Um erro para vários campos** (login, período do relatório): `invalid` em cada campo e
+  `aria-describedby` apontando para a mensagem única.
+- **Campo sem rótulo visível** (busca, edição inline em lista, filtros de toolbar): `aria-label`.
+  `SearchInput` exige `aria-label` no tipo.
+- **Escolha feita com botões ou lista** (dias, horários, morador): `FieldGroup` (`<fieldset>` +
+  `<legend>`).
+
+**Select nativo.** O `Select` é o `<select>` do navegador estilizado, não o Radix Select: no celular
+abre o seletor do sistema, funciona com `register` sem `Controller`, não precisa de portal nem
+z-index dentro de `Sheet`/`Dialog` e já vem com teclado e leitor de tela. As opções do projeto são
+texto curto, sem ícone nem busca. Se um dia precisar de opção rica ou busca, criar um `Combobox`.
+`className` do `Select` e do `SearchInput` vai no contêiner (largura); o controle ocupa 100% dele.
+
+**Checkbox e Switch.** Radix, controlados por `checked` e `onCheckedChange`. Com `label`, o texto é
+clicável e a linha tem 44 px no celular; `description` vira texto de apoio ligado por
+`aria-describedby`. `Checkbox` para opção dentro de formulário com "Salvar"; `Switch` para
+preferência que vale na hora (ex.: aviso de novas ocorrências no WhatsApp).
 
 ---
 
@@ -589,9 +630,9 @@ Fontes consultadas em 2026-12-20.
   em cópia de terceiros e não foi usado.
 - **[10] Material:** a referência citada é a do Material 2. A página de layout do Material 3
   (m3.material.io) não foi consultada diretamente.
-- **[14] shadcn/ui:** o uso de `text-base md:text-sm` no `Input` foi confirmado em cópias do
-  componente (kits Symfony e Rails), não no repositório oficial. Conferir ao instalar o
-  componente (Fase 1).
+- **[14] shadcn/ui:** ~~conferir o `text-base md:text-sm` do `Input`~~. Conferido na instalação
+  (#38): o `input` e o `textarea` do registro oficial (`new-york-v4`) usam `text-base` com
+  `md:text-sm`. Aqui viram `text-body md:text-body-sm` (§8.3).
 
 ## 13. Histórico
 

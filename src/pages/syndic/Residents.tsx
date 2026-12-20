@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, QrCode, Search, Upload, UserCheck, UserX, Users, X } from 'lucide-react';
+import { Pencil, Plus, QrCode, Upload, UserCheck, UserX, Users, X } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import * as residentService from '../../services/residentService';
 import type { BackendResident, ResidentListMeta, ResidentStatus } from '../../services/residentService';
@@ -19,6 +19,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { SearchInput } from '@/components/ui/SearchInput';
 
 // Loaded on open: they bring libphonenumber-js and qrcode, kept out of the main bundle.
 const ResidentFormDrawer = lazyModal(() =>
@@ -273,17 +274,14 @@ export function Residents() {
                         ]}
                     />
                 </div>
-                <div className="relative flex-1">
-                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                        type="text"
-                        value={searchText}
-                        onChange={(e) => setSearchText(e.target.value)}
-                        maxLength={100}
-                        placeholder="Buscar por nome, unidade ou bloco..."
-                        className="w-full pl-9 pr-4 py-2 bg-card border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-brand placeholder:text-muted-foreground"
-                    />
-                </div>
+                <SearchInput
+                    aria-label="Buscar morador por nome, unidade ou bloco"
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
+                    maxLength={100}
+                    placeholder="Buscar por nome, unidade ou bloco..."
+                    className="flex-1"
+                />
             </div>
 
             {loadError && <ErrorState message={loadError} onRetry={refresh} />}

@@ -1,7 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Search } from 'lucide-react';
 import * as residentService from '../../services/residentService';
 import type { BackendResident } from '../../services/residentService';
 import * as commonAreaService from '../../services/commonAreaService';
@@ -14,6 +13,10 @@ import { toLocalDateString } from '../../lib/format';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { reservationFormSchema, type ReservationFormInput, type ReservationFormOutput } from '../../lib/schemas';
 import { Button } from '@/components/ui/Button';
+import { FieldGroup, Form, FormField } from '@/components/ui/FormField';
+import { SearchInput } from '@/components/ui/SearchInput';
+import { Select } from '@/components/ui/Select';
+import { Textarea } from '@/components/ui/Textarea';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 interface ReservationFormDrawerProps {
@@ -34,10 +37,6 @@ const STALE_SLOT_CODES = ['SLOT_TAKEN', 'ADVANCE_TOO_SHORT', 'ADVANCE_TOO_LONG',
 // Every 4xx has a `code` now, so a code alone does not mean a rule.
 const BOOKING_RULE_CODES = [...STALE_SLOT_CODES, 'MONTHLY_LIMIT', 'CANCEL_TOO_LATE', 'NOT_CANCELABLE'];
 
-const inputClass =
-    'w-full px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground ' +
-    'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors ' +
-    'disabled:opacity-60';
 
 /** YYYY-MM-DD moved by `delta` days. */
 function shiftDay(day: string, delta: number) {
@@ -85,16 +84,17 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
     } | null>(null);
 
     // Area and notes are typed fields; resident, day and period come from the pickers.
+    const form = useForm<ReservationFormInput, unknown, ReservationFormOutput>({
+        resolver: zodResolver(reservationFormSchema),
+        defaultValues: { areaId: '', notes: '' },
+    });
     const {
         register,
         handleSubmit,
         control,
         setValue,
-        formState: { errors, isSubmitting: submitting },
-    } = useForm<ReservationFormInput, unknown, ReservationFormOutput>({
-        resolver: zodResolver(reservationFormSchema),
-        defaultValues: { areaId: '', notes: '' },
-    });
+        formState: { isSubmitting: submitting },
+    } = form;
     const areaId = useWatch({ control, name: 'areaId' });
     const [availabilityToken, setAvailabilityToken] = useState(0);
     const [availability, setAvailability] = useState<{
@@ -238,241 +238,221 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
             }}
         >
             <SheetContent size="md">
-                <form onSubmit={handleSubmit(save)} noValidate className="flex min-h-0 flex-1 flex-col">
-                    <SheetHeader
-                        title="Nova reserva"
-                        description="Feita pelo síndico, já entra confirmada."
-                        closeDisabled={submitting}
-                    />
+                <Form {...form}>
+                    <form onSubmit={handleSubmit(save)} noValidate className="flex min-h-0 flex-1 flex-col">
+                        <SheetHeader
+                            title="Nova reserva"
+                            description="Feita pelo síndico, já entra confirmada."
+                            closeDisabled={submitting}
+                        />
 
-                    <SheetBody className="flex flex-col gap-6">
-                        <Section label="Morador" htmlFor={resident ? undefined : 'reservation-resident-search'}>
-                            {resident ? (
-                                <div className="flex items-center justify-between gap-3 p-3 bg-accent/40 border border-border rounded-lg">
-                                    <div className="min-w-0">
-                                        <p className="text-sm font-semibold text-foreground truncate">{resident.full_name}</p>
-                                        <p className="text-caption text-muted-foreground">{residentUnitLabel(resident)}</p>
+                        <SheetBody className="flex flex-col gap-6">
+                            <FieldGroup legend="Morador">
+                                {resident ? (
+                                    <div className="flex items-center justify-between gap-3 p-3 bg-accent/40 border border-border rounded-lg">
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-semibold text-foreground truncate">{resident.full_name}</p>
+                                            <p className="text-caption text-muted-foreground">{residentUnitLabel(resident)}</p>
+                                        </div>
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => {
+                                                setResident(null);
+                                                setSubmitError(null);
+                                                // The search replaces this button: the focus goes to it.
+                                                requestAnimationFrame(() =>
+                                                    document.getElementById('reservation-resident-search')?.focus(),
+                                                );
+                                            }}
+                                            disabled={submitting}
+                                        >
+                                            Trocar morador
+                                        </Button>
                                     </div>
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => {
-                                            setResident(null);
-                                            setSubmitError(null);
-                                            // The search replaces this button: the focus goes to it.
-                                            requestAnimationFrame(() =>
-                                                document.getElementById('reservation-resident-search')?.focus(),
-                                            );
-                                        }}
-                                        disabled={submitting}
-                                    >
-                                        Trocar morador
-                                    </Button>
-                                </div>
-                            ) : (
-                                <>
-                                    <div className="relative">
-                                        <Search
-                                            size={16}
-                                            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                                        />
-                                        <input
+                                ) : (
+                                    <>
+                                        <SearchInput
                                             id="reservation-resident-search"
-                                            type="text"
+                                            aria-label="Buscar morador por nome, unidade ou bloco"
                                             value={searchText}
                                             onChange={(e) => setSearchText(e.target.value)}
                                             maxLength={100}
                                             data-autofocus
                                             autoComplete="off"
                                             placeholder="Nome, unidade ou bloco"
-                                            className={`${inputClass} pl-9`}
                                         />
-                                    </div>
-                                    <div className="border border-border rounded-lg divide-y divide-border max-h-56 overflow-y-auto">
-                                        {!currentResults ? (
-                                            <p className="px-3 py-2.5 text-xs text-muted-foreground">Buscando...</p>
-                                        ) : currentResults.failed ? (
-                                            <p className="px-3 py-2.5 text-xs text-destructive">
-                                                Não foi possível buscar os moradores.
-                                            </p>
-                                        ) : currentResults.items.length === 0 ? (
-                                            <p className="px-3 py-2.5 text-xs text-muted-foreground">
-                                                {search
-                                                    ? 'Nenhum morador ativo com unidade encontrado.'
-                                                    : 'Nenhum morador ativo com unidade. Cadastre em Moradores.'}
-                                            </p>
-                                        ) : (
-                                            <>
-                                                {currentResults.items.map((r) => (
-                                                    <button
-                                                        key={r.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setResident(r);
-                                                            setSubmitError(null);
-                                                        }}
-                                                        className="w-full text-left px-3 py-2.5 hover:bg-accent/50 transition-colors cursor-pointer"
-                                                    >
-                                                        <p className="text-sm font-medium text-foreground truncate">{r.full_name}</p>
-                                                        <p className="text-caption text-muted-foreground">{residentUnitLabel(r)}</p>
-                                                    </button>
-                                                ))}
-                                                {currentResults.hasMore && (
-                                                    <p className="px-3 py-2.5 text-caption text-muted-foreground">
-                                                        Refine a busca para ver mais.
-                                                    </p>
-                                                )}
-                                            </>
-                                        )}
-                                    </div>
-                                </>
-                            )}
-                        </Section>
-
-                        <Section label="Área" htmlFor="reservation-area">
-                            <select
-                                id="reservation-area"
-                                {...register('areaId', { onChange: changeArea })}
-                                // Controlled: the options arrive after the drawer opens.
-                                value={areaId}
-                                disabled={submitting || !areas}
-                                className={inputClass}
-                            >
-                                <option value="">{areas ? 'Selecione a área' : 'Carregando...'}</option>
-                                {(areas ?? []).map((area) => (
-                                    <option key={area.id} value={area.id}>
-                                        {area.name}
-                                    </option>
-                                ))}
-                            </select>
-                            {errors.areaId && <p className="text-caption text-destructive">{errors.areaId.message}</p>}
-                            {areasError && <p className="text-caption text-destructive">{areasError}</p>}
-                            {areas?.length === 0 && (
-                                <p className="text-caption text-muted-foreground">
-                                    Nenhuma área ativa. Cadastre em Áreas Comuns.
-                                </p>
-                            )}
-                        </Section>
-
-                        {areaId && (
-                            <Section label="Data">
-                                {!currentAvailability ? (
-                                    <p className="text-xs text-muted-foreground">Carregando horários livres...</p>
-                                ) : currentAvailability.error ? (
-                                    <div className="flex items-center gap-3">
-                                        <p className="text-xs text-destructive">{currentAvailability.error}</p>
-                                        <Button variant="ghost" size="sm" onClick={() => setAvailabilityToken((t) => t + 1)}>
-                                            Tentar de novo
-                                        </Button>
-                                    </div>
-                                ) : days.length === 0 ? (
-                                    <p className="text-xs text-muted-foreground">
-                                        Nenhum horário livre nos próximos {AVAILABILITY_DAYS} dias.
-                                    </p>
-                                ) : (
-                                    <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto" role="group" aria-label="Data">
-                                        {days.map((d) => (
-                                            <button
-                                                key={d.date}
-                                                type="button"
-                                                aria-pressed={d.date === selectedDay?.date}
-                                                onClick={() => {
-                                                    setDay(d.date);
-                                                    setSlot(null);
-                                                    setSubmitError(null);
-                                                }}
-                                                disabled={submitting}
-                                                className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
-                                                    d.date === selectedDay?.date
-                                                        ? 'bg-brand text-white border-brand'
-                                                        : 'bg-background text-foreground border-border hover:bg-accent'
-                                                }`}
-                                            >
-                                                {formatDay(d.date)}
-                                            </button>
-                                        ))}
-                                    </div>
+                                        <div className="border border-border rounded-lg divide-y divide-border max-h-56 overflow-y-auto">
+                                            {!currentResults ? (
+                                                <p className="px-3 py-2.5 text-xs text-muted-foreground">Buscando...</p>
+                                            ) : currentResults.failed ? (
+                                                <p className="px-3 py-2.5 text-xs text-destructive">
+                                                    Não foi possível buscar os moradores.
+                                                </p>
+                                            ) : currentResults.items.length === 0 ? (
+                                                <p className="px-3 py-2.5 text-xs text-muted-foreground">
+                                                    {search
+                                                        ? 'Nenhum morador ativo com unidade encontrado.'
+                                                        : 'Nenhum morador ativo com unidade. Cadastre em Moradores.'}
+                                                </p>
+                                            ) : (
+                                                <>
+                                                    {currentResults.items.map((r) => (
+                                                        <button
+                                                            key={r.id}
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setResident(r);
+                                                                setSubmitError(null);
+                                                            }}
+                                                            className="w-full text-left px-3 py-2.5 hover:bg-accent/50 transition-colors cursor-pointer"
+                                                        >
+                                                            <p className="text-sm font-medium text-foreground truncate">{r.full_name}</p>
+                                                            <p className="text-caption text-muted-foreground">{residentUnitLabel(r)}</p>
+                                                        </button>
+                                                    ))}
+                                                    {currentResults.hasMore && (
+                                                        <p className="px-3 py-2.5 text-caption text-muted-foreground">
+                                                            Refine a busca para ver mais.
+                                                        </p>
+                                                    )}
+                                                </>
+                                            )}
+                                        </div>
+                                    </>
                                 )}
-                            </Section>
-                        )}
+                            </FieldGroup>
 
-                        {selectedDay && currentAvailability && (
-                            <Section label="Horário">
-                                <div className="flex flex-col gap-2" role="group" aria-label="Horário">
-                                    {selectedDay.slots.map((s) => {
-                                        const active =
-                                            s.start_time === selectedSlot?.start_time && s.end_time === selectedSlot?.end_time;
-                                        return (
-                                            <button
-                                                key={`${s.start_time}|${s.end_time}`}
-                                                type="button"
-                                                aria-pressed={active}
-                                                onClick={() => {
-                                                    setSlot(s);
-                                                    setSubmitError(null);
-                                                }}
-                                                disabled={submitting}
-                                                className={`flex items-center justify-between px-3 py-2.5 rounded-lg border text-sm transition-colors cursor-pointer ${
-                                                    active
-                                                        ? 'bg-brand/10 border-brand text-foreground'
-                                                        : 'bg-background border-border text-foreground hover:bg-accent'
-                                                }`}
-                                            >
-                                                <span className="font-medium">{s.label}</span>
-                                                <span className="text-xs text-muted-foreground">
-                                                    {formatSlotHours(s, currentAvailability.timezone)}
-                                                </span>
-                                            </button>
-                                        );
-                                    })}
+                            <FormField
+                                label="Área"
+                                name="areaId"
+                                required
+                                hint={
+                                    areasError ? (
+                                        <span className="text-danger">{areasError}</span>
+                                    ) : areas?.length === 0 ? (
+                                        'Nenhuma área ativa. Cadastre em Áreas Comuns.'
+                                    ) : undefined
+                                }
+                            >
+                                <Select
+                                    {...register('areaId', { onChange: changeArea })}
+                                    // Controlled: the options arrive after the drawer opens.
+                                    value={areaId}
+                                    disabled={submitting || !areas}
+                                >
+                                    <option value="">{areas ? 'Selecione a área' : 'Carregando...'}</option>
+                                    {(areas ?? []).map((area) => (
+                                        <option key={area.id} value={area.id}>
+                                            {area.name}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </FormField>
+
+                            {areaId && (
+                                <FieldGroup legend="Data">
+                                    {!currentAvailability ? (
+                                        <p className="text-xs text-muted-foreground">Carregando horários livres...</p>
+                                    ) : currentAvailability.error ? (
+                                        <div className="flex items-center gap-3">
+                                            <p className="text-xs text-destructive">{currentAvailability.error}</p>
+                                            <Button variant="ghost" size="sm" onClick={() => setAvailabilityToken((t) => t + 1)}>
+                                                Tentar de novo
+                                            </Button>
+                                        </div>
+                                    ) : days.length === 0 ? (
+                                        <p className="text-xs text-muted-foreground">
+                                            Nenhum horário livre nos próximos {AVAILABILITY_DAYS} dias.
+                                        </p>
+                                    ) : (
+                                        <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
+                                            {days.map((d) => (
+                                                <button
+                                                    key={d.date}
+                                                    type="button"
+                                                    aria-pressed={d.date === selectedDay?.date}
+                                                    onClick={() => {
+                                                        setDay(d.date);
+                                                        setSlot(null);
+                                                        setSubmitError(null);
+                                                    }}
+                                                    disabled={submitting}
+                                                    className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                                                        d.date === selectedDay?.date
+                                                            ? 'bg-brand text-white border-brand'
+                                                            : 'bg-background text-foreground border-border hover:bg-accent'
+                                                    }`}
+                                                >
+                                                    {formatDay(d.date)}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </FieldGroup>
+                            )}
+
+                            {selectedDay && currentAvailability && (
+                                <FieldGroup legend="Horário">
+                                    <div className="flex flex-col gap-2">
+                                        {selectedDay.slots.map((s) => {
+                                            const active =
+                                                s.start_time === selectedSlot?.start_time && s.end_time === selectedSlot?.end_time;
+                                            return (
+                                                <button
+                                                    key={`${s.start_time}|${s.end_time}`}
+                                                    type="button"
+                                                    aria-pressed={active}
+                                                    onClick={() => {
+                                                        setSlot(s);
+                                                        setSubmitError(null);
+                                                    }}
+                                                    disabled={submitting}
+                                                    className={`flex items-center justify-between px-3 py-2.5 rounded-lg border text-sm transition-colors cursor-pointer ${
+                                                        active
+                                                            ? 'bg-brand/10 border-brand text-foreground'
+                                                            : 'bg-background border-border text-foreground hover:bg-accent'
+                                                    }`}
+                                                >
+                                                    <span className="font-medium">{s.label}</span>
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {formatSlotHours(s, currentAvailability.timezone)}
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </FieldGroup>
+                            )}
+
+                            <FormField label="Observações" name="notes" optional>
+                                <Textarea
+                                    {...register('notes')}
+                                    maxLength={1000}
+                                    disabled={submitting}
+                                    placeholder="Ex.: Aniversário, cerca de 30 convidados."
+                                />
+                            </FormField>
+
+                            {submitError && (
+                                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
+                                    {submitError}
                                 </div>
-                            </Section>
-                        )}
+                            )}
+                        </SheetBody>
 
-                        <Section label="Observações (opcional)" htmlFor="reservation-notes">
-                            <textarea
-                                id="reservation-notes"
-                                {...register('notes')}
-                                maxLength={1000}
-                                disabled={submitting}
-                                placeholder="Ex.: Aniversário, cerca de 30 convidados."
-                                className={`${inputClass} h-24 resize-none`}
-                            />
-                            {errors.notes && <p className="text-caption text-destructive">{errors.notes.message}</p>}
-                        </Section>
-
-                        {submitError && (
-                            <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                                {submitError}
-                            </div>
-                        )}
-                    </SheetBody>
-
-                    <SheetFooter>
-                        <Button variant="secondary" size="lg" onClick={onClose} disabled={submitting}>
-                            Cancelar
-                        </Button>
-                        <Button type="submit" size="lg" disabled={!canSubmit} loading={submitting}>
-                            {submitting ? 'Reservando...' : 'Reservar'}
-                        </Button>
-                    </SheetFooter>
-                </form>
+                        <SheetFooter>
+                            <Button variant="secondary" size="lg" onClick={onClose} disabled={submitting}>
+                                Cancelar
+                            </Button>
+                            <Button type="submit" size="lg" disabled={!canSubmit} loading={submitting}>
+                                {submitting ? 'Reservando...' : 'Reservar'}
+                            </Button>
+                        </SheetFooter>
+                    </form>
+                </Form>
             </SheetContent>
         </Sheet>
     );
 }
 
-function Section({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
-    return (
-        <div className="flex flex-col gap-2">
-            {htmlFor ? (
-                <label htmlFor={htmlFor} className="text-xs font-medium text-foreground">
-                    {label}
-                </label>
-            ) : (
-                <p className="text-xs font-medium text-foreground">{label}</p>
-            )}
-            {children}
-        </div>
-    );
-}

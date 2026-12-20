@@ -3,6 +3,9 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { BackendCommonArea, BookingRules, BookingSlot } from '../../services/commonAreaService';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { FormField } from '@/components/ui/FormField';
+import { Input } from '@/components/ui/Input';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 export interface EditCommonAreaPayload {
@@ -113,6 +116,10 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
     const missingHours = !usesSlots && (!rules.opens_at || !rules.closes_at);
     const invalidCapacity = !isIntegerInRange(capacity, 1, MAX_CAPACITY);
     const invalidMaxAdvance = !isIntegerInRange(rules.max_advance_days, 1, MAX_ADVANCE_DAYS_LIMIT);
+    const capacityError = invalidCapacity ? `A capacidade deve ser um número inteiro de 1 a ${MAX_CAPACITY}.` : undefined;
+    const maxAdvanceError = invalidMaxAdvance
+        ? `A antecedência máxima deve ser um número inteiro de 1 a ${MAX_ADVANCE_DAYS_LIMIT} dias.`
+        : undefined;
     const formError = invalidCapacity
         ? `A capacidade deve ser um número inteiro de 1 a ${MAX_CAPACITY}.`
         : incompleteSlot
@@ -171,26 +178,20 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                 <SheetHeader title="Editar área comum" description={area?.name} closeDisabled={submitting} />
 
                 <SheetBody className="flex flex-col gap-5">
-                    <div className="grid grid-cols-[1fr_8rem] gap-4">
-                        <Field label="Nome">
-                            <input
-                                type="text"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                className={inputClass}
-                            />
-                        </Field>
-                        <Field label="Capacidade (pessoas)">
-                            <input
+                    <div className="grid grid-cols-3 gap-4">
+                        <FormField label="Nome" required className="col-span-2">
+                            <Input value={name} onChange={(e) => setName(e.target.value)} />
+                        </FormField>
+                        <FormField label="Capacidade (pessoas)" required error={capacityError}>
+                            <Input
                                 type="number"
                                 min={1}
                                 max={MAX_CAPACITY}
                                 step={1}
                                 value={capacity ?? ''}
                                 onChange={(e) => setCapacity(toNumber(e.target.value))}
-                                className={inputClass}
                             />
-                        </Field>
+                        </FormField>
                     </div>
 
                     <div className="pt-2 border-t border-border">
@@ -205,32 +206,30 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                             <div className="flex flex-col gap-3">
                                 {rules.slots.map((slot, index) => (
                                     <div key={index} className="flex items-end gap-2">
-                                        <Field label="Nome" className="flex-1 min-w-0">
-                                            <input
-                                                type="text"
+                                        <FormField label="Nome" optional className="flex-1 min-w-0">
+                                            <Input
                                                 value={slot.label}
                                                 maxLength={MAX_SLOT_LABEL}
                                                 placeholder="Ex.: Noite"
                                                 onChange={(e) => updateSlot(index, { label: e.target.value })}
-                                                className={inputClass}
                                             />
-                                        </Field>
-                                        <Field label="Início" className="w-[6.5rem] shrink-0">
-                                            <input
+                                        </FormField>
+                                        <FormField label="Início" required className="w-28 shrink-0">
+                                            <Input
                                                 type="time"
                                                 value={slot.start}
                                                 onChange={(e) => updateSlot(index, { start: e.target.value })}
-                                                className={inputClass}
+                                                invalid={!slot.start}
                                             />
-                                        </Field>
-                                        <Field label="Fim" className="w-[6.5rem] shrink-0">
-                                            <input
+                                        </FormField>
+                                        <FormField label="Fim" required className="w-28 shrink-0">
+                                            <Input
                                                 type="time"
                                                 value={slot.end}
                                                 onChange={(e) => updateSlot(index, { end: e.target.value })}
-                                                className={inputClass}
+                                                invalid={!slot.end}
                                             />
-                                        </Field>
+                                        </FormField>
                                         <IconButton
                                             variant="danger"
                                             onClick={() => removeSlot(index)}
@@ -242,22 +241,28 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                             </div>
                         ) : (
                             <div className="grid grid-cols-2 gap-4">
-                                <Field label="Abre às">
-                                    <input
+                                <FormField
+                                    label="Abre às"
+                                    required
+                                    error={missingHours && !rules.opens_at ? 'Preencha o horário de abertura.' : undefined}
+                                >
+                                    <Input
                                         type="time"
                                         value={rules.opens_at}
                                         onChange={(e) => updateRule('opens_at', e.target.value)}
-                                        className={inputClass}
                                     />
-                                </Field>
-                                <Field label="Fecha às">
-                                    <input
+                                </FormField>
+                                <FormField
+                                    label="Fecha às"
+                                    required
+                                    error={missingHours && !rules.closes_at ? 'Preencha o horário de fechamento.' : undefined}
+                                >
+                                    <Input
                                         type="time"
                                         value={rules.closes_at}
                                         onChange={(e) => updateRule('closes_at', e.target.value)}
-                                        className={inputClass}
                                     />
-                                </Field>
+                                </FormField>
                             </div>
                         )}
 
@@ -277,18 +282,17 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                         <p className="text-xs font-bold uppercase tracking-wider text-brand mb-4">Regras de Reserva</p>
 
                         <div className="grid grid-cols-2 gap-4">
-                            <Field label="Antecedência mínima (h)">
-                                <input
+                            <FormField label="Antecedência mínima (h)" optional>
+                                <Input
                                     type="number"
                                     min={0}
                                     placeholder={String(DEFAULT_MIN_ADVANCE_HOURS)}
                                     value={rules.min_advance_hours ?? ''}
                                     onChange={(e) => updateRule('min_advance_hours', toNumber(e.target.value))}
-                                    className={inputClass}
                                 />
-                            </Field>
-                            <Field label="Antecedência máxima (dias)">
-                                <input
+                            </FormField>
+                            <FormField label="Antecedência máxima (dias)" required error={maxAdvanceError}>
+                                <Input
                                     type="number"
                                     min={1}
                                     max={MAX_ADVANCE_DAYS_LIMIT}
@@ -296,45 +300,39 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                                     placeholder={String(DEFAULT_MAX_ADVANCE_DAYS)}
                                     value={rules.max_advance_days ?? ''}
                                     onChange={(e) => updateRule('max_advance_days', toNumber(e.target.value))}
-                                    className={inputClass}
                                 />
-                            </Field>
+                            </FormField>
                         </div>
 
                         <div className="grid grid-cols-2 gap-4 mt-4">
-                            <Field label="Limite por unidade/mês">
-                                <input
+                            <FormField label="Limite por unidade/mês" optional>
+                                <Input
                                     type="number"
                                     min={1}
                                     value={rules.max_reservations_per_unit_per_month ?? ''}
                                     onChange={(e) => updateRule('max_reservations_per_unit_per_month', toNumber(e.target.value))}
-                                    className={inputClass}
                                 />
-                            </Field>
-                            <Field label="Taxa (R$)">
-                                <input
+                            </FormField>
+                            <FormField label="Taxa (R$)" optional>
+                                <Input
                                     type="number"
                                     min={0}
                                     step="0.01"
                                     value={rules.fee ?? ''}
                                     onChange={(e) => updateRule('fee', toNumber(e.target.value))}
-                                    className={inputClass}
                                 />
-                            </Field>
+                            </FormField>
                         </div>
 
-                        <label className="flex items-center gap-2 mt-4 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={rules.requires_approval}
-                                onChange={(e) => updateRule('requires_approval', e.target.checked)}
-                                className="w-4 h-4 rounded border-border text-brand focus:ring-brand/30"
-                            />
-                            <span className="text-sm text-foreground">Requer aprovação do síndico</span>
-                        </label>
+                        <Checkbox
+                            className="mt-4"
+                            checked={rules.requires_approval}
+                            onCheckedChange={(checked) => updateRule('requires_approval', checked === true)}
+                            label="Requer aprovação do síndico"
+                        />
                     </div>
 
-                    {formError && <p className="text-caption text-destructive">{formError}</p>}
+                    {incompleteSlot && <p className="text-caption text-danger">Preencha o início e o fim de cada período.</p>}
                     {submitError && <p className="text-caption text-destructive">{submitError}</p>}
                 </SheetBody>
 
@@ -356,16 +354,3 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
     );
 }
 
-const inputClass =
-    'w-full px-3 py-2 text-sm bg-input-background border border-border rounded-lg ' +
-    'text-foreground placeholder:text-muted-foreground ' +
-    'focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
-
-function Field({ label, className = '', children }: { label: string; className?: string; children: React.ReactNode }) {
-    return (
-        <div className={`flex flex-col gap-1.5 ${className}`}>
-            <label className="text-xs font-medium text-foreground">{label}</label>
-            {children}
-        </div>
-    );
-}

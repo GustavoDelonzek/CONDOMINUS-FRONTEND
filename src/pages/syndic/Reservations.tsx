@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Search, Plus, ChevronLeft } from 'lucide-react';
+import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Plus, ChevronLeft } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError } from '../../lib/apiErrors';
@@ -18,7 +18,12 @@ import { Pagination } from '../../components/ui/Pagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
+import { FormField } from '@/components/ui/FormField';
 import { IconButton } from '@/components/ui/IconButton';
+import { Input } from '@/components/ui/Input';
+import { SearchInput } from '@/components/ui/SearchInput';
+import { Select } from '@/components/ui/Select';
+import { Textarea } from '@/components/ui/Textarea';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
 
 // Loaded on open: it brings react-hook-form and zod, kept out of the main bundle.
@@ -250,9 +255,6 @@ function formatPeriod(startIso: string, endIso: string) {
     }
     return `${formatDateTime(startIso)} até ${formatDateTime(endIso)}`;
 }
-
-const selectClass =
-    'px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
 
 export function Reservations() {
     const { activeCondoId } = useCondo();
@@ -592,12 +594,10 @@ export function Reservations() {
                                             </div>
 
                                             {activeTab === 'all' && (
-                                                <div className="flex flex-col gap-1.5">
-                                                    <label className="text-xs font-medium text-foreground">Status</label>
-                                                    <select
+                                                <FormField label="Status">
+                                                    <Select
                                                         value={filterStatus}
                                                         onChange={(e) => changeFilter(setFilterStatus)(e.target.value as ReservationStatus | '')}
-                                                        className={selectClass}
                                                     >
                                                         <option value="">Todos os status</option>
                                                         {STATUS_OPTIONS.map((s) => (
@@ -605,16 +605,14 @@ export function Reservations() {
                                                                 {STATUS_LABELS[s]}
                                                             </option>
                                                         ))}
-                                                    </select>
-                                                </div>
+                                                    </Select>
+                                                </FormField>
                                             )}
 
-                                            <div className="flex flex-col gap-1.5">
-                                                <label className="text-xs font-medium text-foreground">Área comum</label>
-                                                <select
+                                            <FormField label="Área comum">
+                                                <Select
                                                     value={filterCommonArea}
                                                     onChange={(e) => changeFilter(setFilterCommonArea)(e.target.value)}
-                                                    className={selectClass}
                                                 >
                                                     <option value="">Todas as áreas</option>
                                                     {commonAreas.map((area) => (
@@ -622,30 +620,26 @@ export function Reservations() {
                                                             {area.name}
                                                         </option>
                                                     ))}
-                                                </select>
-                                            </div>
+                                                </Select>
+                                            </FormField>
 
                                             <div className="grid grid-cols-2 gap-2">
-                                                <div className="flex flex-col gap-1.5">
-                                                    <label className="text-xs font-medium text-foreground">De</label>
-                                                    <input
+                                                <FormField label="De">
+                                                    <Input
                                                         type="date"
                                                         value={filterDateFrom}
                                                         max={filterDateTo || undefined}
                                                         onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
-                                                        className={selectClass}
                                                     />
-                                                </div>
-                                                <div className="flex flex-col gap-1.5">
-                                                    <label className="text-xs font-medium text-foreground">Até</label>
-                                                    <input
+                                                </FormField>
+                                                <FormField label="Até">
+                                                    <Input
                                                         type="date"
                                                         value={filterDateTo}
                                                         min={filterDateFrom || undefined}
                                                         onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
-                                                        className={selectClass}
                                                     />
-                                                </div>
+                                                </FormField>
                                             </div>
 
                                             {hasExtraFilters && (
@@ -671,17 +665,14 @@ export function Reservations() {
                             />
                         </div>
 
-                        <div className="relative mb-4">
-                            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                            <input
-                                type="text"
-                                value={searchText}
-                                onChange={(e) => setSearchText(e.target.value)}
-                                maxLength={100}
-                                placeholder="Buscar por protocolo (RS-17) ou unidade..."
-                                className="w-full pl-9 pr-4 py-2 bg-accent/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-brand placeholder:text-muted-foreground"
-                            />
-                        </div>
+                        <SearchInput
+                            aria-label="Buscar reserva por protocolo ou unidade"
+                            value={searchText}
+                            onChange={(e) => setSearchText(e.target.value)}
+                            maxLength={100}
+                            placeholder="Buscar por protocolo (RS-17) ou unidade..."
+                            className="mb-4"
+                        />
 
                         <div
                             className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar -mx-4 md:-mx-6 transition-opacity ${isFetching && list ? 'opacity-60' : ''}`}
@@ -1134,12 +1125,13 @@ export function Reservations() {
                                 closeDisabled={isActioningPrompt}
                             />
                             <DialogBody className="flex flex-col gap-4">
-                                <div className="flex flex-col gap-1.5">
-                                    <label htmlFor="reservation-reason" className="text-xs font-medium text-foreground">
-                                        {reasonRequired ? 'Motivo (obrigatório)' : 'Motivo (opcional)'}
-                                    </label>
-                                    <textarea
-                                        id="reservation-reason"
+                                <FormField
+                                    label="Motivo"
+                                    required={reasonRequired}
+                                    optional={!reasonRequired}
+                                    hint={promptIsBlock ? undefined : 'O morador recebe o motivo pelo WhatsApp.'}
+                                >
+                                    <Textarea
                                         value={reasonText}
                                         onChange={(e) => setReasonText(e.target.value)}
                                         maxLength={1000}
@@ -1147,12 +1139,9 @@ export function Reservations() {
                                         placeholder={
                                             reasonRequired ? 'Ex.: O salão está em manutenção nessa data.' : 'Ex.: Pedido do morador.'
                                         }
-                                        className="w-full h-28 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
+                                        className="h-28 resize-none"
                                     />
-                                    {!promptIsBlock && (
-                                        <p className="text-caption text-muted-foreground">O morador recebe o motivo pelo WhatsApp.</p>
-                                    )}
-                                </div>
+                                </FormField>
                                 {actionError && <p className="text-caption text-destructive">{actionError}</p>}
                             </DialogBody>
                             <DialogFooter>

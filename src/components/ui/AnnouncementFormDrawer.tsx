@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, useWatch, type Path } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Clock } from 'lucide-react';
@@ -21,6 +21,10 @@ import {
 } from '../../lib/schemas';
 import { WhatsAppPreview } from './WhatsAppPreview';
 import { Button } from '@/components/ui/Button';
+import { Form, FormField } from '@/components/ui/FormField';
+import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
+import { Textarea } from '@/components/ui/Textarea';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 interface AnnouncementFormDrawerProps {
@@ -45,27 +49,17 @@ const API_FIELDS: Record<string, { field: Path<AnnouncementFormInput>; message: 
     block_id: { field: 'blockId', message: 'Bloco não encontrado neste condomínio. Escolha outro.' },
 };
 
-const inputClass =
-    'w-full px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground ' +
-    'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors ' +
-    'disabled:opacity-60';
-
 /** Sem resposta (rede, timeout, 5xx): o comunicado pode ter sido criado mesmo assim. */
 const UNCERTAIN_SEND_MESSAGE =
     'Não deu para confirmar o envio. Confira na lista se o comunicado foi criado antes de tentar de novo.';
 
 export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUncertain }: AnnouncementFormDrawerProps) {
-    const {
-        register,
-        handleSubmit,
-        control,
-        setError,
-        formState: { errors },
-    } = useForm<AnnouncementFormInput, unknown, AnnouncementFormOutput>({
+    const form = useForm<AnnouncementFormInput, unknown, AnnouncementFormOutput>({
         resolver: zodResolver(announcementFormSchema),
         mode: 'onTouched',
         defaultValues: { title: '', body: '', audience: 'all', blockId: '' },
     });
+    const { register, handleSubmit, control, setError } = form;
 
     const [blocks, setBlocks] = useState<BackendBlock[] | null>(null);
     const [blocksError, setBlocksError] = useState(false);
@@ -150,212 +144,181 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
             }}
         >
             <SheetContent size="md">
-                <form onSubmit={handleSubmit(review)} noValidate className="flex min-h-0 flex-1 flex-col">
-                    <SheetHeader
-                        title={pending ? 'Confirmar envio' : 'Novo comunicado'}
-                        description={
-                            pending
-                                ? 'Depois de enviado, o comunicado não pode ser editado nem cancelado.'
-                                : 'Enviado pelo WhatsApp aos moradores e proprietários com unidade.'
-                        }
-                        closeDisabled={sending}
-                    />
+                <Form {...form}>
+                    <form onSubmit={handleSubmit(review)} noValidate className="flex min-h-0 flex-1 flex-col">
+                        <SheetHeader
+                            title={pending ? 'Confirmar envio' : 'Novo comunicado'}
+                            description={
+                                pending
+                                    ? 'Depois de enviado, o comunicado não pode ser editado nem cancelado.'
+                                    : 'Enviado pelo WhatsApp aos moradores e proprietários com unidade.'
+                            }
+                            closeDisabled={sending}
+                        />
 
-                    {pending ? (
-                        <SheetBody className="flex flex-col gap-5">
-                            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-                                <dt className="text-muted-foreground">Para</dt>
-                                <dd className="font-semibold text-foreground">
-                                    {pending.audience === 'block'
-                                        ? `Moradores do ${blockName(pending.block_id)}`
-                                        : 'Todos os moradores'}
-                                </dd>
-                                <dt className="text-muted-foreground">Título</dt>
-                                <dd className="text-foreground break-words">{pending.title}</dd>
-                            </dl>
-
-                            <p className="text-xs text-muted-foreground">
-                                Recebem os moradores e proprietários ativos com telefone{' '}
-                                {pending.audience === 'block' ? 'de unidades deste bloco' : 'do condomínio'}, uma vez por
-                                pessoa. Quem pediu para parar (PARAR) não recebe. Ao enviar, o painel mostra quantas
-                                pessoas vão receber.
-                            </p>
-
-                            <div className="flex flex-col gap-1.5">
-                                <p className="text-xs font-medium text-foreground">Como chega no WhatsApp</p>
-                                <WhatsAppPreview text={announcementMessage(pending.title, pending.body)} />
-                            </div>
-
-                            <div
-                                role="note"
-                                className="flex items-start gap-3 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-4 py-3"
-                            >
-                                <Clock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-                                <p>{GRADUAL_SENDING_NOTICE}</p>
-                            </div>
-
-                            {submitError && (
-                                <p role="alert" className="text-sm text-destructive">
-                                    {submitError}
-                                </p>
-                            )}
-                        </SheetBody>
-                    ) : (
-                        <SheetBody className="flex flex-col gap-5">
-                            <Field
-                                label="Título"
-                                htmlFor="announcement-title"
-                                error={errors.title?.message}
-                                counter={`${title.length}/${ANNOUNCEMENT_MAX_TITLE}`}
-                            >
-                                <input
-                                    id="announcement-title"
-                                    type="text"
-                                    {...register('title')}
-                                    maxLength={ANNOUNCEMENT_MAX_TITLE}
-                                    data-autofocus
-                                    placeholder="Ex.: Falta de água na quinta"
-                                    className={inputClass}
-                                />
-                            </Field>
-
-                            <Field
-                                label="Texto"
-                                htmlFor="announcement-body"
-                                error={errors.body?.message}
-                                counter={`${body.length}/${ANNOUNCEMENT_MAX_BODY}`}
-                            >
-                                <textarea
-                                    id="announcement-body"
-                                    {...register('body')}
-                                    maxLength={ANNOUNCEMENT_MAX_BODY}
-                                    rows={6}
-                                    placeholder="Ex.: Haverá manutenção na rede de água na quinta, das 8h às 12h. Separe água para o período."
-                                    className={`${inputClass} resize-y`}
-                                />
-                            </Field>
-
-                            <Field label="Para quem" htmlFor="announcement-audience" error={errors.audience?.message}>
-                                <select id="announcement-audience" {...register('audience')} className={inputClass}>
-                                    <option value="all">Todos os moradores</option>
-                                    <option value="block">Moradores de um bloco</option>
-                                </select>
-                            </Field>
-
-                            {isBlock && (
-                                <Field label="Bloco" htmlFor="announcement-block" error={errors.blockId?.message}>
-                                    <select
-                                        id="announcement-block"
-                                        {...register('blockId')}
-                                        // Controlled: the block list may arrive after the drawer opens.
-                                        value={values.blockId ?? ''}
-                                        disabled={!blocks}
-                                        className={inputClass}
-                                    >
-                                        <option value="">{blocks ? 'Selecione o bloco' : 'Carregando...'}</option>
-                                        {blocks?.map((b) => (
-                                            <option key={b.id} value={b.id}>
-                                                {b.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    {blocksError && (
-                                        <p className="text-caption text-destructive">Não foi possível carregar os blocos.</p>
-                                    )}
-                                    {blocks && blocks.length === 0 && (
-                                        <p className="text-caption text-muted-foreground">Nenhum bloco cadastrado.</p>
-                                    )}
-                                </Field>
-                            )}
-
-                            <div className="flex flex-col gap-1.5">
-                                <p className="text-xs font-medium text-foreground">Prévia no WhatsApp</p>
-                                <WhatsAppPreview text={preview} />
-                                <p className="text-caption text-muted-foreground">
-                                    O pedido de confirmação ("Responda 1") só vai quando o bot pode esperar a resposta da pessoa.
-                                </p>
-                            </div>
-
-                            {submitError && (
-                                <p role="alert" className="text-sm text-destructive">
-                                    {submitError}
-                                </p>
-                            )}
-                        </SheetBody>
-                    )}
-
-                    <SheetFooter>
                         {pending ? (
-                            <>
-                                {/* Keys: a double click on "Revisar e enviar" must not land on this button. */}
-                                <Button
-                                    key="back"
-                                    variant="secondary"
-                                    size="lg"
-                                    onClick={() => {
-                                        setPending(null);
-                                        setSubmitError(null);
-                                        setUncertain(false);
-                                    }}
-                                    disabled={sending}
+                            <SheetBody className="flex flex-col gap-5">
+                                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+                                    <dt className="text-muted-foreground">Para</dt>
+                                    <dd className="font-semibold text-foreground">
+                                        {pending.audience === 'block'
+                                            ? `Moradores do ${blockName(pending.block_id)}`
+                                            : 'Todos os moradores'}
+                                    </dd>
+                                    <dt className="text-muted-foreground">Título</dt>
+                                    <dd className="text-foreground break-words">{pending.title}</dd>
+                                </dl>
+
+                                <p className="text-xs text-muted-foreground">
+                                    Recebem os moradores e proprietários ativos com telefone{' '}
+                                    {pending.audience === 'block' ? 'de unidades deste bloco' : 'do condomínio'}, uma vez por
+                                    pessoa. Quem pediu para parar (PARAR) não recebe. Ao enviar, o painel mostra quantas
+                                    pessoas vão receber.
+                                </p>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <p className="text-xs font-medium text-foreground">Como chega no WhatsApp</p>
+                                    <WhatsAppPreview text={announcementMessage(pending.title, pending.body)} />
+                                </div>
+
+                                <div
+                                    role="note"
+                                    className="flex items-start gap-3 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-4 py-3"
                                 >
-                                    Voltar e editar
-                                </Button>
-                                <Button
-                                    key="send"
-                                    size="lg"
-                                    onClick={() => void send()}
-                                    disabled={uncertain}
-                                    loading={sending}
-                                >
-                                    {sending ? 'Enviando...' : 'Enviar comunicado'}
-                                </Button>
-                            </>
+                                    <Clock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                                    <p>{GRADUAL_SENDING_NOTICE}</p>
+                                </div>
+
+                                {submitError && (
+                                    <p role="alert" className="text-sm text-destructive">
+                                        {submitError}
+                                    </p>
+                                )}
+                            </SheetBody>
                         ) : (
-                            <>
-                                <Button key="cancel" variant="secondary" size="lg" onClick={onClose}>
-                                    Cancelar
-                                </Button>
-                                <Button key="review" type="submit" size="lg" disabled={!canContinue}>
-                                    Revisar e enviar
-                                </Button>
-                            </>
+                            <SheetBody className="flex flex-col gap-5">
+                                <FormField
+                                    label="Título"
+                                    name="title"
+                                    required
+                                    counter={`${title.length}/${ANNOUNCEMENT_MAX_TITLE}`}
+                                >
+                                    <Input
+                                        {...register('title')}
+                                        maxLength={ANNOUNCEMENT_MAX_TITLE}
+                                        data-autofocus
+                                        placeholder="Ex.: Falta de água na quinta"
+                                    />
+                                </FormField>
+
+                                <FormField
+                                    label="Texto"
+                                    name="body"
+                                    required
+                                    counter={`${body.length}/${ANNOUNCEMENT_MAX_BODY}`}
+                                >
+                                    <Textarea
+                                        {...register('body')}
+                                        maxLength={ANNOUNCEMENT_MAX_BODY}
+                                        rows={6}
+                                        placeholder="Ex.: Haverá manutenção na rede de água na quinta, das 8h às 12h. Separe água para o período."
+                                    />
+                                </FormField>
+
+                                <FormField label="Para quem" name="audience" required>
+                                    <Select {...register('audience')}>
+                                        <option value="all">Todos os moradores</option>
+                                        <option value="block">Moradores de um bloco</option>
+                                    </Select>
+                                </FormField>
+
+                                {isBlock && (
+                                    <FormField
+                                        label="Bloco"
+                                        name="blockId"
+                                        required
+                                        hint={
+                                            blocksError ? (
+                                                <span className="text-danger">Não foi possível carregar os blocos.</span>
+                                            ) : blocks && blocks.length === 0 ? (
+                                                'Nenhum bloco cadastrado.'
+                                            ) : undefined
+                                        }
+                                    >
+                                        <Select
+                                            {...register('blockId')}
+                                            // Controlled: the block list may arrive after the drawer opens.
+                                            value={values.blockId ?? ''}
+                                            disabled={!blocks}
+                                        >
+                                            <option value="">{blocks ? 'Selecione o bloco' : 'Carregando...'}</option>
+                                            {blocks?.map((b) => (
+                                                <option key={b.id} value={b.id}>
+                                                    {b.name}
+                                                </option>
+                                            ))}
+                                        </Select>
+                                    </FormField>
+                                )}
+
+                                <div className="flex flex-col gap-1.5">
+                                    <p className="text-xs font-medium text-foreground">Prévia no WhatsApp</p>
+                                    <WhatsAppPreview text={preview} />
+                                    <p className="text-caption text-muted-foreground">
+                                        O pedido de confirmação ("Responda 1") só vai quando o bot pode esperar a resposta da pessoa.
+                                    </p>
+                                </div>
+
+                                {submitError && (
+                                    <p role="alert" className="text-sm text-destructive">
+                                        {submitError}
+                                    </p>
+                                )}
+                            </SheetBody>
                         )}
-                    </SheetFooter>
-                </form>
+
+                        <SheetFooter>
+                            {pending ? (
+                                <>
+                                    {/* Keys: a double click on "Revisar e enviar" must not land on this button. */}
+                                    <Button
+                                        key="back"
+                                        variant="secondary"
+                                        size="lg"
+                                        onClick={() => {
+                                            setPending(null);
+                                            setSubmitError(null);
+                                            setUncertain(false);
+                                        }}
+                                        disabled={sending}
+                                    >
+                                        Voltar e editar
+                                    </Button>
+                                    <Button
+                                        key="send"
+                                        size="lg"
+                                        onClick={() => void send()}
+                                        disabled={uncertain}
+                                        loading={sending}
+                                    >
+                                        {sending ? 'Enviando...' : 'Enviar comunicado'}
+                                    </Button>
+                                </>
+                            ) : (
+                                <>
+                                    <Button key="cancel" variant="secondary" size="lg" onClick={onClose}>
+                                        Cancelar
+                                    </Button>
+                                    <Button key="review" type="submit" size="lg" disabled={!canContinue}>
+                                        Revisar e enviar
+                                    </Button>
+                                </>
+                            )}
+                        </SheetFooter>
+                    </form>
+                </Form>
             </SheetContent>
         </Sheet>
     );
 }
 
-function Field({
-    label,
-    htmlFor,
-    error,
-    counter,
-    children,
-}: {
-    label: string;
-    htmlFor: string;
-    error?: string | null;
-    /** "42/120": characters typed of the limit. */
-    counter?: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="flex flex-col gap-1.5">
-            <div className="flex items-baseline justify-between gap-2">
-                <label htmlFor={htmlFor} className="text-xs font-medium text-foreground">
-                    {label}
-                </label>
-                {counter && (
-                    <span className="text-caption text-muted-foreground tabular-nums">
-                        {counter}
-                    </span>
-                )}
-            </div>
-            {children}
-            {error && <p className="text-caption text-destructive">{error}</p>}
-        </div>
-    );
-}

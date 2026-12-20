@@ -11,6 +11,7 @@ import type { BackendMessageLog, WhatsAppInstanceStatusResponse } from '../../se
 import { formatDate, formatDateTime } from '../../lib/format';
 import { WhatsAppText } from '../../components/ui/WhatsAppPreview';
 import { Button } from '@/components/ui/Button';
+import { Switch } from '@/components/ui/Switch';
 
 /**
  * What the screen shows (FRONT #22). "open" only when the provider confirmed
@@ -115,21 +116,14 @@ function NewOccurrenceAlertSetting() {
                 Avisos para você
             </h2>
             <div className="bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
-                <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                        type="checkbox"
-                        checked={enabled}
-                        disabled={isSaving}
-                        onChange={(e) => handleChange(e.target.checked)}
-                        className="w-4 h-4 mt-0.5 rounded border border-border shrink-0 disabled:opacity-50"
-                    />
-                    <span>
-                        <span className="block text-sm font-semibold text-foreground">Avisar-me de novas ocorrências</span>
-                        <span className="block text-xs text-muted-foreground mt-1 leading-relaxed">
-                            O bot manda uma mensagem no seu WhatsApp quando um morador abre uma ocorrência.
-                        </span>
-                    </span>
-                </label>
+                {/* Vale na hora, sem botão de salvar: chave, não caixa de seleção (§8.3). */}
+                <Switch
+                    checked={enabled}
+                    disabled={isSaving}
+                    onCheckedChange={handleChange}
+                    label="Avisar-me de novas ocorrências"
+                    description="O bot manda uma mensagem no seu WhatsApp quando um morador abre uma ocorrência."
+                />
                 {isSaving && <p className="text-xs text-muted-foreground mt-3">Salvando...</p>}
                 {error && <p className="text-xs text-destructive mt-3">{error}</p>}
             </div>
