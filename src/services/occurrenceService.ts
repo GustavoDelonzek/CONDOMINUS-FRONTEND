@@ -1,4 +1,4 @@
-import { apiRequest } from './apiClient';
+import { apiRequest, apiRequestBlob } from './apiClient';
 
 export type OccurrenceStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
 export type OccurrencePriority = 'low' | 'medium' | 'high';
@@ -13,10 +13,25 @@ export type OccurrenceCategory =
   | 'other';
 export type OccurrenceSort = 'newest' | 'oldest';
 
+/** Same fixed list as the backend (OccurrenceCategory). */
+export const CATEGORY_LABELS: Record<OccurrenceCategory, string> = {
+  maintenance: 'Manutenção',
+  cleaning: 'Limpeza',
+  noise: 'Barulho',
+  security: 'Segurança',
+  leak: 'Vazamento',
+  common_areas: 'Áreas comuns',
+  service: 'Atendimento',
+  other: 'Outros',
+};
+
 export interface OccurrenceMedia {
   id: string;
+  /** Authenticated route (CONDOMINUS#11): load it with fetchOccurrenceMedia, not as <img src>. */
   media_url: string;
   media_type: 'image' | 'video' | 'document' | 'audio';
+  /** Type of the stored file (e.g. "image/jpeg"); null for older rows. */
+  mime_type: string | null;
   uploaded_at: string | null;
 }
 
@@ -35,6 +50,8 @@ export interface BackendOccurrence {
   priority: OccurrencePriority;
   /** Statuses the panel may move to; the rule lives in the backend. */
   allowed_transitions: OccurrenceStatus[];
+  /** Those of allowed_transitions that need close_reason: a direct close (CONDOMINUS#74). */
+  transitions_requiring_reason: OccurrenceStatus[];
   admin_response: string | null;
   responded_at: string | null;
   first_response_at: string | null;
@@ -78,9 +95,20 @@ interface PaginationMeta {
   total: number;
 }
 
+export type OccurrenceCloseReason = 'duplicate' | 'unfounded' | 'resolved_elsewhere' | 'other';
+
+/** A reason for a direct close, in the order the panel shows them (CONDOMINUS#74). */
+export interface CloseReasonOption {
+  value: OccurrenceCloseReason;
+  label: string;
+  /** "other": the syndic must write the reason. */
+  requires_note: boolean;
+}
+
 export interface OccurrenceListMeta extends PaginationMeta {
   /** Occurrences per status with every other filter applied. */
   counts: Record<OccurrenceStatus, number>;
+  close_reasons: CloseReasonOption[];
 }
 
 interface OccurrenceListResponse {
@@ -119,6 +147,10 @@ export interface UpdateOccurrencePayload {
   priority?: OccurrencePriority;
   admin_response?: string;
   notify_resident?: boolean;
+  /** Required on the transitions in transitions_requiring_reason; ignored on the others. */
+  close_reason?: OccurrenceCloseReason;
+  /** Up to 500 characters; required when the reason is "other". */
+  close_reason_note?: string;
 }
 
 export interface CreateOccurrenceEventPayload {
@@ -173,4 +205,13 @@ export async function createOccurrenceEvent(condominiumId: string, id: string, p
     condoId: condominiumId,
   });
   return response.data;
+}
+
+/**
+ * The file of an attachment, through the authenticated route. The path is
+ * built from the ids (not media_url, an absolute URL of the API's own host)
+ * so it follows VITE_API_URL like every other call.
+ */
+export async function fetchOccurrenceMedia(condominiumId: string, occurrenceId: string, mediaId: string) {
+  return apiRequestBlob(`/v1/occurrences/${occurrenceId}/media/${mediaId}`, { condoId: condominiumId });
 }

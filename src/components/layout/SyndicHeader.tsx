@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { CondoSwitcher } from './CondoSwitcher';
 import { useAuth } from '../../contexts/AuthContext';
@@ -107,11 +107,6 @@ export function SyndicHeader({
                         <span className="xs:hidden">Voltar</span>
                     </button>
                 )}
-
-                <button className="text-muted-foreground hover:text-foreground relative p-1">
-                    <Bell size={18} className="md:w-5 md:h-5" />
-                    <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-destructive rounded-full border-2 border-card"></span>
-                </button>
             </div>
         </header>
     );

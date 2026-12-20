@@ -13,6 +13,8 @@ export interface BackendMembership {
   id: string;
   role: string;
   is_active: boolean;
+  /** Only on a syndic membership (CONDOMINUS#73). */
+  notify_new_occurrences?: boolean;
   condominium: { id: string; name: string };
   unit: { id: string; number: string; floor: string } | null;
 }

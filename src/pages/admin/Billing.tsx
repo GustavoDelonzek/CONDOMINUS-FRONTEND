@@ -5,7 +5,7 @@ export function Billing() {
   return (
     <PlaceholderPage
       icon={CreditCard}
-      title="Billing"
+      title="Cobrança"
       description="Faturamento e cobrança das assinaturas dos condomínios."
     />
   );

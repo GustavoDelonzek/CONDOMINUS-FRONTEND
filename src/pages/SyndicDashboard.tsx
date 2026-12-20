@@ -1,151 +1,381 @@
-import { DollarSign, AlertCircle, Users, Package, Sun, Calendar, Bell, UserPlus } from 'lucide-react';
-import { SyndicStatCard } from '../components/cards/SyndicStatCard';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import {
+    AlertCircle,
+    AlertTriangle,
+    Bot,
+    Calendar,
+    CheckCircle2,
+    ChevronRight,
+    Clock,
+    MessageCircle,
+    RefreshCw,
+    Wrench,
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { useCondo } from '../contexts/CondoContext';
+import { describeApiError } from '../lib/apiErrors';
+import { formatAge, formatDateTime, formatDuration, toLocalDateString } from '../lib/format';
+import { useNow } from '../hooks/useDebouncedValue';
+import * as dashboardService from '../services/dashboardService';
+import type { DashboardSummary, PendingOccurrence, PendingReservation } from '../services/dashboardService';
+import { CATEGORY_LABELS } from '../services/occurrenceService';
+
+/** Period of the KPIs, in days (today included). */
+const PERIOD_DAYS = 30;
+/** Items per list in "Precisa da sua atenção". */
+const PENDING_LIMIT = 5;
+
+const WHATSAPP_ALERTS: Record<string, { title: string; text: string }> = {
+    not_configured: {
+        title: 'WhatsApp não conectado',
+        text: 'Conecte um número para o bot atender os moradores.',
+    },
+    close: {
+        title: 'WhatsApp desconectado',
+        text: 'O bot não está respondendo os moradores. Conecte de novo.',
+    },
+};
+
+const WHATSAPP_ALERT_FALLBACK = {
+    title: 'Conexão do WhatsApp não concluída',
+    text: 'Termine a conexão para o bot atender os moradores.',
+};
+
+function plural(count: number, one: string, many: string) {
+    return `${count} ${count === 1 ? one : many}`;
+}
+
+function formatTime(iso: string) {
+    return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function KpiCard({
+    icon,
+    label,
+    value,
+    detail,
+    to,
+}: {
+    icon: ReactNode;
+    label: string;
+    value: string;
+    detail: string;
+    to: string;
+}) {
+    return (
+        <Link
+            to={to}
+            className="bg-card border border-border rounded-xl p-5 flex flex-col gap-3 shadow-sm hover:border-brand/40 hover:bg-accent/40 transition-colors"
+        >
+            <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-brand/10 text-brand flex items-center justify-center shrink-0">{icon}</div>
+                <span className="text-sm font-semibold text-muted-foreground">{label}</span>
+            </div>
+            <span className="text-3xl font-bold text-foreground leading-none">{value}</span>
+            <span className="text-xs text-muted-foreground">{detail}</span>
+        </Link>
+    );
+}
+
+function PendingRow({ to, children }: { to: string; children: ReactNode }) {
+    return (
+        <li>
+            <Link
+                to={to}
+                className="flex items-center gap-3 px-4 py-3 hover:bg-accent/60 transition-colors"
+            >
+                <div className="flex-1 min-w-0">{children}</div>
+                <ChevronRight size={16} className="text-muted-foreground shrink-0" />
+            </Link>
+        </li>
+    );
+}
+
+function PendingGroup({
+    icon,
+    title,
+    total,
+    shown,
+    allTo,
+    children,
+}: {
+    icon: ReactNode;
+    title: string;
+    total: number;
+    shown: number;
+    allTo: string;
+    children: ReactNode;
+}) {
+    return (
+        <div className="border border-border rounded-xl overflow-hidden">
+            <div className="flex items-center justify-between gap-3 px-4 py-3 bg-accent/40 border-b border-border">
+                <h4 className="flex items-center gap-2 text-sm font-bold text-foreground">
+                    {icon}
+                    {title}
+                    <span className="text-xs font-bold text-brand bg-brand/10 px-2 py-0.5 rounded-full">{total}</span>
+                </h4>
+                {total > shown && (
+                    <Link to={allTo} className="text-xs font-semibold text-brand hover:underline shrink-0">
+                        Ver todas
+                    </Link>
+                )}
+            </div>
+            <ul className="divide-y divide-border">{children}</ul>
+        </div>
+    );
+}
+
+function OccurrenceItem({ item, now }: { item: PendingOccurrence; now: number }) {
+    return (
+        <PendingRow to={`/syndic/tickets?busca=${encodeURIComponent(item.protocol)}&id=${encodeURIComponent(item.id)}`}>
+            <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-bold text-muted-foreground">{item.protocol}</span>
+                <span className="text-sm font-semibold text-foreground truncate">
+                    {item.title ?? CATEGORY_LABELS[item.category] ?? item.category}
+                </span>
+                {item.priority === 'high' && (
+                    <span className="text-xs font-bold text-red-600 bg-red-50 border border-red-500/20 px-2 py-0.5 rounded">
+                        Prioridade alta
+                    </span>
+                )}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">Aberta {formatAge(item.created_at, now)}</p>
+        </PendingRow>
+    );
+}
+
+function ReservationItem({ item, now }: { item: PendingReservation; now: number }) {
+    const isPast = item.start_time !== null && new Date(item.start_time).getTime() < now;
+    // A booking that ends on another day (e.g. a multi-day block) shows the
+    // full end date, as the Reservations screen does.
+    const end = item.start_time && item.end_time
+        ? toLocalDateString(item.start_time) === toLocalDateString(item.end_time)
+            ? ` às ${formatTime(item.end_time)}`
+            : ` até ${formatDateTime(item.end_time)}`
+        : '';
+    const event = item.start_time ? `${formatDateTime(item.start_time)}${end}` : null;
+
+    return (
+        <PendingRow to={`/syndic/reservations?busca=${encodeURIComponent(item.protocol)}&id=${encodeURIComponent(item.id)}`}>
+            <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-bold text-muted-foreground">{item.protocol}</span>
+                <span className="text-sm font-semibold text-foreground truncate">
+                    {item.common_area?.name ?? item.title ?? 'Reserva'}
+                </span>
+                {isPast && (
+                    <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-500/20 px-2 py-0.5 rounded">
+                        Data já passou
+                    </span>
+                )}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+                {event ? `${event} · ` : ''}pedida {formatAge(item.created_at, now)}
+            </p>
+        </PendingRow>
+    );
+}
+
+function WhatsAppAlert({ status }: { status: string }) {
+    const alert = WHATSAPP_ALERTS[status] ?? WHATSAPP_ALERT_FALLBACK;
+    return (
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-destructive/10 border border-destructive/20 rounded-xl px-4 py-3">
+            <AlertTriangle size={20} className="text-destructive shrink-0" />
+            <div className="flex-1">
+                <p className="text-sm font-bold text-destructive">{alert.title}</p>
+                <p className="text-sm text-foreground">{alert.text}</p>
+            </div>
+            <Link
+                to="/syndic/whatsapp"
+                className="text-sm font-semibold text-white bg-destructive hover:bg-destructive/90 px-3 py-1.5 rounded-lg self-start sm:self-auto shrink-0"
+            >
+                Abrir WhatsApp
+            </Link>
+        </div>
+    );
+}
+
+function Attention({ summary, now }: { summary: DashboardSummary; now: number }) {
+    const { occurrences, reservations } = summary.pending;
+    const whatsappDown = !summary.whatsapp.connected;
+    const nothingPending = occurrences.total === 0 && reservations.total === 0 && !whatsappDown;
+
+    return (
+        <section className="bg-card border border-border rounded-2xl p-4 md:p-6 shadow-sm flex flex-col gap-4">
+            <h3 className="text-lg font-bold text-foreground">Precisa da sua atenção</h3>
+
+            {nothingPending ? (
+                <div className="flex flex-col items-center text-center gap-2 py-8">
+                    <CheckCircle2 size={40} className="text-success" />
+                    <p className="text-lg font-bold text-foreground">Tudo em dia ✓</p>
+                    <p className="text-sm text-muted-foreground">Nenhuma ocorrência sem resposta e nenhuma reserva para decidir.</p>
+                </div>
+            ) : (
+                <>
+                    {whatsappDown && <WhatsAppAlert status={summary.whatsapp.status} />}
+
+                    {occurrences.total > 0 && (
+                        <PendingGroup
+                            icon={<Wrench size={16} className="text-brand" />}
+                            title="Ocorrências abertas sem resposta"
+                            total={occurrences.total}
+                            shown={occurrences.items.length}
+                            allTo="/syndic/tickets"
+                        >
+                            {occurrences.items.map((item) => (
+                                <OccurrenceItem key={item.id} item={item} now={now} />
+                            ))}
+                        </PendingGroup>
+                    )}
+
+                    {reservations.total > 0 && (
+                        <PendingGroup
+                            icon={<Calendar size={16} className="text-brand" />}
+                            title="Reservas para decidir"
+                            total={reservations.total}
+                            shown={reservations.items.length}
+                            allTo="/syndic/reservations"
+                        >
+                            {reservations.items.map((item) => (
+                                <ReservationItem key={item.id} item={item} now={now} />
+                            ))}
+                        </PendingGroup>
+                    )}
+
+                    {occurrences.total === 0 && reservations.total === 0 && (
+                        <p className="text-sm text-muted-foreground">Nenhuma ocorrência sem resposta e nenhuma reserva para decidir.</p>
+                    )}
+                </>
+            )}
+        </section>
+    );
+}
+
+function Kpis({ summary }: { summary: DashboardSummary }) {
+    const { occurrences, reservations, bot } = summary.kpis;
+    const days = summary.period.days;
+    const median = occurrences.median_first_response_seconds;
+
+    return (
+        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <KpiCard
+                icon={<AlertCircle size={18} />}
+                label="Ocorrências abertas"
+                value={String(occurrences.open)}
+                detail={`${occurrences.in_progress} em andamento`}
+                to="/syndic/tickets"
+            />
+            <KpiCard
+                icon={<Clock size={18} />}
+                label="Mediana até a 1ª resposta"
+                value={median === null ? '—' : formatDuration(median)}
+                detail={
+                    occurrences.responded_in_period > 0
+                        ? `${plural(occurrences.responded_in_period, 'ocorrência respondida', 'ocorrências respondidas')} nos últimos ${days} dias`
+                        : `nenhuma ocorrência respondida nos últimos ${days} dias`
+                }
+                to="/syndic/tickets"
+            />
+            <KpiCard
+                icon={<Calendar size={18} />}
+                label="Reservas pendentes"
+                value={String(reservations.pending)}
+                detail="aguardando sua decisão"
+                to="/syndic/reservations"
+            />
+            <KpiCard
+                icon={<Bot size={18} />}
+                label="Conversas do bot"
+                value={String(bot.conversations)}
+                detail={`${plural(bot.completed, 'concluída', 'concluídas')} · últimos ${days} dias`}
+                to="/syndic/whatsapp"
+            />
+        </section>
+    );
+}
 
 export function SyndicDashboard() {
-  return (
-    <div className="flex flex-col xl:flex-row gap-6 h-full p-4 md:p-6 bg-background">
-      <div className="flex-1 flex flex-col gap-6 overflow-y-auto pr-2 custom-scrollbar">
-        <div className="bg-gradient-to-r from-brand to-purple-600 rounded-2xl p-8 text-white shadow-md relative overflow-hidden">
-            <div className="relative z-10">
-                <h2 className="text-3xl font-bold mb-2">Olá, John Smith</h2>
-                <p className="text-white/80 mb-6 font-medium">Aqui está o resumo do Ocean View Towers para hoje.</p>
+    const { user } = useAuth();
+    const { activeCondoId, activeMembership } = useCondo();
+    const now = useNow();
+    const [refreshToken, setRefreshToken] = useState(0);
+    const [summary, setSummary] = useState<{ key: string; data: DashboardSummary } | null>(null);
+    const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null);
 
-                <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-2 bg-white/20 px-4 py-2 rounded-lg backdrop-blur-sm border border-white/10 text-sm font-semibold shadow-sm">
-                        <Sun size={18} className="text-yellow-300" />
-                        28°C Ensolarado
-                    </div>
-                    <div className="flex items-center gap-2 bg-white/20 px-4 py-2 rounded-lg backdrop-blur-sm border border-white/10 text-sm font-semibold shadow-sm">
-                        <Calendar size={18} className="text-blue-100" />
-                        3 Reservas hoje
-                    </div>
+    const requestKey = `${activeCondoId}|${refreshToken}`;
+
+    useEffect(() => {
+        if (!activeCondoId) return;
+        let cancelled = false;
+        const key = `${activeCondoId}|${refreshToken}`;
+        dashboardService
+            .getDashboardSummary(activeCondoId, PERIOD_DAYS, PENDING_LIMIT)
+            .then((data) => {
+                if (!cancelled) setSummary({ key, data });
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                setLoadError({ key, message: describeApiError(err, 'Não foi possível carregar o resumo do condomínio.') });
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [activeCondoId, refreshToken]);
+
+    // Data of another condominium never stays on screen; a refresh of the
+    // same one keeps the previous numbers until the new ones arrive.
+    const condoPrefix = `${activeCondoId}|`;
+    const shown = summary?.key.startsWith(condoPrefix) ? summary.data : null;
+    const error = loadError?.key === requestKey ? loadError.message : null;
+    const isFetching = summary?.key !== requestKey && !error;
+
+    const firstName = user?.name?.split(' ')[0];
+
+    return (
+        <div className="flex flex-col gap-6 p-4 md:p-6 max-w-6xl">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                    <h2 className="text-2xl font-bold text-foreground">{firstName ? `Olá, ${firstName}` : 'Olá'}</h2>
+                    {activeMembership && <p className="text-muted-foreground mt-1">{activeMembership.condominiumName}</p>}
+                </div>
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    {shown && <span>Atualizado às {formatTime(shown.generated_at)}</span>}
+                    <button
+                        onClick={() => setRefreshToken((t) => t + 1)}
+                        disabled={isFetching}
+                        className="flex items-center gap-1.5 font-semibold text-brand bg-brand/10 hover:bg-brand/20 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-60 cursor-pointer"
+                    >
+                        <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
+                        Atualizar
+                    </button>
                 </div>
             </div>
-            <div className="absolute -right-20 -top-20 w-80 h-80 bg-white/5 rounded-full blur-3xl" />
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <SyndicStatCard
-                icon={<DollarSign size={20} />}
-                iconBgClass="bg-success/10"
-                iconColorClass="text-success"
-                topRightElement={<span className="text-success font-bold text-sm">~ +12%</span>}
-                label="Arrecadação Mensal"
-                value="R$ 42.500"
-                barColorClass="bg-success"
-                barWidth="w-full"
-            />
-             <SyndicStatCard
-                icon={<AlertCircle size={20} />}
-                iconBgClass="bg-warning/10"
-                iconColorClass="text-warning"
-                topRightElement={<span className="text-warning font-bold text-xs bg-warning/10 px-2 py-1 rounded-md">Atenção</span>}
-                label="Chamados Abertos"
-                value="8"
-                subValue="pendentes"
-                barColorClass="bg-warning"
-                barWidth="w-1/3"
-            />
-            <SyndicStatCard
-                icon={<Users size={20} />}
-                iconBgClass="bg-info/10"
-                iconColorClass="text-info"
-                label="Ocupação"
-                value="94%"
-                subValue="47/50 unidades"
-                barColorClass="bg-info"
-                barWidth="w-[94%]"
-            />
-             <SyndicStatCard
-                icon={<Package size={20} />}
-                iconBgClass="bg-brand/10"
-                iconColorClass="text-brand"
-                label="Entregas Recebidas"
-                value="14"
-                subValue="pacotes"
-                barColorClass="bg-brand"
-                barWidth="w-full"
-            />
-        </div>
-
-        <div className="bg-card border border-border rounded-2xl p-6 shadow-sm flex-1">
-            <div className="flex justify-between items-center mb-6">
-                <h3 className="text-lg font-bold text-foreground border-l-4 border-brand pl-3">Últimas Atividades</h3>
-                <button className="text-sm text-brand font-semibold hover:underline">Ver todas</button>
-            </div>
-            
-            <div className="space-y-6">
-                <div className="flex items-start gap-4 pb-4 border-b border-border last:border-0">
-                    <img src="https://i.pravatar.cc/150?u=carlos" alt="User" className="w-10 h-10 rounded-full object-cover" />
-                    <div className="flex-1">
-                        <div className="flex justify-between items-start">
-                            <p className="font-semibold text-foreground">Carlos Mendes <span className="text-muted-foreground font-normal text-sm">Ap. 301</span></p>
-                            <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-1 rounded">Reserva</span>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-1">Reservou o Salão de Festas para o dia 25/10.</p>
-                        <span className="text-xs text-muted-foreground mt-2 block">10 min atrás</span>
-                    </div>
+            {error && (
+                <div className="flex items-start gap-3 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
+                    <p className="flex-1">{error}</p>
+                    <button
+                        onClick={() => setRefreshToken((t) => t + 1)}
+                        className="shrink-0 font-semibold underline cursor-pointer"
+                    >
+                        Tentar de novo
+                    </button>
                 </div>
+            )}
 
-                 <div className="flex items-start gap-4 pb-4 border-b border-border last:border-0">
-                    <img src="https://i.pravatar.cc/150?u=fernanda" alt="User" className="w-10 h-10 rounded-full object-cover" />
-                    <div className="flex-1">
-                        <div className="flex justify-between items-start">
-                             <p className="font-semibold text-foreground">Fernanda Lima <span className="text-muted-foreground font-normal text-sm">Ap. 304</span></p>
-                            <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-1 rounded">Acesso</span>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-1">Registrou um visitante: Pedro Alcantara.</p>
-                        <span className="text-xs text-muted-foreground mt-2 block">45 min atrás</span>
-                    </div>
+            {!shown && !error && (
+                <div className="bg-card border border-border rounded-2xl p-6 shadow-sm flex items-center gap-3 text-sm text-muted-foreground">
+                    <MessageCircle size={18} className="animate-pulse" />
+                    Carregando o resumo do condomínio...
                 </div>
+            )}
 
-                 <div className="flex items-start gap-4 pb-4 border-b border-border last:border-0">
-                    <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 shrink-0">
-                        <Package size={20} />
-                    </div>
-                    <div className="flex-1">
-                        <div className="flex justify-between items-start">
-                             <p className="font-semibold text-foreground">Portaria Central <span className="text-muted-foreground font-normal text-sm">Ap. 501</span></p>
-                            <span className="text-xs font-semibold text-purple-600 bg-purple-50 px-2 py-1 rounded">Entrega</span>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-1">Recebimento de 3 encomendas para o Ap. 501.</p>
-                        <span className="text-xs text-muted-foreground mt-2 block">1h atrás</span>
-                    </div>
+            {shown && (
+                <div className={`flex flex-col gap-6 transition-opacity ${isFetching ? 'opacity-60' : ''}`}>
+                    <Attention summary={shown} now={now} />
+                    <Kpis summary={shown} />
                 </div>
-            </div>
+            )}
         </div>
-      </div>
-
-      <div className="w-full xl:w-80 flex flex-col gap-6 shrink-0">
-          <div className="grid grid-cols-2 gap-4">
-              <button className="bg-card border border-border rounded-xl p-4 flex flex-col items-center justify-center gap-2 hover:bg-accent hover:border-brand/30 transition-all shadow-sm group">
-                  <div className="w-10 h-10 rounded-lg bg-brand/10 text-brand flex items-center justify-center group-hover:bg-brand group-hover:text-white transition-colors">
-                      <Bell size={20} />
-                  </div>
-                  <span className="text-xs font-semibold text-foreground text-center">Novo Aviso</span>
-              </button>
-              <button className="bg-card border border-border rounded-xl p-4 flex flex-col items-center justify-center gap-2 hover:bg-accent hover:border-success/30 transition-all shadow-sm group">
-                  <div className="w-10 h-10 rounded-lg bg-success/10 text-success flex items-center justify-center group-hover:bg-success group-hover:text-white transition-colors">
-                      <UserPlus size={20} />
-                  </div>
-                  <span className="text-xs font-semibold text-foreground text-center">Cadastrar Visitante</span>
-              </button>
-          </div>
-
-          <div className="bg-card border border-border rounded-2xl p-6 shadow-sm flex-1">
-              <h3 className="text-md font-bold text-foreground border-l-4 border-warning pl-3 mb-4">Comunicados Ativos</h3>
-
-              <div className="bg-red-50 border border-red-100 rounded-xl p-4">
-                  <span className="bg-destructive text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">Urgente</span>
-                  <h4 className="font-bold text-red-900 mt-2">Manutenção no Elevador Social</h4>
-                  <p className="text-xs text-red-700 mt-1 mb-2 font-medium">Postado hoje, às 08:00</p>
-                  <p className="text-sm text-red-800 leading-relaxed mb-3">
-                      O elevador social do Bloco B passará por manutenção preventiva hoje das 14h às 16h. Por favor, utilizem o elevador de serviço.
-                  </p>
-                  <button className="text-xs font-bold text-red-600 hover:text-red-800 hover:underline">Ver todos os comunicados</button>
-              </div>
-          </div>
-      </div>
-    </div>
-  );
+    );
 }

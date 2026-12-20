@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { BackendMembership } from '../services/authService';
 
 export type UserRole = 'super_admin' | 'company_admin' | 'syndic' | 'porter' | 'landlord' | 'resident';
 
@@ -14,6 +15,8 @@ export interface Membership {
   condominiumId: string;
   condominiumName: string;
   unit: MembershipUnit | null;
+  /** WhatsApp warning of new occurrences; only a syndic membership has it (CONDOMINUS#73). */
+  notifyNewOccurrences?: boolean;
 }
 
 export interface AuthUser {
@@ -32,6 +35,8 @@ export interface AuthContextValue {
   sessionExpired: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Puts a membership returned by the API (e.g. after a PATCH) in place of the stored one. */
+  replaceMembership: (raw: BackendMembership) => void;
 }
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);

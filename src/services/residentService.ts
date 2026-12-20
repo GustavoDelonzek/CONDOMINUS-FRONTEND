@@ -61,6 +61,7 @@ interface CreateResidentResponse extends ResidentResponse {
 export interface ListResidentsParams {
   search?: string;
   status?: ResidentStatus;
+  role?: ResidentRole;
   page?: number;
   perPage?: number;
 }
@@ -77,6 +78,7 @@ export async function listResidents(condominiumId: string, params: ListResidents
   const query = new URLSearchParams();
   if (params.search) query.set('search', params.search);
   if (params.status) query.set('status', params.status);
+  if (params.role) query.set('role', params.role);
   query.set('per_page', String(params.perPage ?? 15));
   if (params.page) query.set('page', String(params.page));
 

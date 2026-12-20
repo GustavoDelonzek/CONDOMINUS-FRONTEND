@@ -5,9 +5,6 @@ import {
     Phone,
     Mail,
     Clock,
-    Image as ImageIcon,
-    Video,
-    Music,
     FileText,
     X,
     Tag,
@@ -18,11 +15,15 @@ import {
     Send,
     AlertTriangle,
 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
-import { describeApiError } from '../../lib/apiErrors';
+import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import * as occurrenceService from '../../services/occurrenceService';
+import { CATEGORY_LABELS } from '../../services/occurrenceService';
 import type {
     BackendOccurrence,
+    CloseReasonOption,
+    OccurrenceCloseReason,
     OccurrenceCategory,
     OccurrenceEvent,
     OccurrenceListMeta,
@@ -36,6 +37,7 @@ import { useDebouncedValue, useNow } from '../../hooks/useDebouncedValue';
 import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
+import { OccurrenceMediaGallery } from '../../components/ui/OccurrenceMediaGallery';
 
 const PER_PAGE = 20;
 
@@ -70,18 +72,6 @@ const PRIORITY_STYLES: Record<OccurrencePriority, string> = {
     low: 'bg-emerald-50 text-emerald-600 border border-emerald-500/20',
     medium: 'bg-amber-50 text-amber-600 border border-amber-500/20',
     high: 'bg-red-50 text-red-500 border border-red-500/20',
-};
-
-/** Same fixed list as the backend (OccurrenceCategory). */
-const CATEGORY_LABELS: Record<OccurrenceCategory, string> = {
-    maintenance: 'Manutenção',
-    cleaning: 'Limpeza',
-    noise: 'Barulho',
-    security: 'Segurança',
-    leak: 'Vazamento',
-    common_areas: 'Áreas comuns',
-    service: 'Atendimento',
-    other: 'Outros',
 };
 
 const STATUS_OPTIONS: OccurrenceStatus[] = ['open', 'in_progress', 'resolved', 'closed'];
@@ -145,13 +135,6 @@ function InfoCard({ icon, label, value }: { icon: React.ReactNode; label: string
     );
 }
 
-function MediaIcon({ type }: { type: BackendOccurrence['occurrence_media'][number]['media_type'] }) {
-    if (type === 'video') return <Video size={24} />;
-    if (type === 'audio') return <Music size={24} />;
-    if (type === 'document') return <FileText size={24} />;
-    return <ImageIcon size={24} />;
-}
-
 function unitLabel(occ: BackendOccurrence) {
     if (!occ.unit) return '—';
     const block = occ.unit.block?.name ? `${occ.unit.block.name} · ` : '';
@@ -172,7 +155,19 @@ function statusLabel(value: unknown) {
     return typeof value === 'string' && value in STATUS_LABELS ? STATUS_LABELS[value as OccurrenceStatus] : String(value);
 }
 
-function describeEvent(event: OccurrenceEvent, occ: BackendOccurrence): { title: string; detail: string | null } {
+/** "Motivo: Duplicada — Duplicada da OC-12", from a direct close's payload (CONDOMINUS#74). */
+function closeReasonText(payload: OccurrenceEvent['payload'], reasons: CloseReasonOption[]) {
+    if (typeof payload.reason !== 'string') return null;
+    const label = reasons.find((r) => r.value === payload.reason)?.label ?? payload.reason;
+    const note = typeof payload.reason_note === 'string' && payload.reason_note.trim() ? payload.reason_note.trim() : null;
+    return `Motivo: ${label}${note ? ` — ${note}` : ''}`;
+}
+
+function describeEvent(
+    event: OccurrenceEvent,
+    occ: BackendOccurrence,
+    reasons: CloseReasonOption[],
+): { title: string; detail: string | null } {
     const who = event.actor?.full_name;
     switch (event.type) {
         case 'created': {
@@ -183,11 +178,13 @@ function describeEvent(event: OccurrenceEvent, occ: BackendOccurrence): { title:
                 detail: `Registrada${via} por ${who ?? occ.user?.full_name ?? 'morador'}.`,
             };
         }
-        case 'status_changed':
+        case 'status_changed': {
+            const lines = [closeReasonText(event.payload, reasons), who ? `Por ${who}.` : null].filter(Boolean);
             return {
                 title: `Status: ${statusLabel(event.payload.from)} → ${statusLabel(event.payload.to)}${event.payload.reopened ? ' (reaberta)' : ''}`,
-                detail: who ? `Por ${who}.` : null,
+                detail: lines.length ? lines.join('\n') : null,
             };
+        }
         case 'public_reply':
             return { title: `Resposta ao morador${who ? ` · ${who}` : ''}`, detail: event.body };
         case 'internal_note':
@@ -217,8 +214,16 @@ const EVENT_DOT_STYLES: Partial<Record<OccurrenceEvent['type'], string>> = {
     resident_info: 'bg-sky-100 text-sky-500',
 };
 
-function TimelineItem({ event, occurrence }: { event: OccurrenceEvent; occurrence: BackendOccurrence }) {
-    const { title, detail } = describeEvent(event, occurrence);
+function TimelineItem({
+    event,
+    occurrence,
+    reasons,
+}: {
+    event: OccurrenceEvent;
+    occurrence: BackendOccurrence;
+    reasons: CloseReasonOption[];
+}) {
+    const { title, detail } = describeEvent(event, occurrence, reasons);
     const isInternal = event.visibility === 'internal';
 
     return (
@@ -259,7 +264,18 @@ export function TicketsInbox() {
     const [filterDateFrom, setFilterDateFrom] = useState('');
     const [filterDateTo, setFilterDateTo] = useState('');
     const [sort, setSort] = useState<OccurrenceSort>(TAB_DEFAULT_SORT.open);
-    const [searchText, setSearchText] = useState('');
+    // ?busca=OC-42&id=<uuid> (a link from the home) opens the screen searching
+    // for it; the first load then selects that occurrence (or the first found).
+    // The params are read once and then removed from the URL, so clearing the
+    // search and reloading does not bring it back.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const [searchText, setSearchText] = useState(() => searchParams.get('busca') ?? '');
+    const [linkedId] = useState(() => searchParams.get('id'));
+    useEffect(() => {
+        if (searchParams.has('busca') || searchParams.has('id')) {
+            setSearchParams({}, { replace: true });
+        }
+    }, [searchParams, setSearchParams]);
     const search = useDebouncedValue(searchText.trim());
     const [page, setPage] = useState(1);
     const [refreshToken, setRefreshToken] = useState(0);
@@ -293,6 +309,10 @@ export function TicketsInbox() {
     const [notifyOnStatus, setNotifyOnStatus] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
+    // Reason for a direct close (CONDOMINUS#74); the list comes from the API.
+    const [closeReason, setCloseReason] = useState<OccurrenceCloseReason | ''>('');
+    const [closeReasonNote, setCloseReasonNote] = useState('');
+    const [closeErrors, setCloseErrors] = useState<{ close_reason?: string; close_reason_note?: string }>({});
 
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
@@ -354,7 +374,10 @@ export function TicketsInbox() {
                 const firstLoad = autoSelectedCondoRef.current !== activeCondoId;
                 autoSelectedCondoRef.current = activeCondoId;
                 setSelected((current) => {
-                    if (!current) return firstLoad ? (result.items[0] ?? null) : null;
+                    if (!current) {
+                        if (!firstLoad) return null;
+                        return result.items.find((o) => o.id === linkedId) ?? result.items[0] ?? null;
+                    }
                     return result.items.find((o) => o.id === current.id) ?? current;
                 });
             })
@@ -365,7 +388,7 @@ export function TicketsInbox() {
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId, params, refreshToken]);
+    }, [activeCondoId, params, refreshToken, linkedId]);
 
     const selectedId = selected?.id ?? null;
     // Read after an await: a reply must not touch the box of an occurrence
@@ -423,6 +446,9 @@ export function TicketsInbox() {
     const timeline = events?.key === eventsKey ? events.items : null;
     const timelineError = eventsError?.key === eventsKey ? eventsError.message : null;
     const statusChoices: OccurrenceStatus[] = selected ? [selected.status, ...selected.allowed_transitions] : [];
+    const closeReasons = meta?.close_reasons ?? [];
+    const needsReason = !!selected && (selected.transitions_requiring_reason ?? []).includes(pendingStatus);
+    const selectedReason = closeReasons.find((r) => r.value === closeReason) ?? null;
     const hasPhone = !!selected?.user?.phone_masked;
 
     function changeFilter<T>(setter: (value: T) => void) {
@@ -501,25 +527,53 @@ export function TicketsInbox() {
         setStatusMessage('');
         setNotifyOnStatus(true);
         setSaveError(null);
+        setCloseReason('');
+        setCloseReasonNote('');
+        setCloseErrors({});
         setStatusDrawerOpen(true);
     }
 
     async function handleSaveStatus() {
         if (!activeCondoId || !selected) return;
+        const note = closeReasonNote.trim();
+        if (needsReason) {
+            // Same rule and texts as OccurrenceService::transition in the API, checked here to spare a round trip.
+            if (!closeReason) {
+                setCloseErrors({ close_reason: 'Informe o motivo do encerramento.' });
+                return;
+            }
+            if (selectedReason?.requires_note && !note) {
+                setCloseErrors({ close_reason_note: 'Descreva o motivo.' });
+                return;
+            }
+        }
         setIsSaving(true);
         setSaveError(null);
+        setCloseErrors({});
         try {
             const updated = await occurrenceService.updateOccurrence(activeCondoId, selected.id, {
                 status: pendingStatus,
                 priority: pendingPriority,
                 admin_response: statusMessage.trim() ? statusMessage.trim() : undefined,
                 notify_resident: notifyOnStatus,
+                ...(needsReason && closeReason
+                    ? { close_reason: closeReason, ...(note ? { close_reason_note: note } : {}) }
+                    : {}),
             });
             setSelected(updated);
             refreshAll();
             setStatusDrawerOpen(false);
         } catch (err) {
-            setSaveError(describeApiError(err, 'Não foi possível salvar as alterações.'));
+            const fields = fieldErrors(err);
+            if (fields.close_reason || fields.close_reason_note) {
+                setCloseErrors({ close_reason: fields.close_reason, close_reason_note: fields.close_reason_note });
+                if (!needsReason) {
+                    // The reason fields are not on screen: our copy of the occurrence is stale.
+                    setSaveError('A ocorrência mudou. Atualize a página e tente novamente.');
+                }
+            } else {
+                setSaveError(describeApiError(err, 'Não foi possível salvar as alterações.'));
+            }
         } finally {
             setIsSaving(false);
         }
@@ -809,36 +863,19 @@ export function TicketsInbox() {
                                     </p>
                                 </section>
 
-                                {/* TODO(FRONT #11): media_url becomes an authenticated route (JWT + X-Condo-Id); fetch it through apiRequest as a blob and use URL.createObjectURL, or these images and links will get 401. */}
-                                {selected.occurrence_media.length > 0 && (
+                                {selected.occurrence_media.length > 0 && activeCondoId && (
                                     <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
                                         <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-4">
                                             Evidências Anexadas
                                         </h3>
-                                        <div className="flex gap-4 overflow-x-auto pb-2">
-                                            {selected.occurrence_media.map((media) =>
-                                                media.media_type === 'image' ? (
-                                                    <img
-                                                        key={media.id}
-                                                        src={media.media_url}
-                                                        alt="Evidência anexada"
-                                                        className="w-48 h-32 object-cover rounded-lg border border-border shrink-0"
-                                                    />
-                                                ) : (
-                                                    <a
-                                                        key={media.id}
-                                                        href={media.media_url}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                        className="w-48 h-32 bg-accent rounded-lg border border-border flex items-center justify-center text-muted-foreground shrink-0"
-                                                    >
-                                                        <span className="flex flex-col items-center gap-2 opacity-70">
-                                                            <MediaIcon type={media.media_type} /> {media.media_type}
-                                                        </span>
-                                                    </a>
-                                                ),
-                                            )}
-                                        </div>
+                                        {/* Keyed by occurrence: switching drops the previous files and their object URLs. */}
+                                        <OccurrenceMediaGallery
+                                            key={selected.id}
+                                            condominiumId={activeCondoId}
+                                            occurrenceId={selected.id}
+                                            protocol={selected.protocol}
+                                            media={selected.occurrence_media}
+                                        />
                                     </section>
                                 )}
 
@@ -865,7 +902,7 @@ export function TicketsInbox() {
                                     ) : (
                                         <ol className="space-y-5">
                                             {timeline.map((event) => (
-                                                <TimelineItem key={event.id} event={event} occurrence={selected} />
+                                                <TimelineItem key={event.id} event={event} occurrence={selected} reasons={closeReasons} />
                                             ))}
                                         </ol>
                                     )}
@@ -1063,7 +1100,10 @@ export function TicketsInbox() {
                             <label className="text-xs font-medium text-foreground">Status</label>
                             <select
                                 value={pendingStatus}
-                                onChange={(e) => setPendingStatus(e.target.value as OccurrenceStatus)}
+                                onChange={(e) => {
+                                    setPendingStatus(e.target.value as OccurrenceStatus);
+                                    setCloseErrors({});
+                                }}
                                 className={`${selectClass} py-2`}
                             >
                                 {statusChoices.map((s) => (
@@ -1088,6 +1128,64 @@ export function TicketsInbox() {
                             </select>
                         </div>
                     </div>
+
+                    {needsReason && (
+                        <div className="flex flex-col gap-4 bg-accent/50 border border-border rounded-lg p-4">
+                            <p className="text-[11px] text-muted-foreground">
+                                Fechar direto pede um motivo. Ele fica só no histórico do painel; o morador não vê.
+                            </p>
+                            <div className="flex flex-col gap-1.5">
+                                <label htmlFor="close-reason" className="text-xs font-medium text-foreground">
+                                    Motivo do encerramento
+                                </label>
+                                <select
+                                    id="close-reason"
+                                    value={closeReason}
+                                    onChange={(e) => {
+                                        setCloseReason(e.target.value as OccurrenceCloseReason | '');
+                                        setCloseErrors({});
+                                    }}
+                                    className={`${selectClass} py-2`}
+                                >
+                                    <option value="">Selecione...</option>
+                                    {closeReasons.map((r) => (
+                                        <option key={r.value} value={r.value}>
+                                            {r.label}
+                                        </option>
+                                    ))}
+                                </select>
+                                {closeReasons.length === 0 && (
+                                    <p className="text-xs text-destructive">
+                                        Não foi possível carregar os motivos. Atualize a página.
+                                    </p>
+                                )}
+                                {closeErrors.close_reason && (
+                                    <p className="text-xs text-destructive">{closeErrors.close_reason}</p>
+                                )}
+                            </div>
+                            {closeReason && (
+                                <div className="flex flex-col gap-1.5">
+                                    <label htmlFor="close-reason-note" className="text-xs font-medium text-foreground">
+                                        {selectedReason?.requires_note ? 'Descreva o motivo' : 'Detalhe (opcional)'}
+                                    </label>
+                                    <textarea
+                                        id="close-reason-note"
+                                        value={closeReasonNote}
+                                        maxLength={500}
+                                        onChange={(e) => {
+                                            setCloseReasonNote(e.target.value);
+                                            setCloseErrors({});
+                                        }}
+                                        placeholder={closeReason === 'duplicate' ? 'Ex.: Duplicada da OC-12.' : undefined}
+                                        className="w-full h-20 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
+                                    ></textarea>
+                                    {closeErrors.close_reason_note && (
+                                        <p className="text-xs text-destructive">{closeErrors.close_reason_note}</p>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     <div className="flex flex-col gap-1.5">
                         <label className="text-xs font-medium text-foreground">Mensagem ao morador (opcional)</label>

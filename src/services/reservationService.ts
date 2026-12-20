@@ -80,6 +80,12 @@ export interface ListReservationsParams {
   /** Days of the reservation (YYYY-MM-DD) in the condominium's time zone, both inclusive. */
   dateFrom?: string;
   dateTo?: string;
+  /**
+   * Reservations whose period overlaps these days (YYYY-MM-DD, condominium's
+   * time zone, both inclusive), including those that start before or end after
+   * them. Both ends go together: one alone leaves the other side open.
+   */
+  overlaps?: { from: string; to: string };
   /** Protocol ("RS-17", "17") or unit number. */
   search?: string;
   /** By the date of the reservation: newest (default) or oldest first. */
@@ -94,6 +100,10 @@ function toQueryString(params: ListReservationsParams) {
   if (params.commonAreaId) query.set('common_area_id', params.commonAreaId);
   if (params.dateFrom) query.set('date_from', params.dateFrom);
   if (params.dateTo) query.set('date_to', params.dateTo);
+  if (params.overlaps) {
+    query.set('overlaps_from', params.overlaps.from);
+    query.set('overlaps_to', params.overlaps.to);
+  }
   if (params.search?.trim()) query.set('search', params.search.trim());
   if (params.sort) query.set('sort', params.sort);
   query.set('per_page', String(params.perPage ?? 20));
@@ -119,6 +129,31 @@ export async function updateReservationStatus(
   const response = await apiRequest<ReservationResponse>(`/v1/reservations/${id}`, {
     method: 'PATCH',
     body: trimmed ? { status, reason: trimmed } : { status },
+    condoId: condominiumId,
+  });
+  return response.data;
+}
+
+export interface CreateReservationPayload {
+  common_area_id: string;
+  unit_id: string;
+  /** The resident who asked; when missing, the API picks a resident of the unit. */
+  user_id?: string;
+  /** Start and end of one free period, as GET /common-areas/{id}/availability returns them. */
+  start_time: string;
+  end_time: string;
+  notes?: string;
+}
+
+/**
+ * A reservation made by the syndic (#31): confirmed at once. A broken rule
+ * (period taken, monthly limit, advance) comes back as a 422 with a `code`
+ * and the message in Portuguese.
+ */
+export async function createReservation(condominiumId: string, payload: CreateReservationPayload) {
+  const response = await apiRequest<ReservationResponse>('/v1/reservations', {
+    method: 'POST',
+    body: payload,
     condoId: condominiumId,
   });
   return response.data;

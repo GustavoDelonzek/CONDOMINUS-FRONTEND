@@ -72,3 +72,40 @@ export async function updateCommonArea(
 export async function deleteCommonArea(condominiumId: string, id: string) {
   await apiRequest(`/v1/common-areas/${id}`, { method: 'DELETE', condoId: condominiumId });
 }
+
+/** A free period of the area, in the condominium's time zone (ISO 8601 with offset). */
+export interface AvailabilitySlot {
+  /** "Noite", "Dia inteiro". */
+  label: string;
+  start_time: string;
+  end_time: string;
+}
+
+export interface AvailabilityDay {
+  /** YYYY-MM-DD in the condominium's time zone. */
+  date: string;
+  slots: AvailabilitySlot[];
+}
+
+interface AvailabilityResponse {
+  /** Only days with a free period, in order. */
+  data: AvailabilityDay[];
+  meta: { from: string; to: string; timezone: string };
+}
+
+/**
+ * Free periods of the area for a reservation made now (#41). Days are
+ * YYYY-MM-DD in the condominium's time zone; without `from`, from today.
+ * The API takes at most 62 days per call.
+ */
+export async function getAvailability(condominiumId: string, id: string, range: { from?: string; to?: string } = {}) {
+  const query = new URLSearchParams();
+  if (range.from) query.set('from', range.from);
+  if (range.to) query.set('to', range.to);
+  const qs = query.toString();
+  const response = await apiRequest<AvailabilityResponse>(
+    `/v1/common-areas/${id}/availability${qs ? `?${qs}` : ''}`,
+    { condoId: condominiumId },
+  );
+  return { days: response.data, meta: response.meta };
+}

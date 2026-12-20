@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { MessageCircle, Smartphone, RefreshCw, ArrowDownLeft, ArrowUpRight, CheckCircle2 } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
+import { useAuth } from '../../contexts/AuthContext';
 import { ApiError } from '../../services/apiClient';
 import * as whatsappService from '../../services/whatsappService';
+import * as membershipService from '../../services/membershipService';
+import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import type { BackendMessageLog, WhatsAppInstanceStatus } from '../../services/whatsappService';
 import { formatDate } from '../../lib/format';
 
@@ -42,6 +45,67 @@ function StatusBadge({ status }: { status: WhatsAppInstanceStatus }) {
             <span className="w-1.5 h-1.5 rounded-full bg-current" />
             {STATUS_LABELS[status]}
         </span>
+    );
+}
+
+/**
+ * The syndic's own choice (CONDOMINUS#73): the bot sends a WhatsApp message
+ * to their phone when a resident opens an occurrence. Saved on click.
+ */
+function NewOccurrenceAlertSetting() {
+    const { activeCondoId, activeMembership } = useCondo();
+    const { replaceMembership } = useAuth();
+    const [isSaving, setIsSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const enabled = activeMembership?.notifyNewOccurrences;
+    // Only a syndic membership carries the setting.
+    if (!activeCondoId || !activeMembership || enabled === undefined) return null;
+
+    async function handleChange(checked: boolean) {
+        if (!activeCondoId || !activeMembership) return;
+        setIsSaving(true);
+        setError(null);
+        try {
+            const updated = await membershipService.updateMembership(activeCondoId, activeMembership.id, {
+                notify_new_occurrences: checked,
+            });
+            replaceMembership(updated);
+        } catch (err) {
+            setError(
+                fieldErrors(err).notify_new_occurrences ??
+                    describeApiError(err, 'Não foi possível salvar o aviso. Tente novamente.'),
+            );
+        } finally {
+            setIsSaving(false);
+        }
+    }
+
+    return (
+        <>
+            <h2 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mt-8 mb-4">
+                Avisos para você
+            </h2>
+            <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
+                <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                        type="checkbox"
+                        checked={enabled}
+                        disabled={isSaving}
+                        onChange={(e) => handleChange(e.target.checked)}
+                        className="w-4 h-4 mt-0.5 rounded border border-border shrink-0 disabled:opacity-50"
+                    />
+                    <span>
+                        <span className="block text-sm font-semibold text-foreground">Avisar-me de novas ocorrências</span>
+                        <span className="block text-xs text-muted-foreground mt-1 leading-relaxed">
+                            O bot manda uma mensagem no seu WhatsApp quando um morador abre uma ocorrência.
+                        </span>
+                    </span>
+                </label>
+                {isSaving && <p className="text-xs text-muted-foreground mt-3">Salvando...</p>}
+                {error && <p className="text-xs text-destructive mt-3">{error}</p>}
+            </div>
+        </>
     );
 }
 
@@ -208,12 +272,12 @@ export function WhatsApp() {
                             </div>
                         </div>
 
-                        <div className="order-1 lg:order-2">
+                        <div className="order-1 lg:order-2 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto">
                             <h2 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-4">
                                 Conexão
                             </h2>
 
-                            <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm lg:sticky lg:top-0">
+                            <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
                                 {isLoading ? (
                                     <p className="text-sm text-muted-foreground text-center py-6">Carregando...</p>
                                 ) : (
@@ -280,6 +344,8 @@ export function WhatsApp() {
                                     </div>
                                 )}
                             </div>
+
+                            <NewOccurrenceAlertSetting key={activeCondoId ?? ''} />
                         </div>
                     </div>
                 </div>

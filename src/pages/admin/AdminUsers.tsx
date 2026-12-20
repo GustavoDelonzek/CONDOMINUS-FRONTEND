@@ -5,7 +5,7 @@ export function AdminUsers() {
   return (
     <PlaceholderPage
       icon={Users}
-      title="Users"
+      title="Usuários"
       description="Administração de usuários e permissões de acesso."
     />
   );
