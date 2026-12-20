@@ -157,8 +157,10 @@ function BarsCard({
         </BarChart>
     );
 
+    // "relative" keeps the sr-only table inside the card: positioned against the
+    // page, it stretched the document and the phone got a second scroll (FRONT #43).
     return (
-        <section className="bg-card border border-border rounded-xl p-5 shadow-sm flex flex-col gap-3 min-w-0 break-inside-avoid print:shadow-none">
+        <section className="relative bg-card border border-border rounded-xl p-5 shadow-sm flex flex-col gap-3 min-w-0 break-inside-avoid print:shadow-none">
             <div>
                 <h3 className="text-base font-bold text-foreground">{title}</h3>
                 <p className="text-xs text-muted-foreground">{caption}</p>
