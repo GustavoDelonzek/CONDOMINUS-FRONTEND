@@ -7,8 +7,13 @@ import type { BackendCommonArea, BookingRules } from '../../services/commonAreaS
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { EditCommonAreaDrawer } from '../../components/ui/EditCommonAreaDrawer';
 import { formatDate } from '../../lib/format';
+import { COMMON_AREA_STATUS } from '../../lib/status';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
+import { Input } from '@/components/ui/Input';
 
 /** One item per rule, shown as chips: they wrap instead of making a paragraph on the phone (FRONT #43). */
 function rulesSummary(rules: BookingRules | null): string[] {
@@ -107,7 +112,7 @@ export function CommonAreas() {
     return (
         <div className="flex flex-col gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
             <div>
-                <h1 className="text-2xl font-bold text-foreground">Áreas Comuns</h1>
+                <h1 className="text-h1 text-foreground">Áreas Comuns</h1>
                 <p className="text-muted-foreground mt-0.5 text-sm">Gerencie as áreas comuns e as regras de reserva deste condomínio.</p>
             </div>
 
@@ -115,20 +120,21 @@ export function CommonAreas() {
                 onSubmit={handleCreate}
                 className="flex flex-col sm:flex-row gap-3 bg-card border border-border rounded-xl p-4 shadow-sm"
             >
-                <input
-                    type="text"
+                <Input
+                    aria-label="Nome da nova área comum"
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="Nome da área (ex.: Salão de Festas)"
-                    className="flex-1 px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
+                    className="sm:flex-1"
                 />
-                <button
+                <Button
                     type="submit"
-                    disabled={creating || !newName.trim()}
-                    className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-brand rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                    disabled={!newName.trim()}
+                    loading={creating}
+                    leftIcon={<Plus aria-hidden="true" />}
                 >
-                    <Plus size={16} /> {creating ? 'Criando...' : 'Adicionar Área'}
-                </button>
+                    {creating ? 'Criando...' : 'Adicionar área'}
+                </Button>
             </form>
             {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
 
@@ -152,14 +158,16 @@ export function CommonAreas() {
                                         <div className="flex items-center gap-2 flex-wrap min-h-11 sm:min-h-0 pr-24 sm:pr-0">
                                             <p className="text-sm font-semibold text-foreground truncate">{area.name}</p>
                                             {area.capacity !== null && (
-                                                <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground bg-accent px-2 py-0.5 rounded-full">
-                                                    <Users size={11} /> {area.capacity}
-                                                </span>
+                                                <Badge tone="neutral" title="Capacidade">
+                                                    <Users aria-hidden="true" />
+                                                    <span className="sr-only">Capacidade: </span>
+                                                    {area.capacity}
+                                                </Badge>
                                             )}
                                             {!area.is_active && (
-                                                <span className="text-[11px] font-medium text-destructive bg-destructive/10 px-2 py-0.5 rounded-full">
-                                                    Inativa
-                                                </span>
+                                                <Badge tone={COMMON_AREA_STATUS.inactive.tone} dot>
+                                                    {COMMON_AREA_STATUS.inactive.label}
+                                                </Badge>
                                             )}
                                         </div>
                                         {summary.length > 0 ? (
@@ -167,12 +175,9 @@ export function CommonAreas() {
                                                 <Clock size={12} className="shrink-0 mt-1 text-muted-foreground" aria-hidden="true" />
                                                 <ul aria-label="Regras de reserva" className="flex flex-wrap gap-1.5">
                                                     {summary.map((rule, i) => (
-                                                        <li
-                                                            key={`${i}-${rule}`}
-                                                            className="text-[11px] font-medium text-muted-foreground bg-accent px-2 py-0.5 rounded-full"
-                                                        >
-                                                            {rule}
-                                                        </li>
+                                                        <Badge key={`${i}-${rule}`} tone="neutral" asChild>
+                                                            <li>{rule}</li>
+                                                        </Badge>
                                                     ))}
                                                 </ul>
                                             </div>
@@ -182,22 +187,19 @@ export function CommonAreas() {
                                         <p className="text-xs text-muted-foreground">Criado em {formatDate(area.created_at)}</p>
                                     </div>
                                     <div className="absolute top-4 right-2 sm:static flex sm:gap-3 shrink-0">
-                                        <button
+                                        <IconButton
                                             onClick={() => setEditTarget(area)}
                                             title="Editar"
-                                            aria-label="Editar"
-                                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                                        >
-                                            <Pencil size={16} />
-                                        </button>
-                                        <button
+                                            aria-label={`Editar ${area.name}`}
+                                            icon={<Pencil />}
+                                        />
+                                        <IconButton
+                                            variant="danger"
                                             onClick={() => setDeleteTarget(area)}
                                             title="Excluir"
-                                            aria-label="Excluir"
-                                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-destructive transition-colors shrink-0"
-                                        >
-                                            <Trash2 size={16} />
-                                        </button>
+                                            aria-label={`Excluir ${area.name}`}
+                                            icon={<Trash2 />}
+                                        />
                                     </div>
                                 </div>
                             );

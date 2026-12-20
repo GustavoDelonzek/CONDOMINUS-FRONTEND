@@ -12,6 +12,7 @@ import {
   panelMemberships,
   whatsAppOnlyMemberships,
 } from '../../lib/roles';
+import { Button } from '@/components/ui/Button';
 
 const ADMIN_OPTION_ID = '__admin__';
 
@@ -53,7 +54,7 @@ export function SelectCondominium() {
       <div className="w-full max-w-md flex flex-col items-center gap-6">
         <div className="w-full">
           <div className="flex flex-col items-center mb-8">
-            <h1 className="text-2xl font-bold text-foreground text-center">
+            <h1 className="text-h1 text-foreground text-center">
               {showAdminOption ? 'Como deseja entrar?' : 'Selecione seu condomínio'}
             </h1>
             <p className="text-sm text-muted-foreground mt-1 text-center">
@@ -63,7 +64,7 @@ export function SelectCondominium() {
             </p>
           </div>
 
-          <div className="bg-card border border-border rounded-2xl shadow-sm p-6 md:p-8 flex flex-col gap-3">
+          <div className="bg-card border border-border rounded-xl shadow-sm p-6 md:p-8 flex flex-col gap-3">
             <div className="flex flex-col gap-3 max-h-80 overflow-y-auto custom-scrollbar pr-1 -mr-1">
               {showAdminOption && (
                 <button
@@ -80,7 +81,7 @@ export function SelectCondominium() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-sm text-foreground truncate">Painel Administrativo</p>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mt-0.5">
+                    <p className="text-overline text-muted-foreground mt-0.5">
                       {ROLE_LABELS.super_admin}
                     </p>
                   </div>
@@ -116,7 +117,7 @@ export function SelectCondominium() {
                           {m.unit.floor ? ` — ${m.unit.floor}º andar` : ''}
                         </p>
                       )}
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mt-0.5">
+                      <p className="text-overline text-muted-foreground mt-0.5">
                         {ROLE_LABELS[m.role]}
                       </p>
                     </div>
@@ -140,7 +141,7 @@ export function SelectCondominium() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-sm text-foreground truncate">{m.condominiumName}</p>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mt-0.5">
+                    <p className="text-overline text-muted-foreground mt-0.5">
                       {ROLE_LABELS[m.role]}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
@@ -158,13 +159,14 @@ export function SelectCondominium() {
             </div>
 
             {(showAdminOption || memberships.length > 0) && (
-              <button
+              <Button
+                size="lg"
+                className="w-full mt-2"
                 onClick={handleContinue}
                 disabled={!selectedMembership && !selectedAdminOption}
-                className="w-full mt-2 bg-brand text-white font-bold text-sm py-2.5 rounded-lg hover:bg-brand/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
               >
                 Continuar
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -179,20 +181,18 @@ export function SelectCondominium() {
             </span>
           </p>
           {activeMembership && opensPanel(activeMembership.role) && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => navigate(destinationForRole(activeMembership.role), { replace: true })}
-              className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+              leftIcon={<ArrowLeft aria-hidden="true" />}
             >
-              <ArrowLeft size={14} /> Voltar para {activeMembership.condominiumName}
-            </button>
+              Voltar para {activeMembership.condominiumName}
+            </Button>
           )}
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-destructive transition-colors"
-          >
-            <LogOut size={14} /> Sair da conta
-          </button>
+          <Button variant="ghost" size="sm" onClick={handleLogout} leftIcon={<LogOut aria-hidden="true" />}>
+            Sair da conta
+          </Button>
         </div>
       </div>
     </div>
@@ -215,12 +215,12 @@ function WhatsAppOnlyAccess({ memberships, onLogout }: { memberships: Membership
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md flex flex-col items-center gap-6">
-        <div className="w-full bg-card border border-border rounded-2xl shadow-sm p-6 md:p-8 flex flex-col items-center gap-4 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-brand/10 text-brand flex items-center justify-center">
+        <div className="w-full bg-card border border-border rounded-xl shadow-sm p-6 md:p-8 flex flex-col items-center gap-4 text-center">
+          <div className="w-14 h-14 rounded-xl bg-brand/10 text-brand flex items-center justify-center">
             <MessageCircle size={28} />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-foreground">Seu acesso é pelo WhatsApp do condomínio</h1>
+            <h1 className="text-h1 text-foreground">Seu acesso é pelo WhatsApp do condomínio</h1>
             <p className="text-sm text-muted-foreground mt-2">
               O painel é usado só pelo síndico. Para registrar ocorrências e falar com o síndico, mande uma mensagem
               para o WhatsApp do condomínio.
@@ -233,20 +233,21 @@ function WhatsAppOnlyAccess({ memberships, onLogout }: { memberships: Membership
                 className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-4 py-3 text-left"
               >
                 <span className="font-semibold text-sm text-foreground truncate">{m.condominiumName}</span>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
+                <span className="text-overline text-muted-foreground shrink-0">
                   {ROLE_LABELS[m.role]}
                 </span>
               </li>
             ))}
           </ul>
-          <button
-            type="button"
+          <Button
+            size="lg"
+            className="w-full mt-2"
             onClick={handleLogout}
-            disabled={loggingOut}
-            className="w-full mt-2 flex items-center justify-center gap-1.5 bg-brand text-white font-bold text-sm py-2.5 rounded-lg hover:bg-brand/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+            loading={loggingOut}
+            leftIcon={<LogOut aria-hidden="true" />}
           >
-            <LogOut size={14} /> {loggingOut ? 'Saindo…' : 'Sair'}
-          </button>
+            {loggingOut ? 'Saindo…' : 'Sair'}
+          </Button>
         </div>
       </div>
     </div>

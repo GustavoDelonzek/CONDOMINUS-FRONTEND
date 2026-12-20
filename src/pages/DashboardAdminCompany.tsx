@@ -4,6 +4,7 @@ import { Building2 } from 'lucide-react';
 import { MetricCard } from '../components/cards/MetricCard';
 import { describeApiError } from '../lib/apiErrors';
 import * as condominiumService from '../services/condominiumService';
+import { Button } from '@/components/ui/Button';
 
 /**
  * Only what the API already gives: the number of condominiums. Other
@@ -37,9 +38,9 @@ export function DashboardAdminCompany() {
             {error && (
                 <div className="flex items-start gap-3 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3 max-w-xl">
                     <p className="flex-1">{error}</p>
-                    <button onClick={() => setRefreshToken((t) => t + 1)} className="shrink-0 font-semibold underline cursor-pointer">
+                    <Button variant="secondary" size="sm" onClick={() => setRefreshToken((t) => t + 1)}>
                         Tentar de novo
-                    </button>
+                    </Button>
                 </div>
             )}
 

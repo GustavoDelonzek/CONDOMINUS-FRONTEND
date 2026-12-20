@@ -18,10 +18,13 @@ import { isWhatsAppDropped, useWhatsAppConnection } from '../contexts/WhatsAppCo
 import { useDashboardSummary } from '../contexts/DashboardSummaryContext';
 import { UNANSWERED_INBOX_QUERY } from '../lib/inboxLinks';
 import { formatAge, formatDateTime, formatDuration, toLocalDateString } from '../lib/format';
+import { OCCURRENCE_PRIORITY } from '../lib/status';
 import { useNow } from '../hooks/useDebouncedValue';
 import type { DashboardSummary, DashboardWhatsApp, PendingOccurrence, PendingReservation } from '../services/dashboardService';
 import { CATEGORY_LABELS } from '../services/occurrenceService';
 import { ErrorState } from '../components/ui/ErrorState';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 
 const WHATSAPP_ALERTS: Record<string, { title: string; text: string }> = {
     not_configured: {
@@ -107,11 +110,11 @@ function PendingGroup({
     return (
         <div className="border border-border rounded-xl overflow-hidden">
             <div className="flex items-center justify-between gap-3 px-4 py-3 bg-accent/40 border-b border-border">
-                <h4 className="flex items-center gap-2 text-sm font-bold text-foreground">
+                <h3 className="flex items-center gap-2 text-body-sm font-semibold text-foreground">
                     {icon}
                     {title}
-                    <span className="text-xs font-bold text-brand bg-brand/10 px-2 py-0.5 rounded-full">{total}</span>
-                </h4>
+                    <Badge tone="brand">{total}</Badge>
+                </h3>
                 {total > shown && (
                     <Link to={allTo} className="text-xs font-semibold text-brand hover:underline shrink-0">
                         Ver todas
@@ -132,9 +135,9 @@ function OccurrenceItem({ item, now }: { item: PendingOccurrence; now: number })
                     {item.title ?? CATEGORY_LABELS[item.category] ?? item.category}
                 </span>
                 {item.priority === 'high' && (
-                    <span className="text-xs font-bold text-red-600 bg-red-50 border border-red-500/20 px-2 py-0.5 rounded">
+                    <Badge tone={OCCURRENCE_PRIORITY.high.tone} variant="outline">
                         Prioridade alta
-                    </span>
+                    </Badge>
                 )}
             </div>
             <p className="text-xs text-muted-foreground mt-1">Aberta {formatAge(item.created_at, now)}</p>
@@ -161,9 +164,7 @@ function ReservationItem({ item, now }: { item: PendingReservation; now: number 
                     {item.common_area?.name ?? item.title ?? 'Reserva'}
                 </span>
                 {isPast && (
-                    <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-500/20 px-2 py-0.5 rounded">
-                        Data já passou
-                    </span>
+                    <Badge tone="warning">Data já passou</Badge>
                 )}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
@@ -217,8 +218,8 @@ function Attention({
     const nothingPending = occurrences.total === 0 && reservations.total === 0 && !whatsappDown;
 
     return (
-        <section className="bg-card border border-border rounded-2xl p-4 md:p-6 shadow-sm flex flex-col gap-4">
-            <h3 className="text-lg font-bold text-foreground">Precisa da sua atenção</h3>
+        <section className="bg-card border border-border rounded-xl p-4 md:p-6 shadow-sm flex flex-col gap-4">
+            <h2 className="text-h2 text-foreground">Precisa da sua atenção</h2>
 
             {nothingPending ? (
                 <div className="flex flex-col items-center text-center gap-2 py-8">
@@ -325,26 +326,26 @@ export function SyndicDashboard() {
         <div className="flex flex-col gap-6 p-4 md:p-6 w-full">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
-                    <h2 className="text-2xl font-bold text-foreground">{firstName ? `Olá, ${firstName}` : 'Olá'}</h2>
+                    <h1 className="text-h1 text-foreground">{firstName ? `Olá, ${firstName}` : 'Olá'}</h1>
                     {activeMembership && <p className="text-muted-foreground mt-1">{activeMembership.condominiumName}</p>}
                 </div>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
                     {shown && <span>Atualizado às {formatTime(shown.generated_at)}</span>}
-                    <button
+                    <Button
+                        variant="secondary"
                         onClick={refresh}
-                        disabled={isFetching}
-                        className="flex items-center gap-1.5 min-h-11 font-semibold text-brand bg-brand/10 hover:bg-brand/20 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-60 cursor-pointer"
+                        loading={isFetching}
+                        leftIcon={<RefreshCw aria-hidden="true" />}
                     >
-                        <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
                         Atualizar
-                    </button>
+                    </Button>
                 </div>
             </div>
 
             {error && <ErrorState message={error} onRetry={refresh} />}
 
             {!shown && !error && (
-                <div className="bg-card border border-border rounded-2xl p-6 shadow-sm flex items-center gap-3 text-sm text-muted-foreground">
+                <div className="bg-card border border-border rounded-xl p-6 shadow-sm flex items-center gap-3 text-sm text-muted-foreground">
                     <MessageCircle size={18} className="animate-pulse" />
                     Carregando o resumo do condomínio...
                 </div>

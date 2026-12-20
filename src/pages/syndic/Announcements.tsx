@@ -6,10 +6,9 @@ import type { AnnouncementListMeta, BackendAnnouncement } from '../../services/a
 import { describeApiError } from '../../lib/apiErrors';
 import { formatDateTime } from '../../lib/format';
 import { lazyModal } from '../../lib/lazyModal';
+import { ANNOUNCEMENT_RECIPIENT_STATUS } from '../../lib/status';
 import {
     GRADUAL_SENDING_NOTICE,
-    RECIPIENT_STATUS_LABELS,
-    RECIPIENT_STATUS_STYLES,
     announcementMessage,
     audienceLabel,
     recipientErrorLabel,
@@ -18,6 +17,10 @@ import { Pagination } from '../../components/ui/Pagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { WhatsAppPreview } from '../../components/ui/WhatsAppPreview';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
+import { Sheet, SheetBody, SheetContent, SheetHeader } from '@/components/ui/Sheet';
 
 // Loaded on open: it brings react-hook-form and zod, kept out of the main bundle.
 const AnnouncementFormDrawer = lazyModal(() =>
@@ -102,44 +105,36 @@ export function Announcements() {
         setRefreshToken((t) => t + 1);
     }
 
-    const headerButton =
-        'flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium border border-border rounded-lg bg-card hover:bg-accent transition-colors text-foreground shadow-sm cursor-pointer';
-
     return (
         <div className="flex flex-col gap-4 md:gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-foreground">Comunicados</h1>
+                    <h1 className="text-h1 text-foreground">Comunicados</h1>
                     <p className="text-muted-foreground mt-0.5 text-xs md:text-sm">
                         Avisos do síndico enviados pelo WhatsApp, aos poucos, para todos os moradores ou um bloco.
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button onClick={refresh} className={headerButton}>
-                        <RefreshCw size={16} /> Atualizar
-                    </button>
-                    <button
-                        onClick={() => setFormOpen(true)}
-                        className="bg-brand text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
-                    >
-                        <Plus size={18} /> Novo comunicado
-                    </button>
+                    <Button variant="secondary" onClick={refresh} leftIcon={<RefreshCw aria-hidden="true" />}>
+                        Atualizar
+                    </Button>
+                    <Button onClick={() => setFormOpen(true)} leftIcon={<Plus aria-hidden="true" />}>
+                        Novo comunicado
+                    </Button>
                 </div>
             </div>
 
             {notice && (
-                <div role="status" className="flex items-start gap-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm rounded-lg px-4 py-3">
+                <div role="status" className="flex items-start gap-3 bg-success-soft border border-success-accent/40 text-success-soft-foreground text-sm rounded-lg px-4 py-3">
                     <p className="flex-1">{notice}</p>
-                    <button onClick={() => setNotice(null)} title="Fechar aviso" aria-label="Fechar aviso" className="inline-flex items-center justify-center min-w-11 min-h-11 shrink-0 cursor-pointer">
-                        <X size={16} />
-                    </button>
+                    <IconButton onClick={() => setNotice(null)} title="Fechar aviso" aria-label="Fechar aviso" icon={<X />} />
                 </div>
             )}
 
             {loadError && <ErrorState message={loadError} onRetry={refresh} />}
 
             <div
-                className={`bg-card border border-border rounded-2xl shadow-sm overflow-hidden flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''} ${!list && loadError ? 'hidden' : ''}`}
+                className={`bg-card border border-border rounded-xl shadow-sm overflow-hidden flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''} ${!list && loadError ? 'hidden' : ''}`}
             >
                 {!list ? (
                     !loadError && <p className="px-6 py-16 text-center text-sm text-muted-foreground">Carregando...</p>
@@ -191,10 +186,10 @@ export function Announcements() {
                                         </td>
                                         <td className="px-4 py-4 text-muted-foreground">{formatDateTime(announcement.created_at)}</td>
                                         <td className="px-4 py-4 text-foreground">{audienceLabel(announcement)}</td>
-                                        <CountCell value={announcement.counts.sent} tone="text-emerald-700" />
+                                        <CountCell value={announcement.counts.sent} tone="text-success-soft-foreground" />
                                         <CountCell value={announcement.counts.failed} tone="text-destructive" />
                                         <CountCell value={announcement.counts.confirmed} tone="text-brand" />
-                                        <CountCell value={announcement.counts.pending} tone="text-amber-700" />
+                                        <CountCell value={announcement.counts.pending} tone="text-warning-soft-foreground" />
                                         <td className="px-4 py-4 text-right">
                                             <button
                                                 type="button"
@@ -286,54 +281,28 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
     }
 
     return (
-        <>
-            <div className="fixed inset-0 bg-black/30 z-40" onClick={onClose} />
-
-            <aside
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="announcement-detail-title"
-                onKeyDown={(e) => {
-                    if (e.key === 'Escape') onClose();
-                }}
-                className="fixed top-0 right-0 h-full w-full sm:w-[640px] bg-card border-l border-border z-50 flex flex-col shadow-2xl"
-            >
-                <div className="flex items-start justify-between gap-3 px-6 pt-6 pb-5 border-b border-border">
-                    <div className="min-w-0">
-                        <h2 id="announcement-detail-title" className="text-base font-semibold text-foreground break-words">
-                            {announcement?.title ?? 'Comunicado'}
-                        </h2>
-                        {announcement && (
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                {formatDateTime(announcement.created_at)} · {audienceLabel(announcement)}
-                                {announcement.author ? ` · por ${announcement.author.full_name}` : ''}
-                            </p>
-                        )}
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                        <button
-                            type="button"
+        <Sheet open onOpenChange={(open) => !open && onClose()}>
+            <SheetContent size="lg">
+                <SheetHeader
+                    title={announcement?.title ?? 'Comunicado'}
+                    description={
+                        announcement &&
+                        `${formatDateTime(announcement.created_at)} · ${audienceLabel(announcement)}${
+                            announcement.author ? ` · por ${announcement.author.full_name}` : ''
+                        }`
+                    }
+                    actions={
+                        <IconButton
                             onClick={refresh}
+                            loading={isFetching}
                             title="Atualizar"
                             aria-label="Atualizar"
-                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                        >
-                            <RefreshCw size={16} className={isFetching ? 'animate-spin' : ''} />
-                        </button>
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            autoFocus
-                            title="Fechar"
-                            aria-label="Fechar"
-                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                        >
-                            <X size={18} />
-                        </button>
-                    </div>
-                </div>
+                            icon={<RefreshCw />}
+                        />
+                    }
+                />
 
-                <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
+                <SheetBody className="flex flex-col gap-5">
                     {loadError && <ErrorState message={loadError} onRetry={refresh} />}
 
                     {!announcement ? (
@@ -355,7 +324,7 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                                         : []),
                                 ].map((item) => (
                                     <div key={item.label} className="rounded-lg border border-border px-3 py-2">
-                                        <dt className="text-[11px] text-muted-foreground">{item.label}</dt>
+                                        <dt className="text-caption text-muted-foreground">{item.label}</dt>
                                         <dd className="text-lg font-bold text-foreground tabular-nums">{item.value}</dd>
                                     </div>
                                 ))}
@@ -401,14 +370,15 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                                                         </td>
                                                         <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{r.phone_masked ?? '—'}</td>
                                                         <td className="px-4 py-3">
-                                                            <span
+                                                            <Badge
+                                                                tone={ANNOUNCEMENT_RECIPIENT_STATUS[r.status].tone}
+                                                                dot
                                                                 title={r.status === 'failed' ? recipientErrorLabel(r.error) : undefined}
-                                                                className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${RECIPIENT_STATUS_STYLES[r.status]}`}
                                                             >
-                                                                {RECIPIENT_STATUS_LABELS[r.status]}
-                                                            </span>
+                                                                {ANNOUNCEMENT_RECIPIENT_STATUS[r.status].label}
+                                                            </Badge>
                                                             {r.status === 'failed' && (
-                                                                <p className="text-[11px] text-muted-foreground mt-1">{recipientErrorLabel(r.error)}</p>
+                                                                <p className="text-caption text-muted-foreground mt-1">{recipientErrorLabel(r.error)}</p>
                                                             )}
                                                         </td>
                                                         <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
@@ -423,8 +393,8 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                             </div>
                         </>
                     )}
-                </div>
-            </aside>
-        </>
+                </SheetBody>
+            </SheetContent>
+        </Sheet>
     );
 }

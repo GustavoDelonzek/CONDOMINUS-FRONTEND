@@ -52,7 +52,7 @@ export function CondoSwitcher() {
           <p className="text-xs font-bold text-foreground truncate max-w-[140px]">
             {activeMembership.condominiumName}
           </p>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+          <p className="text-overline text-muted-foreground">
             {ROLE_LABELS[activeMembership.role]}
           </p>
         </div>
@@ -61,7 +61,7 @@ export function CondoSwitcher() {
 
       {open && (
         <div className="absolute right-0 mt-2 w-64 bg-card border border-border rounded-xl shadow-lg py-2 z-50">
-          <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          <p className="px-3 pb-1 text-overline text-muted-foreground">
             Trocar condomínio
           </p>
           {memberships.map((m) => {
@@ -78,7 +78,7 @@ export function CondoSwitcher() {
               >
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-bold text-foreground truncate">{m.condominiumName}</p>
-                  <p className="text-[10px] text-muted-foreground">{ROLE_LABELS[m.role]}</p>
+                  <p className="text-caption text-muted-foreground">{ROLE_LABELS[m.role]}</p>
                 </div>
                 {selected && <Check size={14} className="text-brand shrink-0" />}
               </button>

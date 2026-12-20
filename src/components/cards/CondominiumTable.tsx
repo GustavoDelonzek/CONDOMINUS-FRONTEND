@@ -1,8 +1,11 @@
-import { Eye } from 'lucide-react';
+import { Eye, Plus } from 'lucide-react';
 import type { BackendCondominium } from '../../services/condominiumService';
 import { InitialsAvatar } from '../ui/InitialsAvatar';
 import { initialsFor, colorFor } from '../../lib/avatar';
 import { formatDate } from '../../lib/format';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
+import { SearchInput } from '@/components/ui/SearchInput';
 
 interface CondominiumTableProps {
     data: BackendCondominium[];
@@ -41,27 +44,24 @@ export function CondominiumTable({
                     </p>
                 </div>
                 <div className="flex items-center gap-3">
-                    <input
-                        type="text"
+                    <SearchInput
+                        aria-label="Buscar condomínio por nome"
                         placeholder="Buscar por nome..."
                         value={search}
                         onChange={(e) => onSearchChange(e.target.value)}
-                        className="px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
+                        className="sm:w-64"
                     />
                     {canCreate && (
-                        <button
-                            onClick={onAddCondominium}
-                            className="flex items-center gap-2 min-h-11 px-4 py-1.5 text-sm font-semibold text-white bg-brand rounded-lg hover:opacity-90 transition-opacity whitespace-nowrap"
-                        >
-                            + Novo Condomínio
-                        </button>
+                        <Button onClick={onAddCondominium} leftIcon={<Plus aria-hidden="true" />}>
+                            Novo condomínio
+                        </Button>
                     )}
                 </div>
             </div>
 
             <div className="hidden md:grid grid-cols-[2fr_2fr_1fr_auto] px-6 py-3 bg-accent/40 border-b border-border">
                 {['Condomínio', 'Endereço', 'Criado em', 'Ações'].map((col) => (
-                    <span key={col} className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span key={col} className="text-overline text-muted-foreground">
                         {col}
                     </span>
                 ))}
@@ -83,14 +83,12 @@ export function CondominiumTable({
                         <p className="hidden md:block text-sm text-muted-foreground truncate">{condo.address_full}</p>
                         <p className="hidden md:block text-sm text-muted-foreground">{formatDate(condo.created_at)}</p>
                         <div className="flex items-center gap-3">
-                            <button
-                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                            <IconButton
                                 title="Ver detalhe"
                                 aria-label="Ver detalhe"
                                 onClick={() => onView(condo.id)}
-                            >
-                                <Eye size={16} />
-                            </button>
+                                icon={<Eye />}
+                            />
                         </div>
                     </div>
                 ))}
@@ -109,20 +107,12 @@ export function CondominiumTable({
                     {total.toLocaleString()} resultados
                 </p>
                 <div className="flex items-center gap-2">
-                    <button
-                        onClick={onPrev}
-                        disabled={currentPage <= 1}
-                        className="min-h-11 px-4 py-1.5 text-sm border border-border rounded-lg text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                    >
+                    <Button variant="secondary" onClick={onPrev} disabled={currentPage <= 1}>
                         Anterior
-                    </button>
-                    <button
-                        onClick={onNext}
-                        disabled={currentPage >= lastPage}
-                        className="min-h-11 px-4 py-1.5 text-sm bg-brand text-white rounded-lg hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
-                    >
+                    </Button>
+                    <Button variant="secondary" onClick={onNext} disabled={currentPage >= lastPage}>
                         Próxima
-                    </button>
+                    </Button>
                 </div>
             </div>
         </div>

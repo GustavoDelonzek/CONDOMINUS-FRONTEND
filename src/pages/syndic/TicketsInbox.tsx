@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-    Search,
     Filter,
     Phone,
     Mail,
@@ -16,6 +15,7 @@ import {
     AlertTriangle,
     Eye,
     EyeOff,
+    ChevronLeft,
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
@@ -38,6 +38,7 @@ import type {
     OccurrencePriority,
 } from '../../services/occurrenceService';
 import { formatAge, formatDate, formatDateTime } from '../../lib/format';
+import { OCCURRENCE_EVENT_TONE, OCCURRENCE_PRIORITY, OCCURRENCE_STATUS, statusLabel } from '../../lib/status';
 import { initialsFor, colorFor } from '../../lib/avatar';
 import { useDebouncedValue, useNow } from '../../hooks/useDebouncedValue';
 import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
@@ -46,6 +47,17 @@ import { Pagination } from '../../components/ui/Pagination';
 import { OccurrenceMediaGallery } from '../../components/ui/OccurrenceMediaGallery';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Badge } from '@/components/ui/Badge';
+import { softToneClasses } from '@/components/ui/badgeVariants';
+import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { FormField } from '@/components/ui/FormField';
+import { IconButton } from '@/components/ui/IconButton';
+import { Input } from '@/components/ui/Input';
+import { SearchInput } from '@/components/ui/SearchInput';
+import { Select } from '@/components/ui/Select';
+import { Textarea } from '@/components/ui/Textarea';
+import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 const PER_PAGE = 20;
 
@@ -55,32 +67,6 @@ const PER_PAGE = 20;
  * per-condominium limit yet.
  */
 const FIRST_RESPONSE_LIMIT_HOURS = 48;
-
-const STATUS_LABELS: Record<OccurrenceStatus, string> = {
-    open: 'Aberta',
-    in_progress: 'Em andamento',
-    resolved: 'Resolvida',
-    closed: 'Encerrada',
-};
-
-const STATUS_STYLES: Record<OccurrenceStatus, string> = {
-    open: 'text-brand border-brand/20 bg-brand/10',
-    in_progress: 'text-amber-600 border-amber-200 bg-amber-50',
-    resolved: 'text-emerald-600 border-emerald-200 bg-emerald-50',
-    closed: 'text-muted-foreground border-border bg-accent',
-};
-
-const PRIORITY_LABELS: Record<OccurrencePriority, string> = {
-    low: 'Baixa',
-    medium: 'Média',
-    high: 'Alta',
-};
-
-const PRIORITY_STYLES: Record<OccurrencePriority, string> = {
-    low: 'bg-emerald-50 text-emerald-600 border border-emerald-500/20',
-    medium: 'bg-amber-50 text-amber-600 border border-amber-500/20',
-    high: 'bg-red-50 text-red-500 border border-red-500/20',
-};
 
 const STATUS_OPTIONS: OccurrenceStatus[] = ['open', 'in_progress', 'resolved', 'closed'];
 const PRIORITY_OPTIONS: OccurrencePriority[] = ['low', 'medium', 'high'];
@@ -109,36 +95,33 @@ const TAB_DEFAULT_SORT: Record<InboxTab, OccurrenceSort> = {
     all: 'newest',
 };
 
-const selectClass =
-    'px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
-
 function StatusBadge({ status }: { status: OccurrenceStatus }) {
+    const info = OCCURRENCE_STATUS[status];
     return (
-        <span
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${STATUS_STYLES[status]}`}
-        >
-            <span className="w-1.5 h-1.5 rounded-full bg-current" />
-            {STATUS_LABELS[status]}
-        </span>
+        <Badge tone={info.tone} dot>
+            {info.label}
+        </Badge>
     );
 }
 
 function PriorityBadge({ priority }: { priority: OccurrencePriority }) {
+    const info = OCCURRENCE_PRIORITY[priority];
     return (
-        <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${PRIORITY_STYLES[priority]}`}>
-            {PRIORITY_LABELS[priority]}
-        </span>
+        <Badge tone={info.tone} variant="outline">
+            <span className="sr-only">Prioridade </span>
+            {info.label}
+        </Badge>
     );
 }
 
 function InfoCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
     return (
-        <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 flex items-center gap-5 shadow-sm">
+        <div className="bg-background border-2 border-slate-100 rounded-xl p-6 flex items-center gap-5 shadow-sm">
             <div className="w-12 h-12 rounded-full bg-brand/5 text-brand flex items-center justify-center shrink-0">
                 {icon}
             </div>
             <div>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-1">{label}</p>
+                <p className="text-overline text-muted-foreground mb-1">{label}</p>
                 <p className="text-base font-bold text-foreground">{value}</p>
             </div>
         </div>
@@ -161,10 +144,6 @@ function occurrenceHeading(occ: BackendOccurrence) {
 function isOverdue(occ: BackendOccurrence, now: number) {
     if (occ.first_response_at || (occ.status !== 'open' && occ.status !== 'in_progress')) return false;
     return now - new Date(occ.created_at).getTime() > FIRST_RESPONSE_LIMIT_HOURS * 3_600_000;
-}
-
-function statusLabel(value: unknown) {
-    return typeof value === 'string' && value in STATUS_LABELS ? STATUS_LABELS[value as OccurrenceStatus] : String(value);
 }
 
 /** "Motivo: Duplicada — Duplicada da OC-12", from a direct close's payload (CONDOMINUS#74). */
@@ -193,7 +172,7 @@ function describeEvent(
         case 'status_changed': {
             const lines = [closeReasonText(event.payload, reasons), who ? `Por ${who}.` : null].filter(Boolean);
             return {
-                title: `Status: ${statusLabel(event.payload.from)} → ${statusLabel(event.payload.to)}${event.payload.reopened ? ' (reaberta)' : ''}`,
+                title: `Status: ${statusLabel(OCCURRENCE_STATUS, event.payload.from)} → ${statusLabel(OCCURRENCE_STATUS, event.payload.to)}${event.payload.reopened ? ' (reaberta)' : ''}`,
                 detail: lines.length ? lines.join('\n') : null,
             };
         }
@@ -219,13 +198,6 @@ function describeEvent(
     }
 }
 
-const EVENT_DOT_STYLES: Partial<Record<OccurrenceEvent['type'], string>> = {
-    internal_note: 'bg-amber-100 text-amber-500',
-    notification_sent: 'bg-emerald-100 text-emerald-500',
-    notification_failed: 'bg-red-100 text-red-500',
-    resident_info: 'bg-sky-100 text-sky-500',
-};
-
 function TimelineItem({
     event,
     occurrence,
@@ -241,19 +213,19 @@ function TimelineItem({
     return (
         <li className="flex items-start gap-4">
             <div
-                className={`flex items-center justify-center w-6 h-6 rounded-full shrink-0 mt-0.5 ${EVENT_DOT_STYLES[event.type] ?? 'bg-brand/10 text-brand'}`}
+                className={`flex items-center justify-center w-6 h-6 rounded-full shrink-0 mt-0.5 ${softToneClasses[OCCURRENCE_EVENT_TONE[event.type] ?? 'brand']}`}
             >
                 <div className="w-2 h-2 rounded-full bg-current" />
             </div>
             <div
-                className={`flex-1 min-w-0 ${isInternal ? 'bg-amber-50 border border-amber-200 rounded-lg px-3 py-2' : ''}`}
+                className={`flex-1 min-w-0 ${isInternal ? 'bg-warning-soft border border-warning-accent/40 rounded-lg px-3 py-2' : ''}`}
             >
                 <div className="flex justify-between items-start gap-4">
                     <h4 className="font-bold text-sm text-foreground flex items-center gap-1.5">
-                        {isInternal && <Lock size={12} className="text-amber-500 shrink-0" />}
+                        {isInternal && <Lock size={12} className="text-warning-soft-foreground shrink-0" aria-hidden="true" />}
                         {title}
                     </h4>
-                    <span className="text-[10px] font-medium text-muted-foreground whitespace-nowrap">
+                    <span className="text-caption font-medium text-muted-foreground whitespace-nowrap">
                         {formatDateTime(event.created_at)}
                     </span>
                 </div>
@@ -288,20 +260,22 @@ function RequesterPhone({
         <div className="flex items-start gap-3 text-sm">
             <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
             <div className="min-w-0">
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">Telefone</p>
+                <p className="text-overline text-muted-foreground mb-0.5">Telefone</p>
                 <div className="flex items-center gap-1 flex-wrap">
                     <p className="font-medium text-foreground">{shown ?? masked}</p>
                     {canReveal && (
-                        <button
-                            type="button"
+                        <Button
+                            variant="ghost"
+                            size="sm"
                             onClick={shown ? onHide : onReveal}
-                            disabled={reveal?.state === 'loading'}
-                            aria-label={shown ? 'Ocultar telefone' : 'Mostrar telefone completo'}
-                            className="inline-flex items-center gap-1 min-h-11 px-2 text-xs font-bold text-brand hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer"
+                            loading={reveal?.state === 'loading'}
+                            leftIcon={shown ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
                         >
-                            {shown ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
                             {reveal?.state === 'loading' ? 'Carregando...' : shown ? 'Ocultar' : 'Mostrar'}
-                        </button>
+                            {reveal?.state !== 'loading' && (
+                                <span className="sr-only">{shown ? ' telefone' : ' telefone completo'}</span>
+                            )}
+                        </Button>
                     )}
                 </div>
                 {reveal?.state === 'missing' && (
@@ -716,63 +690,62 @@ export function TicketsInbox() {
         <div className="flex flex-col lg:flex-row h-full bg-background overflow-hidden relative">
             <div
                 className={`
-        w-full lg:w-[320px] xl:w-[380px] flex flex-col bg-card border-r border-border shrink-0 z-10 shadow-[2px_0_8px_rgba(0,0,0,0.02)]
+        w-full lg:w-[320px] xl:w-[380px] flex flex-col bg-card border-r border-border shrink-0 z-10
         ${selectedId ? 'hidden lg:flex' : 'flex'}
       `}
             >
                 <div className="p-4 md:p-6 border-b border-border">
                     <div className="flex items-center justify-between mb-6">
-                        <h2 className="text-xl font-bold text-foreground">Ocorrências</h2>
+                        <h1 className="text-h1 text-foreground">Ocorrências</h1>
                         <div className="relative" ref={filterRef}>
-                            <button
+                            <IconButton
+                                className="relative"
                                 onClick={() => setFilterPanelOpen((v) => !v)}
                                 title="Filtrar"
                                 aria-label="Filtrar"
-                                className="inline-flex items-center justify-center min-w-11 min-h-11 relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                            >
-                                <Filter size={18} />
-                                {hasExtraFilters && (
-                                    <span aria-hidden="true" className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-brand" />
-                                )}
-                            </button>
+                                aria-expanded={filterPanelOpen}
+                                icon={
+                                    <>
+                                        <Filter className="size-5" strokeWidth={1.75} />
+                                        {hasExtraFilters && (
+                                            <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" />
+                                        )}
+                                    </>
+                                }
+                            />
 
                             {filterPanelOpen && (
                                 <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
                                     <div className="flex items-center justify-between">
                                         <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Filtros</p>
-                                        <button
+                                        <IconButton
+                                            className="-m-3"
                                             onClick={() => setFilterPanelOpen(false)}
-                                            aria-label="Fechar"
-                                            className="inline-flex items-center justify-center min-w-11 min-h-11 -m-3 text-muted-foreground hover:text-foreground cursor-pointer"
-                                        >
-                                            <X size={14} />
-                                        </button>
+                                            aria-label="Fechar filtros"
+                                            icon={<X />}
+                                        />
                                     </div>
 
                                     {activeTab === 'all' && (
-                                        <div className="flex flex-col gap-1.5">
-                                            <label className="text-xs font-medium text-foreground">Status</label>
-                                            <select
+                                        <FormField label="Status">
+                                            <Select
                                                 value={filterStatus}
                                                 onChange={(e) => changeFilter(setFilterStatus)(e.target.value as OccurrenceStatus | '')}
-                                                className={selectClass}
                                             >
                                                 <option value="">Todos os status</option>
                                                 {STATUS_OPTIONS.map((s) => (
                                                     <option key={s} value={s}>
-                                                        {STATUS_LABELS[s]}
+                                                        {OCCURRENCE_STATUS[s].label}
                                                     </option>
                                                 ))}
-                                            </select>
-                                        </div>
+                                            </Select>
+                                        </FormField>
                                     )}
 
-                                    <div className="flex flex-col gap-1.5">
-                                        <label className="text-xs font-medium text-foreground">Categoria</label>
-                                        <select
+                                    <FormField label="Categoria">
+                                        <Select
                                             value={filterCategory}
                                             onChange={(e) => changeFilter(setFilterCategory)(e.target.value as OccurrenceCategory | '')}
-                                            className={selectClass}
                                         >
                                             <option value="">Todas as categorias</option>
                                             {CATEGORY_OPTIONS.map((c) => (
@@ -780,67 +753,56 @@ export function TicketsInbox() {
                                                     {CATEGORY_LABELS[c]}
                                                 </option>
                                             ))}
-                                        </select>
-                                    </div>
+                                        </Select>
+                                    </FormField>
 
-                                    <div className="flex flex-col gap-1.5">
-                                        <label className="text-xs font-medium text-foreground">Prioridade</label>
-                                        <select
+                                    <FormField label="Prioridade">
+                                        <Select
                                             value={filterPriority}
                                             onChange={(e) => changeFilter(setFilterPriority)(e.target.value as OccurrencePriority | '')}
-                                            className={selectClass}
                                         >
                                             <option value="">Todas as prioridades</option>
                                             {PRIORITY_OPTIONS.map((p) => (
                                                 <option key={p} value={p}>
-                                                    {PRIORITY_LABELS[p]}
+                                                    {OCCURRENCE_PRIORITY[p].label}
                                                 </option>
                                             ))}
-                                        </select>
-                                    </div>
+                                        </Select>
+                                    </FormField>
 
                                     <div className="grid grid-cols-2 gap-2">
-                                        <div className="flex flex-col gap-1.5">
-                                            <label className="text-xs font-medium text-foreground">De</label>
-                                            <input
+                                        <FormField label="De">
+                                            <Input
                                                 type="date"
                                                 value={filterDateFrom}
                                                 max={filterDateTo || undefined}
                                                 onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
-                                                className={selectClass}
                                             />
-                                        </div>
-                                        <div className="flex flex-col gap-1.5">
-                                            <label className="text-xs font-medium text-foreground">Até</label>
-                                            <input
+                                        </FormField>
+                                        <FormField label="Até">
+                                            <Input
                                                 type="date"
                                                 value={filterDateTo}
                                                 min={filterDateFrom || undefined}
                                                 onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
-                                                className={selectClass}
                                             />
-                                        </div>
+                                        </FormField>
                                     </div>
 
-                                    <div className="flex flex-col gap-1.5">
-                                        <label className="text-xs font-medium text-foreground">Ordenar</label>
-                                        <select
+                                    <FormField label="Ordenar">
+                                        <Select
                                             value={sort}
                                             onChange={(e) => changeFilter(setSort)(e.target.value as OccurrenceSort)}
-                                            className={selectClass}
                                         >
                                             <option value="oldest">Mais antigas primeiro</option>
                                             <option value="newest">Mais recentes primeiro</option>
-                                        </select>
-                                    </div>
+                                        </Select>
+                                    </FormField>
 
                                     {hasExtraFilters && (
-                                        <button
-                                            onClick={clearFilters}
-                                            className="inline-flex items-center min-h-11 text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
-                                        >
+                                        <Button variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
                                             Limpar filtros
-                                        </button>
+                                        </Button>
                                     )}
                                 </div>
                             )}
@@ -878,17 +840,13 @@ export function TicketsInbox() {
                         )}
                     </div>
 
-                    <div className="relative">
-                        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                        <input
-                            type="text"
-                            value={searchText}
-                            onChange={(e) => setSearchText(e.target.value)}
-                            maxLength={100}
-                            placeholder="Buscar por protocolo (OC-42) ou texto..."
-                            className="w-full pl-9 pr-4 py-2 bg-accent/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-brand placeholder:text-muted-foreground"
-                        />
-                    </div>
+                    <SearchInput
+                        aria-label="Buscar ocorrência por protocolo ou texto"
+                        value={searchText}
+                        onChange={(e) => setSearchText(e.target.value)}
+                        maxLength={100}
+                        placeholder="Buscar por protocolo (OC-42) ou texto..."
+                    />
                 </div>
 
                 <div className={`flex-1 overflow-y-auto custom-scrollbar transition-opacity ${isFetching && list ? 'opacity-60' : ''}`}>
@@ -935,7 +893,7 @@ export function TicketsInbox() {
                                                     ? `Sem resposta há mais de ${FIRST_RESPONSE_LIMIT_HOURS} h`
                                                     : `Registrada em ${formatDateTime(occ.created_at)}`
                                             }
-                                            className={`inline-flex items-center gap-1 text-xs font-medium shrink-0 ml-2 ${overdue ? 'text-red-500 font-bold' : 'text-muted-foreground'}`}
+                                            className={`inline-flex items-center gap-1 text-xs font-medium shrink-0 ml-2 ${overdue ? 'text-danger-soft-foreground font-semibold' : 'text-muted-foreground'}`}
                                         >
                                             {overdue && <AlertTriangle size={12} aria-hidden="true" />}
                                             {overdue && (
@@ -951,9 +909,7 @@ export function TicketsInbox() {
                                     </span>
 
                                     <span className="flex items-center justify-between mt-2">
-                                        <span className="inline-flex items-center gap-1 bg-accent px-2 py-1 rounded text-[10px] font-bold text-muted-foreground uppercase">
-                                            {occ.category_label}
-                                        </span>
+                                        <Badge tone="neutral">{occ.category_label}</Badge>
                                         <span className="text-xs font-semibold text-muted-foreground tracking-wide">
                                             {unitLabel(occ)}
                                         </span>
@@ -975,12 +931,14 @@ export function TicketsInbox() {
         ${!selectedId ? 'hidden lg:flex' : 'flex'}
       `}
             >
-                <button
+                <Button
+                    variant="ghost"
+                    className="lg:hidden absolute top-3 left-4 z-header"
                     onClick={() => setSelected(null)}
-                    className="lg:hidden absolute top-3 left-4 min-h-11 px-2 text-brand font-bold flex items-center gap-1 z-20 cursor-pointer"
+                    leftIcon={<ChevronLeft aria-hidden="true" />}
                 >
-                    &lsaquo; Voltar
-                </button>
+                    Voltar
+                </Button>
 
                 <div className="flex-1 overflow-y-auto p-6 md:p-8 2xl:p-12 mt-10 lg:mt-0 custom-scrollbar">
                     <div className="w-full">
@@ -993,11 +951,11 @@ export function TicketsInbox() {
                                             <StatusBadge status={selected.status} />
                                             <PriorityBadge priority={selected.priority} />
                                         </div>
-                                        <h1 className="text-3xl font-black text-foreground mb-2 tracking-tight">
+                                        <h2 className="text-h2 text-foreground mb-2">
                                             {occurrenceHeading(selected)}
-                                        </h1>
+                                        </h2>
                                         <span
-                                            className={`flex items-center gap-1 text-xs ${isOverdue(selected, now) ? 'text-red-500 font-bold' : 'text-muted-foreground'}`}
+                                            className={`flex items-center gap-1 text-xs ${isOverdue(selected, now) ? 'text-danger-soft-foreground font-semibold' : 'text-muted-foreground'}`}
                                         >
                                             <Clock size={12} /> Registrada em {formatDateTime(selected.created_at)} (
                                             {formatAge(selected.created_at, now)})
@@ -1005,7 +963,8 @@ export function TicketsInbox() {
                                         </span>
                                     </div>
 
-                                    <button
+                                    <Button
+                                        size="lg"
                                         onClick={openStatusDrawer}
                                         disabled={selected.allowed_transitions.length === 0}
                                         title={
@@ -1013,24 +972,24 @@ export function TicketsInbox() {
                                                 ? 'Ocorrência encerrada — não pode mais ser alterada'
                                                 : undefined
                                         }
-                                        className="flex items-center gap-2 px-5 py-2.5 shrink-0 bg-brand text-white text-sm font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm"
+                                        leftIcon={<MessageSquare aria-hidden="true" />}
                                     >
-                                        <MessageSquare size={16} strokeWidth={2.5} /> Atualizar status
-                                    </button>
+                                        Atualizar status
+                                    </Button>
                                 </div>
 
                                 {/* Notebooks (lg to 2xl): the requester column is hidden, so its data sits under the title. */}
                                 <section
                                     aria-label="Solicitante e prazos"
-                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-2xl px-6 py-4 shadow-sm"
+                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-xl px-6 py-4 shadow-sm"
                                 >
                                     <div className="min-w-0">
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">Solicitante</p>
+                                        <p className="text-overline text-muted-foreground mb-0.5">Solicitante</p>
                                         <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                         {(selected.unit || !selected.unit_id) && (
-                                            <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                            <Badge tone="brand" className="mt-1">
                                                 {unitLabel(selected)}
-                                            </span>
+                                            </Badge>
                                         )}
                                     </div>
                                     {selected.user?.phone_masked && (
@@ -1046,7 +1005,7 @@ export function TicketsInbox() {
                                         <div className="flex items-start gap-3 text-sm min-w-0">
                                             <Mail size={16} className="text-muted-foreground mt-0.5 shrink-0" />
                                             <div className="min-w-0">
-                                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                                <p className="text-overline text-muted-foreground mb-0.5">
                                                     Email
                                                 </p>
                                                 <p className="font-medium text-foreground break-all">{selected.user.email}</p>
@@ -1054,7 +1013,7 @@ export function TicketsInbox() {
                                         </div>
                                     )}
                                     <div className="text-xs space-y-1">
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Prazos</p>
+                                        <p className="text-overline text-muted-foreground">Prazos</p>
                                         <p className="text-muted-foreground">
                                             Primeira resposta:{' '}
                                             <span className="font-medium text-foreground">
@@ -1081,8 +1040,8 @@ export function TicketsInbox() {
                                     <InfoCard icon={<MapPin size={22} strokeWidth={1.5} />} label={selected.unit_id ? 'Unidade' : 'Origem'} value={unitLabel(selected)} />
                                 </div>
 
-                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
-                                    <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-3">
+                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
+                                    <h3 className="text-overline text-muted-foreground mb-3">
                                         Detalhes da Ocorrência
                                     </h3>
                                     <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
@@ -1090,7 +1049,7 @@ export function TicketsInbox() {
                                     </p>
                                 </section>
 
-                                <section aria-label="Responder" className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
+                                <section aria-label="Responder" className="mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
                                     <div role="group" aria-label="Tipo de mensagem" className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
                                         <button
                                             type="button"
@@ -1109,14 +1068,15 @@ export function TicketsInbox() {
                                             onClick={() => setComposerMode('internal_note')}
                                             aria-pressed={effectiveMode === 'internal_note'}
                                             className={`min-h-11 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                                                effectiveMode === 'internal_note' ? 'bg-card text-amber-600 shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                                                effectiveMode === 'internal_note' ? 'bg-card text-warning-soft-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                                             }`}
                                         >
                                             Nota interna
                                         </button>
                                     </div>
 
-                                    <textarea
+                                    <Textarea
+                                        aria-label={effectiveMode === 'public_reply' ? 'Resposta ao morador' : 'Nota interna'}
                                         value={composerText}
                                         onChange={(e) => setComposerText(e.target.value)}
                                         maxLength={5000}
@@ -1125,57 +1085,47 @@ export function TicketsInbox() {
                                                 ? 'Escreva uma resposta para o morador...'
                                                 : 'Anotação visível só para a administração...'
                                         }
-                                        className={`w-full h-28 p-3 border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 transition-colors placeholder:text-muted-foreground ${
-                                            effectiveMode === 'internal_note'
-                                                ? 'bg-amber-50 border-amber-200 focus:ring-amber-300/40'
-                                                : 'bg-input-background border-border focus:ring-brand/30 focus:border-brand/60'
-                                        }`}
+                                        className={`h-28 resize-none ${effectiveMode === 'internal_note' ? 'bg-warning-soft' : ''}`}
                                     />
 
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3">
                                         {effectiveMode === 'public_reply' ? (
-                                            <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={notifyOnReply}
-                                                    onChange={(e) => setNotifyOnReply(e.target.checked)}
-                                                    className="w-4 h-4 rounded border border-border"
-                                                />
-                                                Notificar morador via WhatsApp
-                                                {!hasPhone && (
-                                                    <span className="text-xs text-muted-foreground">(morador sem telefone)</span>
-                                                )}
-                                            </label>
+                                            <Checkbox
+                                                checked={notifyOnReply}
+                                                onCheckedChange={(checked) => setNotifyOnReply(checked === true)}
+                                                label="Notificar morador via WhatsApp"
+                                                description={hasPhone ? undefined : 'Morador sem telefone cadastrado.'}
+                                            />
                                         ) : (
-                                            <p className="flex items-center gap-1.5 text-xs text-amber-600">
+                                            <p className="flex items-center gap-1.5 text-xs text-warning-soft-foreground">
                                                 <Lock size={12} /> O morador não vê notas internas.
                                             </p>
                                         )}
-                                        <button
+                                        <Button
                                             onClick={handleSend}
-                                            disabled={isSending || !canSend}
-                                            className="flex items-center justify-center gap-2 px-5 py-2 bg-brand text-white text-sm font-bold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                            disabled={!canSend}
+                                            loading={isSending}
+                                            leftIcon={<Send aria-hidden="true" />}
                                         >
-                                            <Send size={14} />
                                             {isSending
                                                 ? 'Enviando...'
                                                 : effectiveMode === 'internal_note'
                                                   ? 'Salvar nota'
                                                   : 'Enviar resposta'}
-                                        </button>
+                                        </Button>
                                     </div>
 
                                     {sendError && <p className="text-xs text-destructive mt-2">{sendError}</p>}
                                 </section>
 
                                 {/* The requester column is only on wide screens: here the contact stays reachable. */}
-                                <section className="lg:hidden mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm space-y-3">
-                                    <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Solicitante</h3>
+                                <section className="lg:hidden mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm space-y-3">
+                                    <h3 className="text-overline text-muted-foreground">Solicitante</h3>
                                     <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                     {(selected.unit || !selected.unit_id) && (
-                                        <span className="inline-block px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                        <Badge tone="brand">
                                             {unitLabel(selected)}
-                                        </span>
+                                        </Badge>
                                     )}
                                     {selected.user?.phone_masked && (
                                         <RequesterPhone
@@ -1189,8 +1139,8 @@ export function TicketsInbox() {
                                 </section>
 
                                 {selected.occurrence_media.length > 0 && activeCondoId && (
-                                    <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
-                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-4">
+                                    <section className="mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
+                                        <h3 className="text-overline text-muted-foreground mb-4">
                                             Evidências Anexadas
                                         </h3>
                                         {/* Keyed by occurrence: switching drops the previous files and their object URLs. */}
@@ -1204,19 +1154,17 @@ export function TicketsInbox() {
                                     </section>
                                 )}
 
-                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
+                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
                                     <div className="flex items-center justify-between mb-6">
-                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                        <h3 className="text-overline text-muted-foreground">
                                             Histórico
                                         </h3>
-                                        <button
+                                        <IconButton
                                             onClick={() => setEventsToken((t) => t + 1)}
                                             title="Atualizar histórico"
                                             aria-label="Atualizar histórico"
-                                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                        >
-                                            <RefreshCw size={14} />
-                                        </button>
+                                            icon={<RefreshCw />}
+                                        />
                                     </div>
 
                                     {timelineError ? (
@@ -1238,7 +1186,7 @@ export function TicketsInbox() {
                         ) : (
                             <div className="h-full flex flex-col items-center justify-center text-center p-12 opacity-50">
                                 <FileText size={48} className="mb-4 text-muted-foreground" />
-                                <h3 className="text-lg font-bold">Selecione uma Ocorrência</h3>
+                                <h2 className="text-h2">Selecione uma Ocorrência</h2>
                                 <p className="text-sm">Escolha uma ocorrência na lista para visualizar os detalhes.</p>
                             </div>
                         )}
@@ -1247,9 +1195,9 @@ export function TicketsInbox() {
             </div>
 
             {selected && (
-                <div className="w-[300px] bg-card border-l border-border p-6 shrink-0 overflow-y-auto custom-scrollbar shadow-[0_0_8px_rgba(0,0,0,0.02)] hidden 2xl:block">
+                <div className="w-[300px] bg-card border-l border-border p-6 shrink-0 overflow-y-auto custom-scrollbar hidden 2xl:block">
                     <div className="space-y-6">
-                        <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Solicitante</h3>
+                        <h3 className="text-overline text-muted-foreground mb-2">Solicitante</h3>
 
                         <div className="flex items-center gap-3">
                             <InitialsAvatar
@@ -1260,9 +1208,9 @@ export function TicketsInbox() {
                             <div>
                                 <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                 {(selected.unit || !selected.unit_id) && (
-                                    <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                    <Badge tone="brand" className="mt-1">
                                         {unitLabel(selected)}
-                                    </span>
+                                    </Badge>
                                 )}
                             </div>
                         </div>
@@ -1283,7 +1231,7 @@ export function TicketsInbox() {
                                 <div className="flex items-start gap-3 text-sm">
                                     <Mail size={16} className="text-muted-foreground mt-0.5 shrink-0" />
                                     <div>
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                        <p className="text-overline text-muted-foreground mb-0.5">
                                             Email
                                         </p>
                                         <p className="font-medium text-foreground truncate w-40">{selected.user.email}</p>
@@ -1293,7 +1241,7 @@ export function TicketsInbox() {
                         </div>
 
                         <div className="space-y-2 border-t border-border pt-4 text-xs">
-                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Prazos</p>
+                            <p className="text-overline text-muted-foreground">Prazos</p>
                             <p className="text-muted-foreground">
                                 Primeira resposta:{' '}
                                 <span className="font-medium text-foreground">
@@ -1317,172 +1265,135 @@ export function TicketsInbox() {
                 </div>
             )}
 
-            <div
-                className={`fixed inset-0 bg-black/30 z-40 transition-opacity duration-300 ${statusDrawerOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-                onClick={() => !isSaving && setStatusDrawerOpen(false)}
-            />
-
-            <aside
-                className={`
-                    fixed top-0 right-0 h-full w-full sm:w-[420px] bg-card border-l border-border
-                    z-50 flex flex-col shadow-2xl
-                    transition-transform duration-300 ease-in-out
-                    ${statusDrawerOpen ? 'translate-x-0' : 'translate-x-full'}
-                `}
+            <Sheet
+                open={statusDrawerOpen}
+                onOpenChange={(open) => {
+                    if (!open && !isSaving) setStatusDrawerOpen(false);
+                }}
             >
-                <div className="flex items-start justify-between px-6 pt-6 pb-5 border-b border-border">
-                    <div>
-                        <h2 className="text-base font-semibold text-foreground">Atualizar status</h2>
-                        {selected && (
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                {selected.protocol} · {selected.category_label}
-                            </p>
-                        )}
-                    </div>
-                    <button
-                        onClick={() => setStatusDrawerOpen(false)}
-                        aria-label="Fechar"
-                        className="inline-flex items-center justify-center min-w-11 min-h-11 -m-2.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                    >
-                        <X size={18} />
-                    </button>
-                </div>
+                <SheetContent size="md">
+                    <SheetHeader
+                        title="Atualizar status"
+                        description={selected && `${selected.protocol} · ${selected.category_label}`}
+                        closeDisabled={isSaving}
+                    />
 
-                <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-medium text-foreground">Status</label>
-                            <select
-                                value={pendingStatus}
-                                onChange={(e) => {
-                                    setPendingStatus(e.target.value as OccurrenceStatus);
-                                    setCloseErrors({});
-                                }}
-                                className={`${selectClass} py-2`}
-                            >
-                                {statusChoices.map((s) => (
-                                    <option key={s} value={s}>
-                                        {STATUS_LABELS[s]}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-medium text-foreground">Prioridade</label>
-                            <select
-                                value={pendingPriority}
-                                onChange={(e) => setPendingPriority(e.target.value as OccurrencePriority)}
-                                className={`${selectClass} py-2`}
-                            >
-                                {PRIORITY_OPTIONS.map((p) => (
-                                    <option key={p} value={p}>
-                                        {PRIORITY_LABELS[p]}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-
-                    {needsReason && (
-                        <div className="flex flex-col gap-4 bg-accent/50 border border-border rounded-lg p-4">
-                            <p className="text-[11px] text-muted-foreground">
-                                Fechar direto pede um motivo. Ele fica só no histórico do painel; o morador não vê.
-                            </p>
-                            <div className="flex flex-col gap-1.5">
-                                <label htmlFor="close-reason" className="text-xs font-medium text-foreground">
-                                    Motivo do encerramento
-                                </label>
-                                <select
-                                    id="close-reason"
-                                    value={closeReason}
+                    <SheetBody className="flex flex-col gap-5">
+                        <div className="grid grid-cols-2 gap-4">
+                            <FormField label="Status" required>
+                                <Select
+                                    value={pendingStatus}
                                     onChange={(e) => {
-                                        setCloseReason(e.target.value as OccurrenceCloseReason | '');
+                                        setPendingStatus(e.target.value as OccurrenceStatus);
                                         setCloseErrors({});
                                     }}
-                                    className={`${selectClass} py-2`}
                                 >
-                                    <option value="">Selecione...</option>
-                                    {closeReasons.map((r) => (
-                                        <option key={r.value} value={r.value}>
-                                            {r.label}
+                                    {statusChoices.map((s) => (
+                                        <option key={s} value={s}>
+                                            {OCCURRENCE_STATUS[s].label}
                                         </option>
                                     ))}
-                                </select>
-                                {closeReasons.length === 0 && (
-                                    <p className="text-xs text-destructive">
-                                        Não foi possível carregar os motivos. Atualize a página.
-                                    </p>
-                                )}
-                                {closeErrors.close_reason && (
-                                    <p className="text-xs text-destructive">{closeErrors.close_reason}</p>
-                                )}
-                            </div>
-                            {closeReason && (
-                                <div className="flex flex-col gap-1.5">
-                                    <label htmlFor="close-reason-note" className="text-xs font-medium text-foreground">
-                                        {selectedReason?.requires_note ? 'Descreva o motivo' : 'Detalhe (opcional)'}
-                                    </label>
-                                    <textarea
-                                        id="close-reason-note"
-                                        value={closeReasonNote}
-                                        maxLength={500}
+                                </Select>
+                            </FormField>
+                            <FormField label="Prioridade" required>
+                                <Select
+                                    value={pendingPriority}
+                                    onChange={(e) => setPendingPriority(e.target.value as OccurrencePriority)}
+                                >
+                                    {PRIORITY_OPTIONS.map((p) => (
+                                        <option key={p} value={p}>
+                                            {OCCURRENCE_PRIORITY[p].label}
+                                        </option>
+                                    ))}
+                                </Select>
+                            </FormField>
+                        </div>
+
+                        {needsReason && (
+                            <div className="flex flex-col gap-4 bg-accent/50 border border-border rounded-lg p-4">
+                                <p className="text-caption text-muted-foreground">
+                                    Fechar direto pede um motivo. Ele fica só no histórico do painel; o morador não vê.
+                                </p>
+                                <FormField
+                                    label="Motivo do encerramento"
+                                    required
+                                    error={
+                                        closeErrors.close_reason ??
+                                        (closeReasons.length === 0
+                                            ? 'Não foi possível carregar os motivos. Atualize a página.'
+                                            : undefined)
+                                    }
+                                >
+                                    <Select
+                                        value={closeReason}
                                         onChange={(e) => {
-                                            setCloseReasonNote(e.target.value);
+                                            setCloseReason(e.target.value as OccurrenceCloseReason | '');
                                             setCloseErrors({});
                                         }}
-                                        placeholder={closeReason === 'duplicate' ? 'Ex.: Duplicada da OC-12.' : undefined}
-                                        className="w-full h-20 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
-                                    ></textarea>
-                                    {closeErrors.close_reason_note && (
-                                        <p className="text-xs text-destructive">{closeErrors.close_reason_note}</p>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    )}
+                                    >
+                                        <option value="">Selecione...</option>
+                                        {closeReasons.map((r) => (
+                                            <option key={r.value} value={r.value}>
+                                                {r.label}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                </FormField>
+                                {closeReason && (
+                                    <FormField
+                                        label={selectedReason?.requires_note ? 'Descreva o motivo' : 'Detalhe'}
+                                        required={selectedReason?.requires_note}
+                                        optional={!selectedReason?.requires_note}
+                                        error={closeErrors.close_reason_note}
+                                    >
+                                        <Textarea
+                                            value={closeReasonNote}
+                                            maxLength={500}
+                                            onChange={(e) => {
+                                                setCloseReasonNote(e.target.value);
+                                                setCloseErrors({});
+                                            }}
+                                            placeholder={closeReason === 'duplicate' ? 'Ex.: Duplicada da OC-12.' : undefined}
+                                            className="h-20 resize-none"
+                                        />
+                                    </FormField>
+                                )}
+                            </div>
+                        )}
 
-                    <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-foreground">Mensagem ao morador (opcional)</label>
-                        <textarea
-                            value={statusMessage}
-                            onChange={(e) => setStatusMessage(e.target.value)}
-                            placeholder="Ex.: O encanador vem amanhã às 9h."
-                            className="w-full h-28 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
-                        ></textarea>
-                        <p className="text-[11px] text-muted-foreground">Entra no histórico como resposta ao morador.</p>
-                    </div>
+                        <FormField
+                            label="Mensagem ao morador"
+                            optional
+                            hint="Entra no histórico como resposta ao morador."
+                        >
+                            <Textarea
+                                value={statusMessage}
+                                onChange={(e) => setStatusMessage(e.target.value)}
+                                placeholder="Ex.: O encanador vem amanhã às 9h."
+                                className="h-28 resize-none"
+                            />
+                        </FormField>
 
-                    <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
-                        <input
-                            type="checkbox"
+                        <Checkbox
                             checked={notifyOnStatus}
-                            onChange={(e) => setNotifyOnStatus(e.target.checked)}
-                            className="w-4 h-4 rounded border border-border"
+                            onCheckedChange={(checked) => setNotifyOnStatus(checked === true)}
+                            label="Notificar morador via WhatsApp"
+                            description={hasPhone ? undefined : 'Morador sem telefone cadastrado.'}
                         />
-                        Notificar morador via WhatsApp
-                        {!hasPhone && <span className="text-xs text-muted-foreground">(morador sem telefone)</span>}
-                    </label>
 
-                    {saveError && <p className="text-xs text-destructive">{saveError}</p>}
-                </div>
+                        {saveError && <p className="text-caption text-destructive">{saveError}</p>}
+                    </SheetBody>
 
-                <div className="px-6 py-4 border-t border-border flex items-center gap-3">
-                    <button
-                        onClick={handleSaveStatus}
-                        disabled={isSaving}
-                        className="flex-1 py-2.5 bg-brand text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                    >
-                        {isSaving ? 'Salvando...' : 'Salvar Alterações'}
-                    </button>
-                    <button
-                        onClick={() => setStatusDrawerOpen(false)}
-                        disabled={isSaving}
-                        className="px-5 py-2.5 border border-border text-sm font-medium text-foreground rounded-lg hover:bg-accent transition-colors disabled:opacity-50 cursor-pointer"
-                    >
-                        Cancelar
-                    </button>
-                </div>
-            </aside>
+                    <SheetFooter>
+                        <Button variant="secondary" size="lg" onClick={() => setStatusDrawerOpen(false)} disabled={isSaving}>
+                            Cancelar
+                        </Button>
+                        <Button size="lg" onClick={handleSaveStatus} loading={isSaving}>
+                            {isSaving ? 'Salvando...' : 'Salvar alterações'}
+                        </Button>
+                    </SheetFooter>
+                </SheetContent>
+            </Sheet>
         </div>
     );
 }

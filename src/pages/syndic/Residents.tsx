@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, QrCode, Search, Upload, UserCheck, UserX, Users, X } from 'lucide-react';
+import { Pencil, Plus, QrCode, Upload, UserCheck, UserX, Users, X } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import * as residentService from '../../services/residentService';
 import type { BackendResident, ResidentListMeta, ResidentStatus } from '../../services/residentService';
@@ -9,6 +9,7 @@ import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { colorFor, initialsFor } from '../../lib/avatar';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { lazyModal } from '../../lib/lazyModal';
+import { RESIDENT_ONBOARDING, RESIDENT_RELATIONSHIP, RESIDENT_ROLE, RESIDENT_STATUS } from '../../lib/status';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
@@ -17,6 +18,10 @@ import type { UnitOption } from '../../components/ui/ResidentFormDrawer';
 import { ResidentImportModal } from '../../components/ui/ResidentImportModal';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
+import { SearchInput } from '@/components/ui/SearchInput';
 
 // Loaded on open: they bring libphonenumber-js and qrcode, kept out of the main bundle.
 const ResidentFormDrawer = lazyModal(() =>
@@ -27,24 +32,6 @@ const BotPosterModal = lazyModal(() => import('../../components/ui/BotPosterModa
 const PER_PAGE = 15;
 
 type Tab = ResidentStatus | 'all';
-
-type BadgeVariant = 'owner' | 'tenant' | 'dependent' | 'porter' | 'active' | 'inactive' | 'disputed';
-
-const BADGE_STYLES: Record<BadgeVariant, string> = {
-    owner: 'bg-blue-50 text-blue-600',
-    tenant: 'bg-purple-50 text-purple-600',
-    dependent: 'bg-sky-50 text-sky-700',
-    porter: 'bg-amber-50 text-amber-700',
-    active: 'bg-emerald-50 text-emerald-600',
-    inactive: 'bg-red-50 text-red-600',
-    disputed: 'bg-amber-50 text-amber-700',
-};
-
-function Badge({ variant, children }: { variant: BadgeVariant; children: React.ReactNode }) {
-    return (
-        <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${BADGE_STYLES[variant]}`}>{children}</span>
-    );
-}
 
 function unitLabel(resident: BackendResident) {
     if (!resident.unit) return null;
@@ -218,53 +205,43 @@ export function Residents() {
         }
     }
 
-    const headerButton =
-        'flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium border border-border rounded-lg bg-card hover:bg-accent transition-colors text-foreground shadow-sm cursor-pointer';
-
     return (
         <div className="flex flex-col gap-4 md:gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-foreground">Moradores</h1>
+                    <h1 className="text-h1 text-foreground">Moradores</h1>
                     <p className="text-muted-foreground mt-0.5 text-xs md:text-sm">
                         Cadastre moradores e porteiros. É pelo telefone cadastrado que eles são atendidos no WhatsApp.
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button onClick={() => setPosterOpen(true)} className={headerButton}>
-                        <QrCode size={16} /> Cartaz do bot
-                    </button>
-                    <button onClick={() => setImportOpen(true)} className={headerButton}>
-                        <Upload size={16} /> Importar CSV
-                    </button>
-                    <button
-                        onClick={() => setFormTarget(null)}
-                        className="bg-brand text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
-                    >
-                        <Plus size={18} /> Novo morador
-                    </button>
+                    <Button variant="secondary" onClick={() => setPosterOpen(true)} leftIcon={<QrCode aria-hidden="true" />}>
+                        Gerar cartaz do bot
+                    </Button>
+                    <Button variant="secondary" onClick={() => setImportOpen(true)} leftIcon={<Upload aria-hidden="true" />}>
+                        Importar CSV
+                    </Button>
+                    <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
+                        Novo morador
+                    </Button>
                 </div>
             </div>
 
             {notices.length > 0 && (
-                <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-4 py-3">
+                <div className="flex items-start gap-3 bg-warning-soft border border-warning-accent/40 text-warning-soft-foreground text-sm rounded-lg px-4 py-3">
                     <div className="flex-1 flex flex-col gap-1">
                         {notices.map((notice, i) => (
                             <p key={i}>{notice}</p>
                         ))}
                     </div>
-                    <button onClick={() => setNotices([])} title="Fechar aviso" aria-label="Fechar aviso" className="inline-flex items-center justify-center min-w-11 min-h-11 shrink-0 cursor-pointer">
-                        <X size={16} />
-                    </button>
+                    <IconButton onClick={() => setNotices([])} title="Fechar aviso" aria-label="Fechar aviso" icon={<X />} />
                 </div>
             )}
 
             {actionError && (
                 <div className="flex items-start gap-3 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
                     <p className="flex-1">{actionError}</p>
-                    <button onClick={() => setActionError(null)} title="Fechar aviso" aria-label="Fechar aviso" className="inline-flex items-center justify-center min-w-11 min-h-11 shrink-0 cursor-pointer">
-                        <X size={16} />
-                    </button>
+                    <IconButton onClick={() => setActionError(null)} title="Fechar aviso" aria-label="Fechar aviso" icon={<X />} />
                 </div>
             )}
 
@@ -281,23 +258,20 @@ export function Residents() {
                         ]}
                     />
                 </div>
-                <div className="relative flex-1">
-                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                        type="text"
-                        value={searchText}
-                        onChange={(e) => setSearchText(e.target.value)}
-                        maxLength={100}
-                        placeholder="Buscar por nome, unidade ou bloco..."
-                        className="w-full pl-9 pr-4 py-2 bg-card border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-brand placeholder:text-muted-foreground"
-                    />
-                </div>
+                <SearchInput
+                    aria-label="Buscar morador por nome, unidade ou bloco"
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
+                    maxLength={100}
+                    placeholder="Buscar por nome, unidade ou bloco..."
+                    className="flex-1"
+                />
             </div>
 
             {loadError && <ErrorState message={loadError} onRetry={refresh} />}
 
             <div
-                className={`bg-card border border-border rounded-2xl shadow-sm overflow-hidden flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''} ${!list && loadError ? 'hidden' : ''}`}
+                className={`bg-card border border-border rounded-xl shadow-sm overflow-hidden flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''} ${!list && loadError ? 'hidden' : ''}`}
             >
                 {!list ? (
                     !loadError && <p className="px-6 py-16 text-center text-sm text-muted-foreground">Carregando...</p>
@@ -351,58 +325,56 @@ export function Residents() {
                                             </td>
                                             <td className="px-6 py-4">
                                                 {resident.role === 'porter' ? (
-                                                    <Badge variant="porter">Porteiro</Badge>
+                                                    <Badge tone={RESIDENT_ROLE.porter.tone}>{RESIDENT_ROLE.porter.label}</Badge>
                                                 ) : resident.relationship ? (
-                                                    <Badge variant={resident.relationship}>
-                                                        {resident.relationship_label ?? resident.relationship}
+                                                    <Badge tone={RESIDENT_RELATIONSHIP[resident.relationship]?.tone ?? 'neutral'}>
+                                                        {RESIDENT_RELATIONSHIP[resident.relationship]?.label ?? resident.relationship_label ?? resident.relationship}
                                                     </Badge>
                                                 ) : (
-                                                    <span className="text-xs text-muted-foreground">Morador</span>
+                                                    <span className="text-xs text-muted-foreground">{RESIDENT_ROLE.resident.label}</span>
                                                 )}
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div className="flex flex-wrap items-center gap-1.5">
-                                                    <Badge variant={resident.status}>
-                                                        {resident.status === 'active' ? 'Ativo' : 'Inativo'}
+                                                    <Badge tone={RESIDENT_STATUS[resident.status].tone} dot>
+                                                        {RESIDENT_STATUS[resident.status].label}
                                                     </Badge>
                                                     {/* Said in the bot the unit is not theirs (CONDOMINUS#44); saving the record clears it. */}
                                                     {resident.onboarding?.status === 'disputed' && (
                                                         <span title="No WhatsApp, a pessoa disse que a unidade não é dela. Confira o cadastro e salve para o bot perguntar de novo.">
-                                                            <Badge variant="disputed">Contestou a unidade</Badge>
+                                                            <Badge tone={RESIDENT_ONBOARDING.disputed.tone}>
+                                                                {RESIDENT_ONBOARDING.disputed.label}
+                                                            </Badge>
                                                         </span>
                                                     )}
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div className="flex items-center justify-end gap-1">
-                                                    <button
+                                                    <IconButton
                                                         onClick={() => setFormTarget(resident)}
                                                         title="Editar"
                                                         aria-label="Editar"
-                                                        className="inline-flex items-center justify-center min-w-11 min-h-11 p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-lg transition-colors cursor-pointer"
-                                                    >
-                                                        <Pencil size={16} />
-                                                    </button>
+                                                        icon={<Pencil />}
+                                                    />
                                                     {resident.status === 'active' ? (
-                                                        <button
+                                                        <IconButton
+                                                            variant="danger"
                                                             onClick={() => setDeactivateTarget(resident)}
                                                             disabled={busy}
                                                             title="Desativar"
                                                             aria-label="Desativar"
-                                                            className="inline-flex items-center justify-center min-w-11 min-h-11 p-2 text-muted-foreground hover:text-destructive hover:bg-accent rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
-                                                        >
-                                                            <UserX size={16} />
-                                                        </button>
+                                                            icon={<UserX />}
+                                                        />
                                                     ) : (
-                                                        <button
+                                                        <IconButton
+                                                            variant="success"
                                                             onClick={() => void handleReactivate(resident)}
                                                             disabled={busy}
                                                             title="Reativar"
                                                             aria-label="Reativar"
-                                                            className="inline-flex items-center justify-center min-w-11 min-h-11 p-2 text-muted-foreground hover:text-success hover:bg-accent rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
-                                                        >
-                                                            <UserCheck size={16} />
-                                                        </button>
+                                                            icon={<UserCheck />}
+                                                        />
                                                     )}
                                                 </div>
                                             </td>

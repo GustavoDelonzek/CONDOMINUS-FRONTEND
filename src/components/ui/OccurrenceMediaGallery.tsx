@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, Download, FileText, Image as ImageIcon, Music, RefreshCw, Video, X } from 'lucide-react';
 import { ApiError } from '../../services/apiClient';
 import * as occurrenceService from '../../services/occurrenceService';
 import type { OccurrenceMedia } from '../../services/occurrenceService';
 import { formatDateTime } from '../../lib/format';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/Dialog';
 
 interface OccurrenceMediaGalleryProps {
     condominiumId: string;
@@ -127,16 +130,17 @@ function MediaThumb({
                 <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <AlertTriangle size={14} /> {state.message}
                 </span>
-                <button
-                    type="button"
+                <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={() => {
                         setState({ status: 'loading' });
                         setAttempt((n) => n + 1);
                     }}
-                    className="flex items-center gap-1 text-xs font-semibold text-brand hover:underline cursor-pointer"
+                    leftIcon={<RefreshCw aria-hidden="true" />}
                 >
-                    <RefreshCw size={12} /> Tentar de novo
-                </button>
+                    Tentar de novo
+                </Button>
             </div>
         );
     }
@@ -208,59 +212,35 @@ function ImageThumb({
 }
 
 function MediaLightbox({ viewing, onClose }: { viewing: Viewing; onClose: () => void }) {
-    const closeRef = useRef<HTMLButtonElement>(null);
-
-    // Focus goes to the close button, back to the thumbnail on close; the page
-    // behind does not scroll while the dialog is open.
-    useEffect(() => {
-        const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        closeRef.current?.focus();
-        return () => {
-            document.body.style.overflow = previousOverflow;
-            previous?.focus();
-        };
-    }, []);
-
-    // Esc closes even when the focus is outside the dialog. The close button is
-    // the only focusable element, so Tab stays on it.
-    useEffect(() => {
-        function onKeyDown(e: KeyboardEvent) {
-            if (e.key === 'Escape') onClose();
-            if (e.key === 'Tab') {
-                e.preventDefault();
-                closeRef.current?.focus();
-            }
-        }
-        document.addEventListener('keydown', onKeyDown);
-        return () => document.removeEventListener('keydown', onKeyDown);
-    }, [onClose]);
-
+    // Radix Dialog: focus on "Fechar", Tab stays inside, Esc closes, the page behind does not scroll
+    // and the focus goes back to the thumbnail.
     return (
-        <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={viewing.label}
-            className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-6"
-            onClick={onClose}
-        >
-            <button
-                ref={closeRef}
-                type="button"
-                onClick={onClose}
-                aria-label="Fechar"
-                className="inline-flex items-center justify-center min-w-11 min-h-11 absolute top-4 right-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent
+                aria-describedby={undefined}
+                overlayClassName="bg-foreground/80"
+                className="inset-0 m-0 max-h-none max-w-none items-center justify-center rounded-none border-0 bg-transparent p-6 shadow-none"
+                // Clicking around the image closes, like clicking the backdrop.
+                onClick={(e) => {
+                    if (e.target === e.currentTarget) onClose();
+                }}
             >
-                <X size={20} />
-            </button>
-            <img
-                src={viewing.url}
-                alt={viewing.label}
-                onClick={(e) => e.stopPropagation()}
-                className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
-            />
-        </div>
+                <DialogTitle className="sr-only">{viewing.label}</DialogTitle>
+                <DialogClose asChild>
+                    <IconButton
+                        aria-label="Fechar"
+                        title="Fechar"
+                        icon={<X className="size-5" />}
+                        className="absolute right-4 top-4 rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                    />
+                </DialogClose>
+                <img
+                    src={viewing.url}
+                    alt={viewing.label}
+                    className="max-h-full max-w-full rounded-lg object-contain shadow-xl"
+                />
+            </DialogContent>
+        </Dialog>
     );
 }
 

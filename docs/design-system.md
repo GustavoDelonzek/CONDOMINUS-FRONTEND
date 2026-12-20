@@ -109,6 +109,22 @@ tons 500 da referência original (`#10B981`, `#EF4444`, `#F59E0B`) não passam A
 Exemplos de uso: `bg-success-soft text-success-soft-foreground`, `bg-danger text-white`, ponto
 `bg-warning-accent`. **Use o componente `Badge`** (§8) em vez de combinar à mão.
 
+**Contraste da `Badge`** (texto, medido com a fórmula da WCAG). Todas as 18 combinações passam AA:
+
+| Tom | `solid` (branco sobre `solid`) | `soft` (`soft-foreground` sobre `soft`) | `outline` (`soft-foreground` sobre card / fundo / muted) |
+|---|---|---|---|
+| success | 5,5:1 | 5,2:1 | 5,5 / 5,1 / 5,0:1 |
+| warning | 5,0:1 | 4,8:1 | 5,0 / 4,7 / 4,6:1 |
+| danger | 4,8:1 | 5,9:1 | 6,5 / 6,0 / 5,9:1 |
+| info | 5,2:1 | 6,2:1 | 6,7 / 6,2 / 6,1:1 |
+| neutral | 7,6:1 | 9,4:1 | 10,4 / 9,7 / 9,4:1 |
+| brand | 5,6:1 | 7,0:1 | 7,8 / 7,3 / 7,1:1 |
+
+A borda da `outline` e o ponto (`dot`) usam `accent` e são decorativos: o texto identifica o
+status. O mapa tom → classes fica só em `src/components/ui/badgeVariants.ts` (`softToneClasses`,
+`solidToneClasses`, `borderToneClasses`, `accentToneClasses`); superfícies que não são badge (círculo
+de ícone, segmento da barra de disponibilidade, ponto da linha do tempo) reaproveitam esses mapas.
+
 ### 3.4 Significado fixo
 
 - **Marca (azul):** ação, seleção, item ativo. "Selecionado" é sempre marca, nunca âmbar.
@@ -118,13 +134,27 @@ Exemplos de uso: `bg-success-soft text-success-soft-foreground`, `bg-danger text
 - **Info:** informativo e neutro-positivo (em andamento).
 - **Neutral:** encerrado, inativo, categoria.
 
-O mapa enum → `{ label, tone }` fica **só** em `src/lib/status.ts`.
+O mapa enum → `{ label, tone }` fica **só** em `src/lib/status.ts`. As telas e o Relatório leem
+os rótulos e os tons dali; nenhuma página guarda mapa próprio. Tabela tom → uso:
+
+| Tom | Onde aparece hoje |
+|---|---|
+| brand | Reserva selecionada na barra de disponibilidade (`solid`); unidade do solicitante; contadores; eventos comuns da linha do tempo |
+| danger | Ocorrência de prioridade alta; reserva recusada; horário ocupado na barra (confirmada ou bloqueada); WhatsApp desconectado; comunicado que falhou; falha ao notificar o morador; prazo de resposta estourado |
+| warning | Ocorrência aberta; prioridade média; reserva aguardando aprovação; horário que pode entrar em conflito na barra; WhatsApp conectando ou não confirmado; morador que contestou a unidade; nota interna |
+| success | Ocorrência resolvida; reserva confirmada; WhatsApp conectado; morador ativo; comunicado enviado; morador notificado |
+| info | Ocorrência em andamento; comunicado na fila; informação pedida ao morador |
+| neutral | Ocorrência encerrada; prioridade baixa; reserva cancelada, concluída, expirada ou bloqueada; morador inativo; vínculo (proprietário, inquilino, dependente, porteiro); categoria; área comum inativa; comunicado com pedido de saída |
+
+Na lista, o status vai em `soft` com `dot` e a prioridade em `outline`, para não confundir os dois
+quando aparecem lado a lado.
 
 ### 3.5 Gráficos
 
-Série principal em `--primary`. Categorias em `--chart-1` a `--chart-5` (paleta validada para
-daltonismo, definida na issue de tokens). Os gráficos leem os tokens via `var(--…)`, nunca hex no
-JSX.
+Série principal em `--primary`. Categorias em `--chart-1` a `--chart-5`: `--chart-1` é a própria
+`--primary` e as demais vêm da paleta Okabe-Ito, segura para daltonismo (`#E69F00`, `#009E73`,
+`#CC79A7`, `#56B4E9`). Eixos usam `--muted-foreground` e a grade usa `--border`. Os gráficos leem os
+tokens via `var(--…)`, nunca hex no JSX.
 
 ### 3.6 Exceções permitidas
 
@@ -161,8 +191,11 @@ Fora da escala: `1.5`, `2.5`, `3.5`, `7`, `9`, `11`. A altura de controles vem d
 ## 5. Tipografia
 
 **Fonte:** Inter Variable, self-hosted (`@fontsource-variable/inter`), com fallback
-`ui-sans-serif, system-ui, sans-serif`. Números em KPIs, tabelas, horários e protocolos usam
-`tabular-nums`.
+`ui-sans-serif, system-ui, sans-serif`. O pacote é importado em `src/main.tsx` e a família entra
+em `--font-sans` no `@theme` de `src/index.css`. Os `.woff2` vão no bundle (sem Google Fonts), então
+a fonte funciona offline e na impressão do Relatório e do Cartaz do bot. Não declare
+`font-family` em componente. Números em KPIs, tabelas, horários e protocolos usam
+`tabular-nums` (já aplicado a toda `<table>` no `index.css`).
 
 **Escala.** O corpo da UI é 14 px (`text-sm`), o padrão dos componentes do shadcn/ui e do
 Tailwind UI. Painéis densos ficam entre 13 e 14 px, e 14 px é o mais seguro para um público não
@@ -283,9 +316,9 @@ projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (deci
 | `IconButton` | `aria-label` obrigatório no tipo, `size`, `variant` | ~12 variações | #36 |
 | `Dialog` / `ConfirmDialog` | `title`, `description`, rodapé padrão | 13 overlays à mão | #37 |
 | `Sheet` | `side: right \| bottom`, `size: sm (400) \| md (480) \| lg (640)`, largura total no celular | drawers à mão | #37 |
-| `FormField` | `label`, `hint`, `error`, `required \| optional`, gera id e aria | 5 `Field` locais | #38 |
-| `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `SearchInput` | `invalid`, `size` | 11 `inputClass` | #38 |
-| `Badge` | `tone`, `variant: soft \| solid \| outline`, `dot` | 4 formatos | #39 |
+| `FormField` / `Form` / `FieldGroup` | `label`, `hint`, `error`, `required \| optional`, `counter`, `name` (react-hook-form); gera id e aria | 5 `Field` locais | #38 |
+| `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `SearchInput`, `Label` | `invalid`, `size` (`Input`, `Select`); `label` e `description` (`Checkbox`, `Switch`) | 11 `inputClass` | #38 |
+| `Badge` | `tone: neutral \| brand \| success \| warning \| danger \| info`, `variant: soft \| solid \| outline`, `size: sm (12 px) \| md (14 px)`, `dot`, `asChild`; raio `rounded-sm`, sem caixa alta | 4 formatos | #39 |
 | `PageContainer`, `PageHeader` | `title`, `description`, `actions`, `breadcrumb` | 5 estilos de título | #40 |
 | `Card`, `StatCard` | `padding`; `label`, `value`, `delta`, `icon`, `tone` | 3 receitas | #40 |
 | `DataList` | colunas declaradas uma vez; tabela em `md+`, cards no celular | tabelas com scroll horizontal | #40 |
@@ -296,6 +329,114 @@ projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (deci
 
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
 telas. Variante nova se adiciona no componente, não com `className` na tela.
+
+**Setup do shadcn/ui.** `components.json` na raiz; alias `@/` → `src/` no `vite.config.ts` e nos
+`tsconfig`; `cn()` (`clsx` + `tailwind-merge`) em `src/lib/utils.ts`, configurado para conhecer os
+tokens próprios (`text-body-sm`, `z-modal` etc.). Ao rodar `npx shadcn@latest add`, confira o diff
+do `src/index.css`: os tokens daqui prevalecem sobre os do template.
+
+### 8.1 Button e IconButton
+
+`src/components/ui/Button.tsx`, `IconButton.tsx` e `buttonVariants.ts` (variantes com
+`class-variance-authority`). Raio `rounded-md`, texto `body-sm` 500, ícone de 16 px, `gap-2`.
+Estados: hover de 150 ms, `focus-visible` global (§7.5), desabilitado com `opacity-50` e
+`cursor-not-allowed`.
+
+| Variante | Visual | Uso |
+|---|---|---|
+| `primary` (padrão) | Fundo `--primary`, texto branco | A ação principal da tela ou do rodapé. Uma por área |
+| `secondary` | Borda `--border`, fundo card | Ações de apoio: Cancelar, Atualizar, Importar, paginação, recusar antes da confirmação |
+| `ghost` | Sem fundo; `--accent` no hover | Ação terciária: Voltar, Limpar filtros, Trocar |
+| `danger` | Fundo `--danger`, texto branco | Confirmação destrutiva (`ConfirmDialog`, §9.4) |
+| `success` | Fundo `--success`, texto branco | Aprovar e concluir (reservas) |
+| `link` | Texto `--primary`, sublinhado no hover, sem altura de controle | Só ação dentro de texto corrido ("Baixar modelo"); ação isolada usa `ghost` `sm` |
+
+| Tamanho | Altura | Uso |
+|---|---|---|
+| `sm` | 32 px no desktop; 44 px abaixo de `md` | Toolbar e ações densas no desktop |
+| `md` (padrão) | 40 px no desktop; 44 px abaixo de `md` (768 px) | Quase tudo |
+| `lg` | 44 px | CTA principal, rodapé de drawer e login |
+
+Props: `loading` (troca o ícone por spinner, marca `aria-busy` e desabilita, §9.6), `leftIcon`
+(ícone antes do texto, recebe `aria-hidden`) e `asChild` (aplica o estilo a um `<Link>` filho).
+O `type` padrão é `button`; formulário passa `type="submit"`.
+
+**IconButton.** Botão só com ícone. `aria-label` é **obrigatório no tipo** (o TypeScript recusa
+sem ele); o ícone vai em `icon` e fica `aria-hidden`. Tamanhos: `md` (padrão) 44 × 44 px, o alvo
+de toque do §6.4; `sm` 32 px, só em toolbar densa no desktop. Variantes: `ghost` (padrão, ícone
+`muted-foreground` que escurece no hover), `secondary`, `primary`, `danger` (ghost destrutivo:
+excluir, desativar) e `success` (ghost de confirmação: salvar edição inline).
+
+**Texto:** sentence case e verbo no início ("Adicionar bloco", "Salvar alterações", "Novo
+morador"). Durante `loading`, o texto pode virar gerúndio ("Salvando...").
+
+### 8.2 Dialog, Sheet e ConfirmDialog
+
+`src/components/ui/Dialog.tsx`, `Sheet.tsx`, `ConfirmDialog.tsx` e `overlayVariants.ts`, sobre o
+Radix Dialog e o Radix AlertDialog (`dialog`, `sheet` e `alert-dialog` do shadcn/ui). O Radix prende
+o foco, fecha com Esc, trava o scroll do fundo, marca `aria-modal` e liga `aria-labelledby` e
+`aria-describedby` ao cabeçalho. Os overlays abrem por estado (sem `DialogTrigger`), então
+`useOverlayFocus` guarda o elemento focado na abertura e devolve o foco a ele ao fechar.
+
+| Peça | Uso |
+|---|---|
+| `Dialog` + `DialogContent size` | `sm` (`max-w-sm`), `md` (padrão, `max-w-lg`), `lg` (`max-w-2xl`), `xl` (`max-w-4xl`, tabela). Fica 16 px longe das bordas da tela e o corpo rola por dentro |
+| `Sheet` + `SheetContent side size` | `side="right"` (padrão) com `size` `sm` 400, `md` 480 (padrão) e `lg` 640 px, largura total no celular; `side="bottom"` para menu no celular |
+| `DialogHeader` / `SheetHeader` | `title` (`h2`, estilo `h2`), `description`, `actions` (ex.: "Atualizar") e o botão "Fechar"; `closeDisabled` enquanto salva |
+| `DialogBody` / `SheetBody` | Área rolável, padding de 24 px (16 px no celular) |
+| `DialogFooter` / `SheetFooter` | Secundário primeiro, primário por último (§9.3) |
+| `ConfirmDialog` | `role="alertdialog"`; o foco começa em "Cancelar"; clique fora não fecha |
+
+Raio `rounded-xl`, sombra `shadow-xl`, fundo em `z-overlay` e conteúdo em `z-modal` (§7.3). Entrada
+de 200–250 ms e saída de 150 ms; com movimento reduzido, só fade (§7.4). Para o primeiro campo de
+um formulário receber o foco ao abrir, marque-o com `data-autofocus` (não use `autoFocus`: ele
+rouba o elemento para onde o foco volta). Para impedir o fechamento enquanto salva, ignore o
+`onOpenChange(false)` durante o `loading`.
+
+**O que não é Button:** item de lista ou de menu, opção de seleção (cards de condomínio, horários,
+dias), abas e controles segmentados (`aria-pressed`) e item de navegação. Esses usam o componente
+próprio (`Tabs`/`SegmentedControl`, #42; `DataList`, #40; `Dialog`, #37).
+
+### 8.3 Campos de formulário
+
+`src/components/ui/FormField.tsx`, `Input.tsx`, `Textarea.tsx`, `Select.tsx`, `SearchInput.tsx`,
+`Checkbox.tsx`, `Switch.tsx`, `Label.tsx` e `fieldVariants.ts`. Base: `input`, `textarea`,
+`checkbox`, `switch`, `label` e `form` do shadcn/ui, ajustados aos tokens.
+
+**Aparência.** Borda `--input` (3,1:1, §3.1), fundo `--card`, raio `rounded-md`. Altura de 40 px no
+desktop e 44 px abaixo de `md` (`size="md"`, padrão); `size="sm"` dá 32 px no desktop, só em toolbar
+densa. Texto de 16 px no celular e 14 px a partir de `md` (`text-body md:text-body-sm`, o
+`text-base md:text-sm` do shadcn), para o iOS não dar zoom. Foco: anel global (§7.5) e borda
+`--primary`. Desabilitado: fundo `--muted`. Erro (`aria-invalid`): borda e anel `--danger`.
+
+**FormField.** Envolve um único campo e liga sozinho `htmlFor`, `id` (`useId`), `aria-invalid`,
+`aria-required` e `aria-describedby` (ajuda e erro). O erro aparece com ícone e texto `caption`
+abaixo do campo, além da borda. Props: `label`, `hint`, `error`, `required` (só `aria-required`),
+`optional` (mostra "(opcional)"), `counter` ("42/120" à direita do rótulo) e `name`.
+
+- **Conteúdo:** a maioria dos campos é obrigatória, então **marca-se o opcional**, não o
+  obrigatório. Sem asterisco.
+- **Com react-hook-form:** envolva o `<form>` em `<Form {...form}>` (o `FormProvider`, como o `form`
+  do shadcn) e passe `name` ao `FormField`; o erro sai do `formState` do campo. Os campos usam
+  `{...register('campo')}` normalmente.
+- **Sem react-hook-form:** passe `error` direto.
+- **Um erro para vários campos** (login, período do relatório): `invalid` em cada campo e
+  `aria-describedby` apontando para a mensagem única.
+- **Campo sem rótulo visível** (busca, edição inline em lista, filtros de toolbar): `aria-label`.
+  `SearchInput` exige `aria-label` no tipo.
+- **Escolha feita com botões ou lista** (dias, horários, morador): `FieldGroup` (`<fieldset>` +
+  `<legend>`).
+
+**Select nativo.** O `Select` é o `<select>` do navegador estilizado, não o Radix Select: no celular
+abre o seletor do sistema, funciona com `register` sem `Controller`, não precisa de portal nem
+z-index dentro de `Sheet`/`Dialog` e já vem com teclado e leitor de tela. As opções do projeto são
+texto curto, sem ícone nem busca. Se um dia precisar de opção rica ou busca, criar um `Combobox`.
+`className` do `Select` e do `SearchInput` vai no contêiner (largura); o controle ocupa 100% dele.
+
+**Checkbox e Switch.** Radix, controlados por `checked` e `onCheckedChange`. Com `label`, o texto é
+clicável e a linha tem 44 px no celular; `description` vira texto de apoio ligado por
+`aria-describedby`. `Checkbox` para opção dentro de formulário com "Salvar"; `Switch` para
+preferência que vale na hora (ex.: aviso de novas ocorrências no WhatsApp).
 
 ---
 
@@ -471,6 +612,7 @@ Fontes consultadas em 2026-12-20.
 | Mínimo de 12 px para texto | Escolha | A WCAG não define tamanho mínimo; 12 px é o menor passo da escala do Tailwind (`text-xs`) e o menor que usamos | — |
 | Escala tipográfica 30/24/20/16/14/12 | Escolha | Passos da escala padrão do Tailwind; H1 em 24 px (D3) | [12] |
 | Cores de superfície, raio (6/8/12/16), elevação e z-index (10–70) | Escolha | Valores da paleta e das escalas do Tailwind, organizados em papéis | — |
+| Contraste das 18 combinações da `Badge` | Medição | Script com a fórmula da WCAG sobre os valores do §3.3 (2026-12-20, #39) | §3.3 |
 | `--primary-soft-foreground #2742C7` | Escolha | Tom escurecido da marca para texto sobre `#EEF2FF` (7,0:1, medido) | — |
 
 ### 12.2 Referências
@@ -518,9 +660,9 @@ Fontes consultadas em 2026-12-20.
   em cópia de terceiros e não foi usado.
 - **[10] Material:** a referência citada é a do Material 2. A página de layout do Material 3
   (m3.material.io) não foi consultada diretamente.
-- **[14] shadcn/ui:** o uso de `text-base md:text-sm` no `Input` foi confirmado em cópias do
-  componente (kits Symfony e Rails), não no repositório oficial. Conferir ao instalar o
-  componente (Fase 1).
+- **[14] shadcn/ui:** ~~conferir o `text-base md:text-sm` do `Input`~~. Conferido na instalação
+  (#38): o `input` e o `textarea` do registro oficial (`new-york-v4`) usam `text-base` com
+  `md:text-sm`. Aqui viram `text-body md:text-body-sm` (§8.3).
 
 ## 13. Histórico
 

@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Search, Plus } from 'lucide-react';
+import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Plus, ChevronLeft } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError } from '../../lib/apiErrors';
@@ -11,53 +11,37 @@ import * as blockService from '../../services/blockService';
 import * as unitService from '../../services/unitService';
 import type { BackendCommonArea, BookingRules } from '../../services/commonAreaService';
 import { formatDate, formatDateTime, toLocalDateString } from '../../lib/format';
+import { RESERVATION_AVAILABILITY_TONE, RESERVATION_STATUS } from '../../lib/status';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { lazyModal } from '../../lib/lazyModal';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Badge } from '@/components/ui/Badge';
+import { borderToneClasses, softToneClasses } from '@/components/ui/badgeVariants';
+import { Button } from '@/components/ui/Button';
+import { FormField } from '@/components/ui/FormField';
+import { IconButton } from '@/components/ui/IconButton';
+import { Input } from '@/components/ui/Input';
+import { SearchInput } from '@/components/ui/SearchInput';
+import { Select } from '@/components/ui/Select';
+import { Textarea } from '@/components/ui/Textarea';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
 
 // Loaded on open: it brings react-hook-form and zod, kept out of the main bundle.
 const ReservationFormDrawer = lazyModal(() =>
     import('../../components/ui/ReservationFormDrawer').then((m) => m.ReservationFormDrawer),
 );
 
-const STATUS_LABELS: Record<ReservationStatus, string> = {
-    pending: 'Aguardando Aprovação',
-    confirmed: 'Confirmado',
-    denied: 'Recusado',
-    canceled: 'Cancelado',
-    completed: 'Concluído',
-    expired: 'Expirado',
-    blocked: 'Bloqueado',
-};
+/** Availability bar (FRONT #39): the selected reservation is brand, solid with white text (5,6:1). */
+const SELECTED_BAR_COLORS = 'bg-brand border-brand text-primary-foreground';
 
-const STATUS_STYLES: Record<ReservationStatus, string> = {
-    pending: 'text-amber-600 border-amber-200 bg-amber-50',
-    confirmed: 'text-emerald-600 border-emerald-200 bg-emerald-50',
-    denied: 'text-destructive border-destructive/20 bg-destructive/10',
-    canceled: 'text-muted-foreground border-border bg-accent',
-    completed: 'text-muted-foreground border-border bg-accent',
-    expired: 'text-orange-700 border-orange-200 bg-orange-50',
-    blocked: 'text-slate-700 border-slate-300 bg-slate-100',
-};
-
-/**
- * Availability bar (FRONT #39): the selected reservation is brand; the others show whether the
- * time is taken (danger), may conflict (warning) or is free again (neutral). Text passes AA.
- */
-const SELECTED_BAR_COLORS = 'bg-brand border-brand text-white';
-
-const STATUS_BAR_COLORS: Record<ReservationStatus, string> = {
-    pending: 'bg-amber-100 border-amber-300 text-amber-800',
-    confirmed: 'bg-red-100 border-red-300 text-red-800',
-    blocked: 'bg-red-100 border-red-300 text-red-800',
-    denied: 'bg-accent border-border text-foreground',
-    canceled: 'bg-accent border-border text-foreground',
-    completed: 'bg-accent border-border text-foreground',
-    expired: 'bg-accent border-border text-foreground',
-};
+/** The others: soft surface with the tone's text (AA, see badgeVariants.ts) and an accent border. */
+function availabilityBarClasses(status: ReservationStatus) {
+    const tone = RESERVATION_AVAILABILITY_TONE[status];
+    return `${softToneClasses[tone]} ${borderToneClasses[tone]}`;
+}
 
 function parseHM(time: string) {
     const [h, m] = time.split(':').map(Number);
@@ -189,13 +173,11 @@ function buildTimeMarks(
 }
 
 function StatusBadge({ status }: { status: ReservationStatus }) {
+    const info = RESERVATION_STATUS[status];
     return (
-        <span
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${STATUS_STYLES[status]}`}
-        >
-            <span className="w-1.5 h-1.5 rounded-full bg-current" />
-            {STATUS_LABELS[status]}
-        </span>
+        <Badge tone={info.tone} dot>
+            {info.label}
+        </Badge>
     );
 }
 
@@ -247,9 +229,6 @@ function formatPeriod(startIso: string, endIso: string) {
     }
     return `${formatDateTime(startIso)} até ${formatDateTime(endIso)}`;
 }
-
-const selectClass =
-    'px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
 
 export function Reservations() {
     const { activeCondoId } = useCondo();
@@ -548,26 +527,31 @@ export function Reservations() {
                 >
                     <div className="p-4 md:p-6 lg:max-xl:px-4 flex flex-col h-full overflow-hidden">
                         <div className="flex items-center justify-between gap-2 mb-6">
-                            <h3 className="font-bold text-xl text-foreground">Reservas</h3>
+                            <h1 className="text-h1 text-foreground">Reservas</h1>
                             <div className="flex items-center gap-4 lg:max-xl:gap-2">
-                                <button
+                                <Button
+                                    className="lg:max-xl:gap-1 lg:max-xl:px-2"
                                     onClick={() => setCreating(true)}
-                                    className="bg-brand text-white min-h-11 px-3 lg:max-xl:px-2 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 lg:max-xl:gap-1 whitespace-nowrap hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
+                                    leftIcon={<Plus aria-hidden="true" />}
                                 >
-                                    <Plus size={16} /> Nova reserva
-                                </button>
+                                    Nova reserva
+                                </Button>
                                 <div className="relative" ref={filterRef}>
-                                    <button
+                                    <IconButton
+                                        className="relative"
                                         onClick={() => setFilterPanelOpen((v) => !v)}
                                         title="Filtrar"
                                         aria-label="Filtrar"
-                                        className="inline-flex items-center justify-center min-w-11 min-h-11 relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                    >
-                                        <Filter size={20} strokeWidth={1.5} />
-                                        {hasExtraFilters && (
-                                            <span aria-hidden="true" className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-brand" />
-                                        )}
-                                    </button>
+                                        aria-expanded={filterPanelOpen}
+                                        icon={
+                                            <>
+                                                <Filter className="size-5" strokeWidth={1.75} />
+                                                {hasExtraFilters && (
+                                                    <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" />
+                                                )}
+                                            </>
+                                        }
+                                    />
 
                                     {filterPanelOpen && (
                                         <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
@@ -575,39 +559,34 @@ export function Reservations() {
                                                 <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                                                     Filtros
                                                 </p>
-                                                <button
+                                                <IconButton
+                                                    className="-m-3"
                                                     onClick={() => setFilterPanelOpen(false)}
-                                                    aria-label="Fechar"
-                                                    className="inline-flex items-center justify-center min-w-11 min-h-11 -m-3 text-muted-foreground hover:text-foreground cursor-pointer"
-                                                >
-                                                    <X size={14} />
-                                                </button>
+                                                    aria-label="Fechar filtros"
+                                                    icon={<X />}
+                                                />
                                             </div>
 
                                             {activeTab === 'all' && (
-                                                <div className="flex flex-col gap-1.5">
-                                                    <label className="text-xs font-medium text-foreground">Status</label>
-                                                    <select
+                                                <FormField label="Status">
+                                                    <Select
                                                         value={filterStatus}
                                                         onChange={(e) => changeFilter(setFilterStatus)(e.target.value as ReservationStatus | '')}
-                                                        className={selectClass}
                                                     >
                                                         <option value="">Todos os status</option>
                                                         {STATUS_OPTIONS.map((s) => (
                                                             <option key={s} value={s}>
-                                                                {STATUS_LABELS[s]}
+                                                                {RESERVATION_STATUS[s].label}
                                                             </option>
                                                         ))}
-                                                    </select>
-                                                </div>
+                                                    </Select>
+                                                </FormField>
                                             )}
 
-                                            <div className="flex flex-col gap-1.5">
-                                                <label className="text-xs font-medium text-foreground">Área comum</label>
-                                                <select
+                                            <FormField label="Área comum">
+                                                <Select
                                                     value={filterCommonArea}
                                                     onChange={(e) => changeFilter(setFilterCommonArea)(e.target.value)}
-                                                    className={selectClass}
                                                 >
                                                     <option value="">Todas as áreas</option>
                                                     {commonAreas.map((area) => (
@@ -615,39 +594,32 @@ export function Reservations() {
                                                             {area.name}
                                                         </option>
                                                     ))}
-                                                </select>
-                                            </div>
+                                                </Select>
+                                            </FormField>
 
                                             <div className="grid grid-cols-2 gap-2">
-                                                <div className="flex flex-col gap-1.5">
-                                                    <label className="text-xs font-medium text-foreground">De</label>
-                                                    <input
+                                                <FormField label="De">
+                                                    <Input
                                                         type="date"
                                                         value={filterDateFrom}
                                                         max={filterDateTo || undefined}
                                                         onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
-                                                        className={selectClass}
                                                     />
-                                                </div>
-                                                <div className="flex flex-col gap-1.5">
-                                                    <label className="text-xs font-medium text-foreground">Até</label>
-                                                    <input
+                                                </FormField>
+                                                <FormField label="Até">
+                                                    <Input
                                                         type="date"
                                                         value={filterDateTo}
                                                         min={filterDateFrom || undefined}
                                                         onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
-                                                        className={selectClass}
                                                     />
-                                                </div>
+                                                </FormField>
                                             </div>
 
                                             {hasExtraFilters && (
-                                                <button
-                                                    onClick={clearFilters}
-                                                    className="inline-flex items-center min-h-11 text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
-                                                >
+                                                <Button variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
                                                     Limpar filtros
-                                                </button>
+                                                </Button>
                                             )}
                                         </div>
                                     )}
@@ -667,17 +639,14 @@ export function Reservations() {
                             />
                         </div>
 
-                        <div className="relative mb-4">
-                            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                            <input
-                                type="text"
-                                value={searchText}
-                                onChange={(e) => setSearchText(e.target.value)}
-                                maxLength={100}
-                                placeholder="Buscar por protocolo (RS-17) ou unidade..."
-                                className="w-full pl-9 pr-4 py-2 bg-accent/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-brand placeholder:text-muted-foreground"
-                            />
-                        </div>
+                        <SearchInput
+                            aria-label="Buscar reserva por protocolo ou unidade"
+                            value={searchText}
+                            onChange={(e) => setSearchText(e.target.value)}
+                            maxLength={100}
+                            placeholder="Buscar por protocolo (RS-17) ou unidade..."
+                            className="mb-4"
+                        />
 
                         <div
                             className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar -mx-4 md:-mx-6 transition-opacity ${isFetching && list ? 'opacity-60' : ''}`}
@@ -702,22 +671,22 @@ export function Reservations() {
                                                 <span className="text-xs font-black text-foreground">{res.protocol}</span>
                                                 <StatusBadge status={res.status} />
                                             </span>
-                                            <span className="text-[11px] text-muted-foreground font-medium">
+                                            <span className="text-caption text-muted-foreground font-medium">
                                                 {formatDate(res.created_at)}
                                             </span>
                                         </span>
                                         <span className="block font-bold text-sm text-foreground mb-1 leading-tight">
                                             {res.common_area?.name ?? 'Área removida'}
                                         </span>
-                                        <span className="text-[11px] text-muted-foreground mb-4 line-clamp-2 leading-relaxed">
+                                        <span className="text-caption text-muted-foreground mb-4 line-clamp-2 leading-relaxed">
                                             {isBlockReservation(res)
                                                 ? `Área bloqueada: ${formatPeriod(res.start_time, res.end_time)}.`
                                                 : `Reserva solicitada por ${res.user?.full_name ?? 'morador'} para ${formatPeriod(res.start_time, res.end_time)}.`}
                                         </span>
                                         <span className="flex items-center justify-between">
-                                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-accent text-[10px] font-bold text-muted-foreground uppercase rounded">
+                                            <Badge tone="neutral">
                                                 {res.unit ? unitLabel(res.unit, unitBlocks) : isBlockReservation(res) ? 'Condomínio' : '—'}
-                                            </span>
+                                            </Badge>
                                         </span>
                                     </button>
                                 ))
@@ -738,70 +707,82 @@ export function Reservations() {
                     ${!selectedId ? 'hidden lg:flex' : 'flex'}
                 `}
                 >
-                    <button
+                    <Button
+                        variant="ghost"
+                        className="lg:hidden absolute top-3 left-4 z-header"
                         onClick={() => setSelectedRes(null)}
-                        className="lg:hidden absolute top-3 left-4 min-h-11 px-2 cursor-pointer text-brand font-bold flex items-center gap-1 z-20"
+                        leftIcon={<ChevronLeft aria-hidden="true" />}
                     >
-                        &lsaquo; Voltar
-                    </button>
+                        Voltar
+                    </Button>
 
-                    <div className="flex-1 min-h-0 overflow-y-auto p-6 md:p-8 2xl:p-12 custom-scrollbar bg-background">
+                    <div className="flex-1 min-h-0 overflow-y-auto p-6 md:p-8 2xl:p-12 mt-10 lg:mt-0 custom-scrollbar bg-background">
                         {selectedRes ? (
                             <div className="w-full">
                                 <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row md:items-start justify-between mb-10 gap-6">
                                     <div className="min-w-0">
                                         <span className="block font-black text-foreground text-sm mb-2">{selectedRes.protocol}</span>
-                                        <h1 className="text-3xl font-black text-foreground mb-4 tracking-tight">
+                                        <h2 className="text-h2 text-foreground mb-4">
                                             {selectedRes.common_area?.name ?? 'Área removida'}
-                                        </h1>
+                                        </h2>
                                         <StatusBadge status={selectedRes.status} />
                                     </div>
 
                                     <div className="flex items-center gap-3 shrink-0 mt-2 md:mt-0 flex-wrap">
                                         {selectedRes.status === 'pending' && (
                                             <>
-                                                <button
+                                                <Button
+                                                    variant="secondary"
+                                                    size="lg"
                                                     onClick={() => openReasonPrompt(selectedRes, 'denied')}
                                                     disabled={actioningId === selectedRes.id}
-                                                    className="flex items-center gap-2 px-5 py-2.5 cursor-pointer bg-background border border-destructive/40 text-destructive text-sm font-bold rounded-xl hover:bg-destructive/10 transition-colors disabled:opacity-50 shadow-sm"
+                                                    leftIcon={<X aria-hidden="true" />}
                                                 >
-                                                    <X size={16} strokeWidth={2.5} /> Recusar
-                                                </button>
-                                                <button
+                                                    Recusar
+                                                </Button>
+                                                <Button
+                                                    variant="success"
+                                                    size="lg"
                                                     onClick={() => handleAction(selectedRes, 'confirmed')}
                                                     disabled={actioningId === selectedRes.id}
-                                                    className="flex items-center gap-2 px-6 py-2.5 cursor-pointer bg-success text-white text-sm font-bold rounded-xl hover:bg-success/90 transition-colors shadow-sm disabled:opacity-50"
+                                                    leftIcon={<Check aria-hidden="true" />}
                                                 >
-                                                    <Check size={16} strokeWidth={2.5} /> Aprovar
-                                                </button>
+                                                    Aprovar
+                                                </Button>
                                             </>
                                         )}
                                         {selectedRes.status === 'confirmed' && (
                                             <>
-                                                <button
+                                                <Button
+                                                    variant="secondary"
+                                                    size="lg"
                                                     onClick={() => openReasonPrompt(selectedRes, 'canceled')}
                                                     disabled={actioningId === selectedRes.id}
-                                                    className="flex items-center gap-2 px-5 py-2.5 cursor-pointer bg-background border border-destructive/40 text-destructive text-sm font-bold rounded-xl hover:bg-destructive/10 transition-colors disabled:opacity-50 shadow-sm"
+                                                    leftIcon={<X aria-hidden="true" />}
                                                 >
-                                                    <X size={16} strokeWidth={2.5} /> Cancelar
-                                                </button>
-                                                <button
+                                                    Cancelar reserva
+                                                </Button>
+                                                <Button
+                                                    variant="success"
+                                                    size="lg"
                                                     onClick={() => handleAction(selectedRes, 'completed')}
                                                     disabled={actioningId === selectedRes.id}
-                                                    className="flex items-center gap-2 px-6 py-2.5 cursor-pointer bg-success text-white text-sm font-bold rounded-xl hover:bg-success/90 transition-colors shadow-sm disabled:opacity-50"
+                                                    leftIcon={<Check aria-hidden="true" />}
                                                 >
-                                                    <Check size={16} strokeWidth={2.5} /> Marcar como concluída
-                                                </button>
+                                                    Marcar como concluída
+                                                </Button>
                                             </>
                                         )}
                                         {selectedRes.status === 'blocked' && (
-                                            <button
+                                            <Button
+                                                variant="secondary"
+                                                size="lg"
                                                 onClick={() => openReasonPrompt(selectedRes, 'canceled')}
                                                 disabled={actioningId === selectedRes.id}
-                                                className="flex items-center gap-2 px-5 py-2.5 cursor-pointer bg-background border border-border text-foreground text-sm font-bold rounded-xl hover:bg-accent transition-colors disabled:opacity-50 shadow-sm"
+                                                leftIcon={<X aria-hidden="true" />}
                                             >
-                                                <X size={16} strokeWidth={2.5} /> Remover bloqueio
-                                            </button>
+                                                Remover bloqueio
+                                            </Button>
                                         )}
                                     </div>
                                 </div>
@@ -809,10 +790,10 @@ export function Reservations() {
                                 {/* Notebooks (lg to 2xl): the requester column is hidden, so its data sits under the title. */}
                                 <section
                                     aria-label={isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
-                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-2xl px-6 py-4 shadow-sm"
+                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-xl px-6 py-4 shadow-sm"
                                 >
                                     <div className="min-w-0">
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                        <p className="text-overline text-muted-foreground mb-0.5">
                                             {isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
                                         </p>
                                         <p className="font-bold text-sm text-foreground">
@@ -820,17 +801,17 @@ export function Reservations() {
                                                 (isBlockReservation(selectedRes) ? 'Síndico' : 'Morador')}
                                         </p>
                                         {selectedRes.unit && (
-                                            <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                            <Badge tone="brand" className="mt-1">
                                                 {unitLabel(selectedRes.unit, unitBlocks)}
                                                 {selectedRes.unit.floor ? ` · ${selectedRes.unit.floor}º andar` : ''}
-                                            </span>
+                                            </Badge>
                                         )}
                                     </div>
                                     {selectedRes.user?.phone_masked && (
                                         <div className="flex items-start gap-3 text-sm">
                                             <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
                                             <div>
-                                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                                <p className="text-overline text-muted-foreground mb-0.5">
                                                     Telefone
                                                 </p>
                                                 <p className="font-medium text-foreground">{selectedRes.user.phone_masked}</p>
@@ -845,7 +826,7 @@ export function Reservations() {
                                     <div className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {(selectedRes.decided_at || selectedRes.decision_reason) && (
                                             <div className="p-4 bg-accent/30 rounded-xl border border-border/50">
-                                                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
+                                                <p className="text-overline text-muted-foreground mb-1">
                                                     {isBlockReservation(selectedRes)
                                                         ? 'Bloqueio'
                                                         : selectedRes.status === 'denied'
@@ -864,7 +845,7 @@ export function Reservations() {
                                         )}
                                         {(selectedRes.canceled_at || selectedRes.cancel_reason) && (
                                             <div className="p-4 bg-accent/30 rounded-xl border border-border/50">
-                                                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
+                                                <p className="text-overline text-muted-foreground mb-1">
                                                     Cancelamento
                                                     {selectedRes.canceled_at ? ` em ${formatDateTime(selectedRes.canceled_at)}` : ''}
                                                 </p>
@@ -877,12 +858,12 @@ export function Reservations() {
                                 )}
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:max-xl:grid-cols-1 gap-6 mb-8">
-                                    <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 flex items-center gap-5 shadow-sm">
+                                    <div className="bg-background border-2 border-slate-100 rounded-xl p-6 flex items-center gap-5 shadow-sm">
                                         <div className="w-12 h-12 rounded-full bg-brand/5 text-brand flex items-center justify-center shrink-0">
                                             <CalendarIcon size={24} strokeWidth={1.5} />
                                         </div>
                                         <div>
-                                            <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-1">
+                                            <p className="text-overline text-muted-foreground mb-1">
                                                 Data
                                             </p>
                                             <p className="text-base font-bold text-foreground">
@@ -893,12 +874,12 @@ export function Reservations() {
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 flex items-center gap-5 shadow-sm">
+                                    <div className="bg-background border-2 border-slate-100 rounded-xl p-6 flex items-center gap-5 shadow-sm">
                                         <div className="w-12 h-12 rounded-full bg-brand/5 text-brand flex items-center justify-center shrink-0">
                                             <Clock size={24} strokeWidth={1.5} />
                                         </div>
                                         <div>
-                                            <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-1">
+                                            <p className="text-overline text-muted-foreground mb-1">
                                                 Horário
                                             </p>
                                             <p className="text-base font-bold text-foreground">
@@ -909,9 +890,9 @@ export function Reservations() {
                                 </div>
 
                                 <div className="flex flex-wrap gap-4 mb-12">
-                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-2xl p-6 text-center border border-slate-100">
+                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-xl p-6 text-center border border-slate-100">
                                         <Users size={18} className="text-brand mx-auto mb-2" />
-                                        <p className="text-[11px] text-muted-foreground mb-1 font-bold uppercase tracking-wider">
+                                        <p className="text-overline text-muted-foreground mb-1">
                                             Capacidade
                                         </p>
                                         <p className="text-xl font-bold text-foreground">
@@ -920,9 +901,9 @@ export function Reservations() {
                                                 : '—'}
                                         </p>
                                     </div>
-                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-2xl p-6 text-center border border-slate-100">
+                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-xl p-6 text-center border border-slate-100">
                                         <Tag size={18} className="text-brand mx-auto mb-2" />
-                                        <p className="text-[11px] text-muted-foreground mb-1 font-bold uppercase tracking-wider">
+                                        <p className="text-overline text-muted-foreground mb-1">
                                             Taxa de Uso
                                         </p>
                                         <p className="text-xl font-bold text-foreground">
@@ -931,9 +912,9 @@ export function Reservations() {
                                                 : 'Gratuito'}
                                         </p>
                                     </div>
-                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-2xl p-6 text-center border border-slate-100">
+                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-xl p-6 text-center border border-slate-100">
                                         <ShieldCheck size={18} className="text-brand mx-auto mb-2" />
-                                        <p className="text-[11px] text-muted-foreground mb-1 font-bold uppercase tracking-wider">
+                                        <p className="text-overline text-muted-foreground mb-1">
                                             Aprovação
                                         </p>
                                         <p className="text-xl font-bold text-foreground">
@@ -943,8 +924,8 @@ export function Reservations() {
                                 </div>
 
                                 {timelineRange && day && (
-                                    <div className="mb-12 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
-                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-6">
+                                    <div className="mb-12 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
+                                        <h3 className="text-overline text-muted-foreground mb-6">
                                             Disponibilidade do Dia ({formatDate(selectedRes.start_time)})
                                         </h3>
                                         {dayFailed && (
@@ -956,29 +937,29 @@ export function Reservations() {
                                             {dayReservations.map((res) => (
                                                 <div
                                                     key={res.id}
-                                                    title={`${res.unit ? `${unitLabel(res.unit, unitBlocks)} · ` : ''}${formatPeriod(res.start_time, res.end_time)} · ${STATUS_LABELS[res.status]}`}
+                                                    title={`${res.unit ? `${unitLabel(res.unit, unitBlocks)} · ` : ''}${formatPeriod(res.start_time, res.end_time)} · ${RESERVATION_STATUS[res.status].label}`}
                                                     style={timelineBlockStyle(res, day, timelineRange)}
                                                     className={`absolute top-0.5 bottom-0.5 rounded-md border flex items-center justify-center px-1 transition-all
-                                                        ${res.id === selectedRes.id ? `${SELECTED_BAR_COLORS} z-10` : STATUS_BAR_COLORS[res.status]}
+                                                        ${res.id === selectedRes.id ? `${SELECTED_BAR_COLORS} z-10` : availabilityBarClasses(res.status)}
                                                     `}
                                                 >
-                                                    <span className="text-xs font-bold uppercase tracking-wide truncate">
-                                                        {res.id === selectedRes.id ? 'Selecionada' : STATUS_LABELS[res.status]}
+                                                    <span className="text-caption font-medium truncate">
+                                                        {res.id === selectedRes.id ? 'Selecionada' : RESERVATION_STATUS[res.status].label}
                                                     </span>
                                                 </div>
                                             ))}
                                         </div>
                                         <div className="relative w-full h-4 mt-3">
-                                            <span className="absolute left-0 text-[11px] text-muted-foreground font-medium">
+                                            <span className="absolute left-0 text-caption text-muted-foreground font-medium">
                                                 {minutesToHM(timelineRange.opens)}
                                             </span>
-                                            <span className="absolute right-0 text-[11px] text-muted-foreground font-medium">
+                                            <span className="absolute right-0 text-caption text-muted-foreground font-medium">
                                                 {minutesToHM(timelineRange.closes)}
                                             </span>
                                             {timeMarks.map(({ minute, isSelected }) => (
                                                 <span
                                                     key={`label-${minute}`}
-                                                    className={`absolute -translate-x-1/2 text-[11px] font-medium whitespace-nowrap ${
+                                                    className={`absolute -translate-x-1/2 text-caption font-medium whitespace-nowrap ${
                                                         isSelected ? 'text-brand font-bold' : 'text-muted-foreground'
                                                     }`}
                                                     style={{ left: `${tickPercent(minute, timelineRange)}%` }}
@@ -992,7 +973,7 @@ export function Reservations() {
 
                                 {selectedRes.notes && (
                                     <div className="mb-12">
-                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-3">
+                                        <h3 className="text-overline text-muted-foreground mb-3">
                                             Observações
                                         </h3>
                                         <div className="p-4 bg-accent/30 rounded-xl italic text-sm text-foreground leading-relaxed border border-border/50">
@@ -1003,14 +984,14 @@ export function Reservations() {
 
                                 {otherSameDay.length > 0 && (
                                     <>
-                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-6 flex items-center gap-2">
+                                        <h3 className="text-overline text-muted-foreground mb-6 flex items-center gap-2">
                                             <Clock size={14} /> Outras reservas no dia
                                         </h3>
                                         <div className="space-y-4">
                                             {otherSameDay.map((other) => (
                                                 <div
                                                     key={other.id}
-                                                    className="flex justify-between items-center p-5 border-2 border-slate-100 rounded-2xl bg-background shadow-sm"
+                                                    className="flex justify-between items-center p-5 border-2 border-slate-100 rounded-xl bg-background shadow-sm"
                                                 >
                                                     <div>
                                                         <h4 className="font-bold text-base text-foreground mb-1.5">
@@ -1018,7 +999,7 @@ export function Reservations() {
                                                                 ? formatPeriod(other.start_time, other.end_time)
                                                                 : formatTimeRange(other.start_time, other.end_time)}
                                                         </h4>
-                                                        <p className="text-[13px] text-muted-foreground font-medium">
+                                                        <p className="text-body-sm text-muted-foreground font-medium">
                                                             {other.unit ? unitLabel(other.unit, unitBlocks) : '—'}
                                                         </p>
                                                     </div>
@@ -1043,7 +1024,7 @@ export function Reservations() {
                 {selectedRes && (
                     <div className="w-[300px] bg-card p-6 shrink-0 overflow-y-auto custom-scrollbar hidden 2xl:block border-l border-border">
                         <div className="space-y-6">
-                            <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-6">
+                            <h3 className="text-overline text-muted-foreground mb-6">
                                 {isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
                             </h3>
 
@@ -1061,10 +1042,10 @@ export function Reservations() {
                                             (isBlockReservation(selectedRes) ? 'Síndico' : 'Morador')}
                                     </p>
                                     {selectedRes.unit && (
-                                        <span className="inline-block px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                        <Badge tone="brand">
                                             {unitLabel(selectedRes.unit, unitBlocks)}
                                             {selectedRes.unit.floor ? ` · ${selectedRes.unit.floor}º andar` : ''}
-                                        </span>
+                                        </Badge>
                                     )}
                                 </div>
                             </div>
@@ -1073,7 +1054,7 @@ export function Reservations() {
                                 <div className="flex items-start gap-3 text-sm border-t border-border pt-4">
                                     <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
                                     <div>
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                        <p className="text-overline text-muted-foreground mb-0.5">
                                             Telefone
                                         </p>
                                         <p className="font-medium text-foreground">{selectedRes.user.phone_masked}</p>
@@ -1096,71 +1077,63 @@ export function Reservations() {
             )}
 
             {reasonPrompt && (
-                <>
-                    <div className="fixed inset-0 bg-black/30 z-40" onClick={() => !isActioningPrompt && setReasonPrompt(null)} />
-                    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 pointer-events-none">
+                <Dialog
+                    open
+                    onOpenChange={(open) => {
+                        if (!open && !isActioningPrompt) setReasonPrompt(null);
+                    }}
+                >
+                    <DialogContent size="md">
                         <form
-                            role="dialog"
-                            aria-modal="true"
-                            aria-labelledby="reservation-reason-title"
-                            onKeyDown={(e) => {
-                                if (e.key === 'Escape' && !isActioningPrompt) setReasonPrompt(null);
-                            }}
                             onSubmit={(e) => {
                                 e.preventDefault();
                                 void submitReasonPrompt();
                             }}
-                            className="pointer-events-auto bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-6 flex flex-col gap-4"
+                            className="flex min-h-0 flex-auto flex-col"
                         >
-                            <div>
-                                <h2 id="reservation-reason-title" className="text-base font-semibold text-foreground">
-                                    {promptTitle}
-                                </h2>
-                                <p className="text-sm text-muted-foreground mt-1">
-                                    {reasonPrompt.reservation.protocol} ·{' '}
-                                    {reasonPrompt.reservation.common_area?.name ?? 'Área removida'}
-                                </p>
-                            </div>
-                            <div className="flex flex-col gap-1.5">
-                                <label htmlFor="reservation-reason" className="text-xs font-medium text-foreground">
-                                    {reasonRequired ? 'Motivo (obrigatório)' : 'Motivo (opcional)'}
-                                </label>
-                                <textarea
-                                    id="reservation-reason"
-                                    value={reasonText}
-                                    onChange={(e) => setReasonText(e.target.value)}
-                                    maxLength={1000}
-                                    autoFocus
-                                    placeholder={
-                                        reasonRequired ? 'Ex.: O salão está em manutenção nessa data.' : 'Ex.: Pedido do morador.'
-                                    }
-                                    className="w-full h-28 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
-                                />
-                                {!promptIsBlock && (
-                                    <p className="text-[11px] text-muted-foreground">O morador recebe o motivo pelo WhatsApp.</p>
-                                )}
-                            </div>
-                            {actionError && <p className="text-xs text-destructive">{actionError}</p>}
-                            <div className="flex items-center gap-3 justify-end pt-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setReasonPrompt(null)}
-                                    disabled={isActioningPrompt}
-                                    className="px-4 py-2 border border-border text-sm font-medium text-foreground rounded-lg hover:bg-accent transition-colors disabled:opacity-50 cursor-pointer"
+                            <DialogHeader
+                                title={promptTitle}
+                                description={`${reasonPrompt.reservation.protocol} · ${
+                                    reasonPrompt.reservation.common_area?.name ?? 'Área removida'
+                                }`}
+                                closeDisabled={isActioningPrompt}
+                            />
+                            <DialogBody className="flex flex-col gap-4">
+                                <FormField
+                                    label="Motivo"
+                                    required={reasonRequired}
+                                    optional={!reasonRequired}
+                                    hint={promptIsBlock ? undefined : 'O morador recebe o motivo pelo WhatsApp.'}
                                 >
+                                    <Textarea
+                                        value={reasonText}
+                                        onChange={(e) => setReasonText(e.target.value)}
+                                        maxLength={1000}
+                                        data-autofocus
+                                        placeholder={
+                                            reasonRequired ? 'Ex.: O salão está em manutenção nessa data.' : 'Ex.: Pedido do morador.'
+                                        }
+                                        className="h-28 resize-none"
+                                    />
+                                </FormField>
+                                {actionError && <p className="text-caption text-destructive">{actionError}</p>}
+                            </DialogBody>
+                            <DialogFooter>
+                                <Button variant="secondary" onClick={() => setReasonPrompt(null)} disabled={isActioningPrompt}>
                                     Voltar
-                                </button>
-                                <button
+                                </Button>
+                                <Button
                                     type="submit"
-                                    disabled={isActioningPrompt || (reasonRequired && !reasonText.trim())}
-                                    className="px-4 py-2 text-sm font-semibold rounded-lg transition-opacity disabled:opacity-50 disabled:cursor-not-allowed text-white bg-destructive hover:opacity-90 cursor-pointer"
+                                    variant="danger"
+                                    disabled={reasonRequired && !reasonText.trim()}
+                                    loading={isActioningPrompt}
                                 >
                                     {isActioningPrompt ? 'Aguarde...' : promptConfirmLabel}
-                                </button>
-                            </div>
+                                </Button>
+                            </DialogFooter>
                         </form>
-                    </div>
-                </>
+                    </DialogContent>
+                </Dialog>
             )}
         </div>
     );

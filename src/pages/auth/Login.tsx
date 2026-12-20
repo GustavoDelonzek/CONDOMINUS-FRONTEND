@@ -4,6 +4,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
 import { StepIndicator } from '../../components/ui/StepIndicator';
+import { AlertCircle } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { FormField } from '@/components/ui/FormField';
+import { Input } from '@/components/ui/Input';
 
 export function Login() {
   const { login, sessionExpired } = useAuth();
@@ -44,20 +48,13 @@ export function Login() {
     }
   }
 
-  const inputClass = (hasError: boolean) =>
-    `w-full px-3 py-2.5 bg-input-background border rounded-lg text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 transition-colors ${
-      hasError
-        ? 'border-destructive focus:border-destructive focus:ring-destructive/20'
-        : 'border-border focus:border-brand focus:ring-brand/20'
-    }`;
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm flex flex-col items-center gap-6">
         <div className="w-full">
           <div className="flex flex-col items-center mb-8">
             <img src="/logo.png" alt="Condominus" className="w-14 h-14 object-contain mb-4" />
-            <h1 className="text-2xl font-bold text-foreground text-center">Entrar no Condominus</h1>
+            <h1 className="text-h1 text-foreground text-center">Entrar no Condominus</h1>
             <p className="text-sm text-muted-foreground mt-1 text-center">
               Gerencie condomínios, moradores e ocorrências em um só lugar.
             </p>
@@ -72,47 +69,43 @@ export function Login() {
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="bg-card border border-border rounded-2xl shadow-sm p-6 md:p-8 flex flex-col gap-5"
+            className="bg-card border border-border rounded-xl shadow-sm p-6 md:p-8 flex flex-col gap-5"
           >
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="email" className="text-sm font-medium text-foreground">
-                E-mail
-              </label>
-              <input
-                id="email"
+            {/* Um erro só para os dois campos: os dois ficam inválidos e apontam para a mensagem. */}
+            <FormField label="E-mail" required>
+              <Input
                 type="email"
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="seu@email.com"
-                className={inputClass(!!error)}
+                invalid={!!error}
+                aria-describedby={error ? 'login-error' : undefined}
               />
-            </div>
+            </FormField>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="password" className="text-sm font-medium text-foreground">
-                Senha
-              </label>
-              <input
-                id="password"
+            <FormField label="Senha" required>
+              <Input
                 type="password"
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className={inputClass(!!error)}
+                invalid={!!error}
+                aria-describedby={error ? 'login-error' : undefined}
               />
-            </div>
+            </FormField>
 
-            {error && <p className="text-xs text-destructive -mt-2">{error}</p>}
+            {error && (
+              <p id="login-error" role="alert" className="flex items-start gap-1 text-caption text-danger">
+                <AlertCircle aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+                {error}
+              </p>
+            )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-brand text-white font-bold text-sm py-2.5 rounded-lg hover:bg-brand/90 transition-colors disabled:opacity-60 disabled:cursor-not-allowed shadow-sm"
-            >
+            <Button type="submit" size="lg" className="w-full" loading={loading}>
               {loading ? 'Entrando...' : 'Entrar'}
-            </button>
+            </Button>
           </form>
         </div>
 

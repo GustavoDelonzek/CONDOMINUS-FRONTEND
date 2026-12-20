@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { IconButton } from '@/components/ui/IconButton';
 
 interface PaginationProps {
     page: number;
@@ -16,24 +17,20 @@ export function Pagination({ page, lastPage, total, onChange }: PaginationProps)
                 Página {page} de {lastPage} · {total} {total === 1 ? 'registro' : 'registros'}
             </span>
             <div className="flex items-center gap-1">
-                <button
+                <IconButton
                     onClick={() => onChange(page - 1)}
                     disabled={page <= 1}
                     title="Página anterior"
                     aria-label="Página anterior"
-                    className="inline-flex items-center justify-center min-w-11 min-h-11 p-1.5 rounded-md hover:bg-accent disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                >
-                    <ChevronLeft size={16} />
-                </button>
-                <button
+                    icon={<ChevronLeft />}
+                />
+                <IconButton
                     onClick={() => onChange(page + 1)}
                     disabled={page >= lastPage}
                     title="Próxima página"
                     aria-label="Próxima página"
-                    className="inline-flex items-center justify-center min-w-11 min-h-11 p-1.5 rounded-md hover:bg-accent disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                >
-                    <ChevronRight size={16} />
-                </button>
+                    icon={<ChevronRight />}
+                />
             </div>
         </div>
     );

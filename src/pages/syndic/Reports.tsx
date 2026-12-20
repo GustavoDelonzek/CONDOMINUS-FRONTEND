@@ -1,21 +1,18 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Bar, BarChart, CartesianGrid, LabelList, Tooltip, XAxis, YAxis } from 'recharts';
-import { BarChart3, CheckCircle2, Clock, Printer, Star, Wrench } from 'lucide-react';
+import { AlertCircle, BarChart3, CheckCircle2, Clock, Printer, Star, Wrench } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { formatDateTime, formatDuration } from '../../lib/format';
 import { getOccurrenceReport, REPORT_MAX_DAYS, type OccurrenceReport, type ReportTime } from '../../services/reportService';
 import { CATEGORY_LABELS, type OccurrenceCategory, type OccurrenceStatus } from '../../services/occurrenceService';
+import { OCCURRENCE_STATUS } from '../../lib/status';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
-
-const STATUS_LABELS: Record<OccurrenceStatus, string> = {
-    open: 'Aberta',
-    in_progress: 'Em andamento',
-    resolved: 'Resolvida',
-    closed: 'Encerrada',
-};
+import { Button } from '@/components/ui/Button';
+import { FormField } from '@/components/ui/FormField';
+import { Input } from '@/components/ui/Input';
 
 /** Status in the order of the occurrence's life, not by count. */
 const STATUS_ORDER: OccurrenceStatus[] = ['open', 'in_progress', 'resolved', 'closed'];
@@ -35,9 +32,12 @@ interface Period {
 }
 
 /** One series, so one color: the brand blue (identity comes from the axis labels). */
-const BAR_COLOR = '#3157F2';
-const AXIS_COLOR = '#717182';
-const GRID_COLOR = 'rgba(0, 0, 0, 0.08)';
+// Cores dos gráficos vêm dos tokens (design-system.md §3.5).
+const BAR_COLOR = 'var(--chart-1)';
+const AXIS_COLOR = 'var(--muted-foreground)';
+const GRID_COLOR = 'var(--border)';
+/** Hover band behind the bar: the brand tint of list hover (--accent). */
+const CURSOR_COLOR = 'var(--accent)';
 /** Width of the charts on paper: the screen width would overflow an A4 page. */
 const PRINT_CHART_WIDTH = 640;
 
@@ -148,11 +148,11 @@ function BarsCard({
                 tickLine={false}
             />
             <Tooltip
-                cursor={{ fill: 'rgba(49, 87, 242, 0.06)' }}
+                cursor={{ fill: CURSOR_COLOR }}
                 formatter={(value) => [String(value), 'Ocorrências']}
             />
             <Bar dataKey="value" fill={BAR_COLOR} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={!printing}>
-                <LabelList dataKey="value" position="right" fill="#030213" fontSize={12} />
+                <LabelList dataKey="value" position="right" fill="var(--foreground)" fontSize={12} />
             </Bar>
         </BarChart>
     );
@@ -162,7 +162,7 @@ function BarsCard({
     return (
         <section className="relative bg-card border border-border rounded-xl p-5 shadow-sm flex flex-col gap-3 min-w-0 break-inside-avoid print:shadow-none">
             <div>
-                <h3 className="text-base font-bold text-foreground">{title}</h3>
+                <h2 className="text-h3 text-foreground">{title}</h2>
                 <p className="text-xs text-muted-foreground">{caption}</p>
             </div>
             <div aria-hidden="true">{chart}</div>
@@ -195,7 +195,7 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
         .map(([category, value]) => ({ label: CATEGORY_LABELS[category] ?? category, value }))
         .sort((a, b) => b.value - a.value);
     const byStatus: BarDatum[] = STATUS_ORDER.map((status) => ({
-        label: STATUS_LABELS[status],
+        label: OCCURRENCE_STATUS[status].label,
         value: opened.by_status[status] ?? 0,
     }));
 
@@ -248,7 +248,7 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
             )}
 
             <section className="text-xs text-muted-foreground flex flex-col gap-1 break-inside-avoid">
-                <h3 className="font-semibold text-foreground">Como os números são calculados</h3>
+                <h2 className="text-caption font-semibold text-foreground">Como os números são calculados</h2>
                 <p>Ocorrências registradas: criadas no período, com o status de hoje.</p>
                 <p>1ª resposta: tempo entre a abertura e a primeira resposta ao morador, das ocorrências respondidas pela primeira vez no período.</p>
                 <p>Resolução: tempo entre a abertura e a resolução, das ocorrências resolvidas no período. Reabertas e encerradas sem resolver não contam.</p>
@@ -333,14 +333,11 @@ export function Reports() {
         setPeriod({ from: customFrom, to: customTo });
     }
 
-    const inputClass =
-        'min-h-11 px-3 rounded-lg bg-input-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30';
-
     return (
         <div className="report-page p-4 md:p-8 flex flex-col gap-6 max-w-6xl print:p-0 print:max-w-none print:gap-4">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div>
-                    <h2 className="text-xl font-bold text-foreground">Relatório de ocorrências</h2>
+                    <h1 className="text-h1 text-foreground">Relatório de ocorrências</h1>
                     {/* On paper, which condominium and when: it goes to the assembly. */}
                     <p className="hidden print:block text-sm text-foreground">{activeMembership?.condominiumName}</p>
                     {report && (
@@ -350,15 +347,15 @@ export function Reports() {
                         </p>
                     )}
                 </div>
-                <button
-                    type="button"
+                <Button
+                    variant="secondary"
+                    className="print:hidden self-start"
                     onClick={() => window.print()}
                     disabled={!report || isLoading || loadError !== null}
-                    className="print:hidden self-start min-h-11 px-4 rounded-lg border border-border bg-card text-sm font-semibold text-foreground flex items-center gap-2 hover:bg-accent cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    leftIcon={<Printer aria-hidden="true" />}
                 >
-                    <Printer size={16} aria-hidden="true" />
                     Imprimir
-                </button>
+                </Button>
             </div>
 
             <div className="print:hidden flex flex-col gap-3">
@@ -380,34 +377,35 @@ export function Reports() {
 
                 {preset === 'custom' && (
                     <form onSubmit={applyCustom} noValidate className="flex flex-wrap items-end gap-3">
-                        <label className="flex flex-col gap-1.5 text-xs font-medium text-foreground">
-                            De
-                            <input
+                        {/* Um erro só para o período: os dois campos ficam inválidos e apontam para ele. */}
+                        <FormField label="De" required>
+                            <Input
                                 type="date"
                                 value={customFrom}
                                 max={customTo || undefined}
                                 onChange={(e) => setCustomFrom(e.target.value)}
-                                className={inputClass}
+                                invalid={!!customError}
+                                aria-describedby={customError ? 'report-period-error' : undefined}
                             />
-                        </label>
-                        <label className="flex flex-col gap-1.5 text-xs font-medium text-foreground">
-                            Até
-                            <input
+                        </FormField>
+                        <FormField label="Até" required>
+                            <Input
                                 type="date"
                                 value={customTo}
                                 min={customFrom || undefined}
                                 onChange={(e) => setCustomTo(e.target.value)}
-                                className={inputClass}
+                                invalid={!!customError}
+                                aria-describedby={customError ? 'report-period-error' : undefined}
                             />
-                        </label>
-                        <button
-                            type="submit"
-                            className="min-h-11 px-4 rounded-lg bg-brand text-white text-sm font-semibold cursor-pointer hover:opacity-90"
-                        >
-                            Aplicar
-                        </button>
+                        </FormField>
+                        <Button type="submit">Aplicar</Button>
                         {customError && (
-                            <p role="alert" className="w-full text-sm text-destructive">
+                            <p
+                                id="report-period-error"
+                                role="alert"
+                                className="flex w-full items-start gap-1 text-caption text-danger"
+                            >
+                                <AlertCircle aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
                                 {customError}
                             </p>
                         )}

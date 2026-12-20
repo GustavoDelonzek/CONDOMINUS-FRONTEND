@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/Button';
+
 interface ErrorStateProps {
   message: string;
   /** Loads again; without it no "Tentar de novo" button is shown. */
@@ -14,13 +16,9 @@ export function ErrorState({ message, onRetry, className = '' }: ErrorStateProps
     >
       <p className="flex-1 min-w-0 py-1">{message}</p>
       {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="shrink-0 min-h-11 px-2 -mx-2 font-semibold underline cursor-pointer rounded-md"
-        >
+        <Button variant="secondary" size="sm" onClick={onRetry}>
           Tentar de novo
-        </button>
+        </Button>
       )}
     </div>
   );

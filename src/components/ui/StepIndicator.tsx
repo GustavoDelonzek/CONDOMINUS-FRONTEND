@@ -11,7 +11,7 @@ export function StepIndicator({ currentStep, totalSteps = 2 }: StepIndicatorProp
           <div key={i} className={`h-1 flex-1 rounded-full ${i < currentStep ? 'bg-brand' : 'bg-border'}`} />
         ))}
       </div>
-      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+      <span className="text-overline text-muted-foreground">
         Etapa {currentStep} de {totalSteps}
       </span>
     </div>

@@ -12,6 +12,11 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { naturalCompare } from '../../lib/sort';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
+import { Input } from '@/components/ui/Input';
+import { SearchInput } from '@/components/ui/SearchInput';
+import { Select } from '@/components/ui/Select';
 
 const PAGE_SIZE = 20;
 /** Names shown in a unit's row before "+N". */
@@ -214,17 +219,10 @@ export function Units() {
         }
     }
 
-    const selectClass =
-        'px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground ' +
-        'focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
-    const inputClass =
-        'px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground ' +
-        'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors';
-
     return (
         <div className="flex flex-col gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
             <div>
-                <h1 className="text-2xl font-bold text-foreground">Unidades</h1>
+                <h1 className="text-h1 text-foreground">Unidades</h1>
                 <p className="text-muted-foreground mt-0.5 text-sm">Gerencie as unidades deste condomínio.</p>
             </div>
 
@@ -232,35 +230,41 @@ export function Units() {
                 onSubmit={handleCreate}
                 className="flex flex-col sm:flex-row flex-wrap gap-3 bg-card border border-border rounded-xl p-4 shadow-sm"
             >
-                <select value={newBlockId} onChange={(e) => setNewBlockId(e.target.value)} className={selectClass}>
+                <Select
+                    aria-label="Bloco da nova unidade"
+                    value={newBlockId}
+                    onChange={(e) => setNewBlockId(e.target.value)}
+                    className="sm:w-48 sm:shrink-0"
+                >
                     <option value="">Selecione o bloco</option>
                     {blocks.map((b) => (
                         <option key={b.id} value={b.id}>
                             {b.name}
                         </option>
                     ))}
-                </select>
-                <input
-                    type="text"
+                </Select>
+                <Input
+                    aria-label="Número da nova unidade"
                     value={newNumber}
                     onChange={(e) => setNewNumber(e.target.value)}
                     placeholder="Número (ex.: 101)"
-                    className={`flex-1 min-w-[140px] ${inputClass}`}
+                    className="sm:flex-1 sm:min-w-36"
                 />
-                <input
-                    type="text"
+                <Input
+                    aria-label="Andar da nova unidade"
                     value={newFloor}
                     onChange={(e) => setNewFloor(e.target.value)}
                     placeholder="Andar (ex.: 1)"
-                    className={`flex-1 min-w-[140px] ${inputClass}`}
+                    className="sm:flex-1 sm:min-w-36"
                 />
-                <button
+                <Button
                     type="submit"
-                    disabled={creating || !newBlockId || !newNumber.trim() || !newFloor.trim()}
-                    className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-brand rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                    disabled={!newBlockId || !newNumber.trim() || !newFloor.trim()}
+                    loading={creating}
+                    leftIcon={<Plus aria-hidden="true" />}
                 >
-                    <Plus size={16} /> {creating ? 'Criando...' : 'Adicionar Unidade'}
-                </button>
+                    {creating ? 'Criando...' : 'Adicionar unidade'}
+                </Button>
             </form>
             {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
             {blocks.length === 0 && (
@@ -270,13 +274,14 @@ export function Units() {
             )}
 
             <div className="flex flex-col sm:flex-row gap-3">
-                <select
+                <Select
+                    aria-label="Filtrar por bloco"
                     value={filterBlockId}
                     onChange={(e) => {
                         setFilterBlockId(e.target.value);
                         setPage(1);
                     }}
-                    className={selectClass}
+                    className="sm:w-48 sm:shrink-0"
                 >
                     <option value="">Todos os blocos</option>
                     {blocks.map((b) => (
@@ -284,26 +289,26 @@ export function Units() {
                             {b.name}
                         </option>
                     ))}
-                </select>
-                <input
-                    type="text"
+                </Select>
+                <SearchInput
+                    aria-label="Buscar por número"
                     value={filterNumber}
                     onChange={(e) => {
                         setFilterNumber(e.target.value);
                         setPage(1);
                     }}
                     placeholder="Buscar por número..."
-                    className={inputClass}
+                    className="sm:flex-1"
                 />
-                <input
-                    type="text"
+                <SearchInput
+                    aria-label="Buscar por andar"
                     value={filterFloor}
                     onChange={(e) => {
                         setFilterFloor(e.target.value);
                         setPage(1);
                     }}
                     placeholder="Buscar por andar..."
-                    className={inputClass}
+                    className="sm:flex-1"
                 />
             </div>
 
@@ -329,41 +334,41 @@ export function Units() {
                                 <div key={unit.id} className="flex items-center gap-3 px-6 py-4">
                                     {isEditing ? (
                                         <>
-                                            <input
-                                                type="text"
+                                            <Input
+                                                aria-label={`Número da unidade ${unit.number}`}
                                                 value={editNumber}
                                                 onChange={(e) => setEditNumber(e.target.value)}
                                                 autoFocus
-                                                className={`w-28 py-1.5 ${inputClass}`}
+                                                invalid={!editNumber.trim()}
+                                                className="w-28"
                                             />
-                                            <input
-                                                type="text"
+                                            <Input
+                                                aria-label={`Andar da unidade ${unit.number}`}
                                                 value={editFloor}
                                                 onChange={(e) => setEditFloor(e.target.value)}
-                                                className={`w-28 py-1.5 ${inputClass}`}
+                                                invalid={!editFloor.trim()}
+                                                className="w-28"
                                             />
                                             <span className="flex-1 text-xs text-muted-foreground truncate">
                                                 {blockName(unit.block_id)}
                                             </span>
                                             {editError && <p className="text-xs text-destructive shrink-0">{editError}</p>}
-                                            <button
+                                            <IconButton
+                                                variant="success"
                                                 onClick={() => handleSaveEdit(unit)}
-                                                disabled={saving || !editNumber.trim() || !editFloor.trim()}
+                                                disabled={!editNumber.trim() || !editFloor.trim()}
+                                                loading={saving}
                                                 title="Salvar"
                                                 aria-label="Salvar"
-                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-success hover:opacity-80 transition-opacity disabled:opacity-50 shrink-0"
-                                            >
-                                                <Check size={18} />
-                                            </button>
-                                            <button
+                                                icon={<Check className="size-5" />}
+                                            />
+                                            <IconButton
                                                 onClick={cancelEdit}
                                                 disabled={saving}
                                                 title="Cancelar"
                                                 aria-label="Cancelar"
-                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                                            >
-                                                <X size={18} />
-                                            </button>
+                                                icon={<X className="size-5" />}
+                                            />
                                         </>
                                     ) : (
                                         <>
@@ -378,22 +383,19 @@ export function Units() {
                                                         ` · ${residentsLabel(residentsByUnit.get(unit.id) ?? [])}`}
                                                 </p>
                                             </div>
-                                            <button
+                                            <IconButton
                                                 onClick={() => startEdit(unit)}
                                                 title="Editar"
                                                 aria-label="Editar"
-                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                                            >
-                                                <Pencil size={16} />
-                                            </button>
-                                            <button
+                                                icon={<Pencil />}
+                                            />
+                                            <IconButton
+                                                variant="danger"
                                                 onClick={() => setDeleteTarget(unit)}
                                                 title="Excluir"
                                                 aria-label="Excluir"
-                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-destructive transition-colors shrink-0"
-                                            >
-                                                <Trash2 size={16} />
-                                            </button>
+                                                icon={<Trash2 />}
+                                            />
                                         </>
                                     )}
                                 </div>
@@ -409,20 +411,20 @@ export function Units() {
                         {sorted.length.toLocaleString()} resultados
                     </p>
                     <div className="flex items-center gap-2">
-                        <button
+                        <Button
+                            variant="secondary"
                             onClick={() => setPage(Math.max(1, currentPage - 1))}
                             disabled={currentPage <= 1}
-                            className="min-h-11 px-4 py-1.5 text-sm border border-border rounded-lg text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                         >
                             Anterior
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                            variant="secondary"
                             onClick={() => setPage(Math.min(lastPage, currentPage + 1))}
                             disabled={currentPage >= lastPage}
-                            className="min-h-11 px-4 py-1.5 text-sm bg-brand text-white rounded-lg hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
                         >
                             Próxima
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CloudOff } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 
 interface SessionLoadErrorProps {
   message: string;
@@ -22,27 +23,20 @@ export function SessionLoadError({ message, onRetry, onLogout }: SessionLoadErro
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center gap-4 bg-background font-sans">
-      <div className="w-16 h-16 rounded-2xl bg-brand/10 text-brand flex items-center justify-center">
+      <div className="w-16 h-16 rounded-xl bg-brand/10 text-brand flex items-center justify-center">
         <CloudOff size={32} />
       </div>
       <div>
-        <h2 className="text-xl font-bold text-foreground">Não foi possível carregar o painel</h2>
+        <h1 className="text-h1 text-foreground">Não foi possível carregar o painel</h1>
         <p className="text-muted-foreground mt-1 max-w-sm">{message}</p>
       </div>
       <div className="flex items-center gap-3">
-        <button
-          onClick={onRetry}
-          className="px-5 py-2.5 bg-brand text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
-        >
+        <Button size="lg" onClick={onRetry}>
           Tentar novamente
-        </button>
-        <button
-          onClick={handleLogout}
-          disabled={loggingOut}
-          className="px-5 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-        >
+        </Button>
+        <Button variant="ghost" size="lg" onClick={handleLogout} loading={loggingOut}>
           {loggingOut ? 'Saindo…' : 'Sair'}
-        </button>
+        </Button>
       </div>
     </div>
   );

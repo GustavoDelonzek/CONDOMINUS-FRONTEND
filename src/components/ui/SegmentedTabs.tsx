@@ -60,7 +60,7 @@ export function SegmentedTabs<T extends string>({ label, value, onChange, option
                     aria-pressed={value === opt.value}
                     className={`${
                         scrolls ? 'grow shrink-0 whitespace-nowrap px-3' : 'px-1.5 lg:max-xl:px-0.5 truncate'
-                    } min-h-11 py-2 cursor-pointer rounded-lg text-[11px] sm:text-xs lg:max-xl:text-[11px] font-bold leading-tight text-center transition-colors ${
+                    } min-h-11 py-2 cursor-pointer rounded-lg text-caption font-semibold leading-tight text-center transition-colors ${
                         value === opt.value ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
                     }`}
                 >
