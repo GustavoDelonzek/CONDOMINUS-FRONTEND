@@ -49,6 +49,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 const PER_PAGE = 20;
 
@@ -1323,163 +1324,147 @@ export function TicketsInbox() {
                 </div>
             )}
 
-            <div
-                className={`fixed inset-0 bg-black/30 z-40 transition-opacity duration-300 ${statusDrawerOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-                onClick={() => !isSaving && setStatusDrawerOpen(false)}
-            />
-
-            <aside
-                className={`
-                    fixed top-0 right-0 h-full w-full sm:w-[420px] bg-card border-l border-border
-                    z-50 flex flex-col shadow-2xl
-                    transition-transform duration-300 ease-in-out
-                    ${statusDrawerOpen ? 'translate-x-0' : 'translate-x-full'}
-                `}
+            <Sheet
+                open={statusDrawerOpen}
+                onOpenChange={(open) => {
+                    if (!open && !isSaving) setStatusDrawerOpen(false);
+                }}
             >
-                <div className="flex items-start justify-between px-6 pt-6 pb-5 border-b border-border">
-                    <div>
-                        <h2 className="text-base font-semibold text-foreground">Atualizar status</h2>
-                        {selected && (
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                {selected.protocol} · {selected.category_label}
-                            </p>
-                        )}
-                    </div>
-                    <IconButton
-                        className="-m-2"
-                        onClick={() => setStatusDrawerOpen(false)}
-                        aria-label="Fechar"
-                        icon={<X />}
+                <SheetContent size="md">
+                    <SheetHeader
+                        title="Atualizar status"
+                        description={selected && `${selected.protocol} · ${selected.category_label}`}
+                        closeDisabled={isSaving}
                     />
-                </div>
 
-                <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-medium text-foreground">Status</label>
-                            <select
-                                value={pendingStatus}
-                                onChange={(e) => {
-                                    setPendingStatus(e.target.value as OccurrenceStatus);
-                                    setCloseErrors({});
-                                }}
-                                className={`${selectClass} py-2`}
-                            >
-                                {statusChoices.map((s) => (
-                                    <option key={s} value={s}>
-                                        {STATUS_LABELS[s]}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-medium text-foreground">Prioridade</label>
-                            <select
-                                value={pendingPriority}
-                                onChange={(e) => setPendingPriority(e.target.value as OccurrencePriority)}
-                                className={`${selectClass} py-2`}
-                            >
-                                {PRIORITY_OPTIONS.map((p) => (
-                                    <option key={p} value={p}>
-                                        {PRIORITY_LABELS[p]}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-
-                    {needsReason && (
-                        <div className="flex flex-col gap-4 bg-accent/50 border border-border rounded-lg p-4">
-                            <p className="text-caption text-muted-foreground">
-                                Fechar direto pede um motivo. Ele fica só no histórico do painel; o morador não vê.
-                            </p>
+                    <SheetBody className="flex flex-col gap-5">
+                        <div className="grid grid-cols-2 gap-4">
                             <div className="flex flex-col gap-1.5">
-                                <label htmlFor="close-reason" className="text-xs font-medium text-foreground">
-                                    Motivo do encerramento
-                                </label>
+                                <label className="text-xs font-medium text-foreground">Status</label>
                                 <select
-                                    id="close-reason"
-                                    value={closeReason}
+                                    value={pendingStatus}
                                     onChange={(e) => {
-                                        setCloseReason(e.target.value as OccurrenceCloseReason | '');
+                                        setPendingStatus(e.target.value as OccurrenceStatus);
                                         setCloseErrors({});
                                     }}
                                     className={`${selectClass} py-2`}
                                 >
-                                    <option value="">Selecione...</option>
-                                    {closeReasons.map((r) => (
-                                        <option key={r.value} value={r.value}>
-                                            {r.label}
+                                    {statusChoices.map((s) => (
+                                        <option key={s} value={s}>
+                                            {STATUS_LABELS[s]}
                                         </option>
                                     ))}
                                 </select>
-                                {closeReasons.length === 0 && (
-                                    <p className="text-xs text-destructive">
-                                        Não foi possível carregar os motivos. Atualize a página.
-                                    </p>
-                                )}
-                                {closeErrors.close_reason && (
-                                    <p className="text-xs text-destructive">{closeErrors.close_reason}</p>
-                                )}
                             </div>
-                            {closeReason && (
+                            <div className="flex flex-col gap-1.5">
+                                <label className="text-xs font-medium text-foreground">Prioridade</label>
+                                <select
+                                    value={pendingPriority}
+                                    onChange={(e) => setPendingPriority(e.target.value as OccurrencePriority)}
+                                    className={`${selectClass} py-2`}
+                                >
+                                    {PRIORITY_OPTIONS.map((p) => (
+                                        <option key={p} value={p}>
+                                            {PRIORITY_LABELS[p]}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+
+                        {needsReason && (
+                            <div className="flex flex-col gap-4 bg-accent/50 border border-border rounded-lg p-4">
+                                <p className="text-caption text-muted-foreground">
+                                    Fechar direto pede um motivo. Ele fica só no histórico do painel; o morador não vê.
+                                </p>
                                 <div className="flex flex-col gap-1.5">
-                                    <label htmlFor="close-reason-note" className="text-xs font-medium text-foreground">
-                                        {selectedReason?.requires_note ? 'Descreva o motivo' : 'Detalhe (opcional)'}
+                                    <label htmlFor="close-reason" className="text-xs font-medium text-foreground">
+                                        Motivo do encerramento
                                     </label>
-                                    <textarea
-                                        id="close-reason-note"
-                                        value={closeReasonNote}
-                                        maxLength={500}
+                                    <select
+                                        id="close-reason"
+                                        value={closeReason}
                                         onChange={(e) => {
-                                            setCloseReasonNote(e.target.value);
+                                            setCloseReason(e.target.value as OccurrenceCloseReason | '');
                                             setCloseErrors({});
                                         }}
-                                        placeholder={closeReason === 'duplicate' ? 'Ex.: Duplicada da OC-12.' : undefined}
-                                        className="w-full h-20 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
-                                    ></textarea>
-                                    {closeErrors.close_reason_note && (
-                                        <p className="text-xs text-destructive">{closeErrors.close_reason_note}</p>
+                                        className={`${selectClass} py-2`}
+                                    >
+                                        <option value="">Selecione...</option>
+                                        {closeReasons.map((r) => (
+                                            <option key={r.value} value={r.value}>
+                                                {r.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {closeReasons.length === 0 && (
+                                        <p className="text-xs text-destructive">
+                                            Não foi possível carregar os motivos. Atualize a página.
+                                        </p>
+                                    )}
+                                    {closeErrors.close_reason && (
+                                        <p className="text-xs text-destructive">{closeErrors.close_reason}</p>
                                     )}
                                 </div>
-                            )}
+                                {closeReason && (
+                                    <div className="flex flex-col gap-1.5">
+                                        <label htmlFor="close-reason-note" className="text-xs font-medium text-foreground">
+                                            {selectedReason?.requires_note ? 'Descreva o motivo' : 'Detalhe (opcional)'}
+                                        </label>
+                                        <textarea
+                                            id="close-reason-note"
+                                            value={closeReasonNote}
+                                            maxLength={500}
+                                            onChange={(e) => {
+                                                setCloseReasonNote(e.target.value);
+                                                setCloseErrors({});
+                                            }}
+                                            placeholder={closeReason === 'duplicate' ? 'Ex.: Duplicada da OC-12.' : undefined}
+                                            className="w-full h-20 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
+                                        ></textarea>
+                                        {closeErrors.close_reason_note && (
+                                            <p className="text-xs text-destructive">{closeErrors.close_reason_note}</p>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-xs font-medium text-foreground">Mensagem ao morador (opcional)</label>
+                            <textarea
+                                value={statusMessage}
+                                onChange={(e) => setStatusMessage(e.target.value)}
+                                placeholder="Ex.: O encanador vem amanhã às 9h."
+                                className="w-full h-28 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
+                            ></textarea>
+                            <p className="text-caption text-muted-foreground">Entra no histórico como resposta ao morador.</p>
                         </div>
-                    )}
 
-                    <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-foreground">Mensagem ao morador (opcional)</label>
-                        <textarea
-                            value={statusMessage}
-                            onChange={(e) => setStatusMessage(e.target.value)}
-                            placeholder="Ex.: O encanador vem amanhã às 9h."
-                            className="w-full h-28 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
-                        ></textarea>
-                        <p className="text-caption text-muted-foreground">Entra no histórico como resposta ao morador.</p>
-                    </div>
+                        <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
+                            <input
+                                type="checkbox"
+                                checked={notifyOnStatus}
+                                onChange={(e) => setNotifyOnStatus(e.target.checked)}
+                                className="w-4 h-4 rounded border border-border"
+                            />
+                            Notificar morador via WhatsApp
+                            {!hasPhone && <span className="text-xs text-muted-foreground">(morador sem telefone)</span>}
+                        </label>
 
-                    <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
-                        <input
-                            type="checkbox"
-                            checked={notifyOnStatus}
-                            onChange={(e) => setNotifyOnStatus(e.target.checked)}
-                            className="w-4 h-4 rounded border border-border"
-                        />
-                        Notificar morador via WhatsApp
-                        {!hasPhone && <span className="text-xs text-muted-foreground">(morador sem telefone)</span>}
-                    </label>
+                        {saveError && <p className="text-caption text-destructive">{saveError}</p>}
+                    </SheetBody>
 
-                    {saveError && <p className="text-xs text-destructive">{saveError}</p>}
-                </div>
-
-                <div className="px-6 py-4 border-t border-border flex items-center gap-3">
-                    <Button size="lg" className="flex-1" onClick={handleSaveStatus} loading={isSaving}>
-                        {isSaving ? 'Salvando...' : 'Salvar alterações'}
-                    </Button>
-                    <Button variant="secondary" size="lg" onClick={() => setStatusDrawerOpen(false)} disabled={isSaving}>
-                        Cancelar
-                    </Button>
-                </div>
-            </aside>
+                    <SheetFooter>
+                        <Button variant="secondary" size="lg" onClick={() => setStatusDrawerOpen(false)} disabled={isSaving}>
+                            Cancelar
+                        </Button>
+                        <Button size="lg" onClick={handleSaveStatus} loading={isSaving}>
+                            {isSaving ? 'Salvando...' : 'Salvar alterações'}
+                        </Button>
+                    </SheetFooter>
+                </SheetContent>
+            </Sheet>
         </div>
     );
 }

@@ -20,6 +20,7 @@ import { ErrorState } from '../../components/ui/ErrorState';
 import { WhatsAppPreview } from '../../components/ui/WhatsAppPreview';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { Sheet, SheetBody, SheetContent, SheetHeader } from '@/components/ui/Sheet';
 
 // Loaded on open: it brings react-hook-form and zod, kept out of the main bundle.
 const AnnouncementFormDrawer = lazyModal(() =>
@@ -280,31 +281,17 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
     }
 
     return (
-        <>
-            <div className="fixed inset-0 bg-black/30 z-40" onClick={onClose} />
-
-            <aside
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="announcement-detail-title"
-                onKeyDown={(e) => {
-                    if (e.key === 'Escape') onClose();
-                }}
-                className="fixed top-0 right-0 h-full w-full sm:w-[640px] bg-card border-l border-border z-50 flex flex-col shadow-2xl"
-            >
-                <div className="flex items-start justify-between gap-3 px-6 pt-6 pb-5 border-b border-border">
-                    <div className="min-w-0">
-                        <h2 id="announcement-detail-title" className="text-base font-semibold text-foreground break-words">
-                            {announcement?.title ?? 'Comunicado'}
-                        </h2>
-                        {announcement && (
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                {formatDateTime(announcement.created_at)} · {audienceLabel(announcement)}
-                                {announcement.author ? ` · por ${announcement.author.full_name}` : ''}
-                            </p>
-                        )}
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
+        <Sheet open onOpenChange={(open) => !open && onClose()}>
+            <SheetContent size="lg">
+                <SheetHeader
+                    title={announcement?.title ?? 'Comunicado'}
+                    description={
+                        announcement &&
+                        `${formatDateTime(announcement.created_at)} · ${audienceLabel(announcement)}${
+                            announcement.author ? ` · por ${announcement.author.full_name}` : ''
+                        }`
+                    }
+                    actions={
                         <IconButton
                             onClick={refresh}
                             loading={isFetching}
@@ -312,11 +299,10 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                             aria-label="Atualizar"
                             icon={<RefreshCw />}
                         />
-                        <IconButton onClick={onClose} autoFocus title="Fechar" aria-label="Fechar" icon={<X />} />
-                    </div>
-                </div>
+                    }
+                />
 
-                <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
+                <SheetBody className="flex flex-col gap-5">
                     {loadError && <ErrorState message={loadError} onRetry={refresh} />}
 
                     {!announcement ? (
@@ -406,8 +392,8 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                             </div>
                         </>
                     )}
-                </div>
-            </aside>
-        </>
+                </SheetBody>
+            </SheetContent>
+        </Sheet>
     );
 }

@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useForm, useWatch, type Path } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { X } from 'lucide-react';
 import * as residentService from '../../services/residentService';
 import type { BackendResident, ResidentRelationship } from '../../services/residentService';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
@@ -12,7 +11,7 @@ import {
     type ResidentFormOutput,
 } from '../../lib/schemas';
 import { Button } from '@/components/ui/Button';
-import { IconButton } from '@/components/ui/IconButton';
+import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 export interface UnitOption {
     id: string;
@@ -148,38 +147,21 @@ export function ResidentFormDrawer({
     }
 
     return (
-        <>
-            <div className="fixed inset-0 bg-black/30 z-40" onClick={() => !submitting && onClose()} />
+        <Sheet
+            open
+            onOpenChange={(open) => {
+                if (!open && !submitting) onClose();
+            }}
+        >
+            <SheetContent size="md">
+                <form onSubmit={handleSubmit(save)} noValidate className="flex min-h-0 flex-1 flex-col">
+                    <SheetHeader
+                        title={isEdit ? 'Editar cadastro' : 'Novo morador'}
+                        description={isEdit ? resident?.full_name : 'Morador ou porteiro atendido pelo WhatsApp.'}
+                        closeDisabled={submitting}
+                    />
 
-            <aside
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="resident-form-title"
-                onKeyDown={(e) => {
-                    if (e.key === 'Escape' && !submitting) onClose();
-                }}
-                className="fixed top-0 right-0 h-full w-full sm:w-[420px] bg-card border-l border-border z-50 flex flex-col shadow-2xl"
-            >
-                <form onSubmit={handleSubmit(save)} noValidate className="flex flex-col h-full">
-                    <div className="flex items-start justify-between px-6 pt-6 pb-5 border-b border-border">
-                        <div>
-                            <h2 id="resident-form-title" className="text-base font-semibold text-foreground">
-                                {isEdit ? 'Editar cadastro' : 'Novo morador'}
-                            </h2>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                {isEdit ? resident?.full_name : 'Morador ou porteiro atendido pelo WhatsApp.'}
-                            </p>
-                        </div>
-                        <IconButton
-                            onClick={onClose}
-                            disabled={submitting}
-                            title="Fechar"
-                            aria-label="Fechar"
-                            icon={<X />}
-                        />
-                    </div>
-
-                    <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
+                    <SheetBody className="flex flex-col gap-5">
                         {detailError && (
                             <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
                                 {detailError} Você ainda pode alterar nome, papel e unidade; deixe o telefone em
@@ -193,7 +175,7 @@ export function ResidentFormDrawer({
                                 type="text"
                                 {...register('name')}
                                 maxLength={255}
-                                autoFocus
+                                data-autofocus
                                 placeholder="Nome completo"
                                 className={inputClass}
                             />
@@ -280,20 +262,20 @@ export function ResidentFormDrawer({
                             </>
                         )}
 
-                        {submitError && <p className="text-xs text-destructive">{submitError}</p>}
-                    </div>
+                        {submitError && <p className="text-caption text-destructive">{submitError}</p>}
+                    </SheetBody>
 
-                    <div className="px-6 py-4 border-t border-border flex items-center gap-3">
-                        <Button type="submit" size="lg" className="flex-1" disabled={!canSubmit} loading={submitting}>
-                            {submitting ? 'Salvando...' : isEdit ? 'Salvar alterações' : 'Cadastrar morador'}
-                        </Button>
+                    <SheetFooter>
                         <Button variant="secondary" size="lg" onClick={onClose} disabled={submitting}>
                             Cancelar
                         </Button>
-                    </div>
+                        <Button type="submit" size="lg" disabled={!canSubmit} loading={submitting}>
+                            {submitting ? 'Salvando...' : isEdit ? 'Salvar alterações' : 'Cadastrar morador'}
+                        </Button>
+                    </SheetFooter>
                 </form>
-            </aside>
-        </>
+            </SheetContent>
+        </Sheet>
     );
 }
 

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Home, Users, Wrench, Calendar, Layers, MapPin, DoorOpen, MessageCircle, BarChart3, Megaphone, MoreHorizontal, X } from 'lucide-react';
+import { useState } from 'react';
+import { Home, Users, Wrench, Calendar, Layers, MapPin, DoorOpen, MessageCircle, BarChart3, Megaphone, MoreHorizontal } from 'lucide-react';
 import { usePendingCounts, type PendingCounts } from '../../contexts/DashboardSummaryContext';
 import { UNANSWERED_INBOX_QUERY } from '../../lib/inboxLinks';
-import { IconButton } from '@/components/ui/IconButton';
+import { Sheet, SheetBody, SheetContent, SheetHeader } from '@/components/ui/Sheet';
 
 interface SyndicSidebarProps {
   activeItem: string;
@@ -67,94 +67,55 @@ function PendingBadge({ count, title, className = '' }: { count: number; title: 
   );
 }
 
-const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
-
 interface MoreSheetProps {
+  open: boolean;
   activeItem: string;
   onNavigate: (id: string) => void;
   onClose: () => void;
 }
 
 /** Bottom sheet with the menu items that do not fit the mobile bar. */
-function MoreSheet({ activeItem, onNavigate, onClose }: MoreSheetProps) {
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-  }, []);
-
-  function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key !== 'Tab' || !panelRef.current) return;
-    // Keep the focus inside the sheet while it is open.
-    const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
-    if (focusable.length === 0) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
+function MoreSheet({ open, activeItem, onNavigate, onClose }: MoreSheetProps) {
   return (
-    <div className="md:hidden fixed inset-0 z-popover" onKeyDown={handleKeyDown}>
-      <div className="absolute inset-0 bg-black/40" aria-hidden="true" onClick={onClose} />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="more-sheet-title"
-        className="absolute bottom-0 left-0 right-0 bg-card rounded-t-2xl shadow-xl pb-4"
-      >
-        <div className="flex items-center justify-between px-4 pt-3 pb-1">
-          <h2 id="more-sheet-title" className="text-base font-bold text-foreground">
-            Mais opções
-          </h2>
-          <IconButton onClick={onClose} aria-label="Fechar" className="-mr-2" icon={<X className="size-5" />} />
-        </div>
-        <ul className="px-2">
-          {moreItems.map((item) => {
-            const isActive = item.id === activeItem;
-            const Icon = item.icon;
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => onNavigate(item.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`w-full min-h-12 px-3 rounded-lg flex items-center gap-3 text-left text-sm font-semibold cursor-pointer transition-colors ${
-                    isActive ? 'bg-sidebar-active-bg text-sidebar-active-fg' : 'text-foreground hover:bg-accent'
-                  }`}
-                >
-                  <Icon size={20} strokeWidth={isActive ? 2.5 : 1.75} aria-hidden="true" />
-                  {item.label}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </div>
+    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
+      <SheetContent side="bottom" aria-describedby={undefined} className="md:hidden" overlayClassName="md:hidden">
+        <SheetHeader title="Mais opções" className="border-b-0 pb-2 sm:pb-2" />
+        <SheetBody className="px-2 pb-4 pt-0 sm:px-2 sm:pb-4 sm:pt-0">
+          <ul>
+            {moreItems.map((item) => {
+              const isActive = item.id === activeItem;
+              const Icon = item.icon;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`w-full min-h-12 px-3 rounded-lg flex items-center gap-3 text-left text-sm font-semibold cursor-pointer transition-colors ${
+                      isActive ? 'bg-sidebar-active-bg text-sidebar-active-fg' : 'text-foreground hover:bg-accent'
+                    }`}
+                  >
+                    <Icon size={20} strokeWidth={isActive ? 2.5 : 1.75} aria-hidden="true" />
+                    {item.label}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </SheetBody>
+      </SheetContent>
+    </Sheet>
   );
 }
 
 export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
   const pendingCounts = usePendingCounts();
   const [moreOpen, setMoreOpen] = useState(false);
-  const moreButtonRef = useRef<HTMLButtonElement>(null);
   const moreIsActive = moreItems.some((item) => item.id === activeItem);
 
+  // The Sheet gives the focus back to "Mais" when it closes.
   function closeMore() {
     setMoreOpen(false);
-    moreButtonRef.current?.focus();
   }
 
   function navigateFromMore(id: string) {
@@ -165,7 +126,7 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
   return (
     <>
       {/* Tablet: icons with a tooltip on hover/focus. Desktop (lg): icons with their names. */}
-      <aside className="print:hidden hidden md:flex w-16 lg:w-56 h-screen flex-col items-center lg:items-stretch py-6 lg:px-3 bg-sidebar border-r border-sidebar-border shrink-0 sticky top-0 z-50">
+      <aside className="print:hidden hidden md:flex w-16 lg:w-56 h-screen flex-col items-center lg:items-stretch py-6 lg:px-3 bg-sidebar border-r border-sidebar-border shrink-0 sticky top-0 z-header">
         <div className="mb-8 flex items-center justify-center lg:justify-start gap-2 w-full px-2">
           <img
             src="/logo.png"
@@ -235,7 +196,7 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
 
       <nav
         aria-label="Menu principal"
-        className="print:hidden flex md:hidden fixed bottom-0 left-0 right-0 h-16 bg-sidebar border-t border-sidebar-border items-stretch justify-around px-1 z-50"
+        className="print:hidden flex md:hidden fixed bottom-0 left-0 right-0 h-16 bg-sidebar border-t border-sidebar-border items-stretch justify-around px-1 z-header"
       >
         {mobileBarItems.map((item) => {
           const isActive = item.id === activeItem;
@@ -268,7 +229,6 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
         })}
 
         <button
-          ref={moreButtonRef}
           type="button"
           aria-haspopup="dialog"
           aria-expanded={moreOpen}
@@ -285,7 +245,7 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
         </button>
       </nav>
 
-      {moreOpen && <MoreSheet activeItem={activeItem} onNavigate={navigateFromMore} onClose={closeMore} />}
+      <MoreSheet open={moreOpen} activeItem={activeItem} onNavigate={navigateFromMore} onClose={closeMore} />
     </>
   );
 }

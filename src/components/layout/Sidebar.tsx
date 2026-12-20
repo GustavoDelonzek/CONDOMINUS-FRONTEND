@@ -12,7 +12,7 @@ const menuItems = [
 
 export function Sidebar({ activeItem, onNavigate }: SidebarProps) {
   return (
-    <aside className="relative z-50 w-16 h-screen flex flex-col items-center py-6 bg-sidebar border-r border-sidebar-border shrink-0">
+    <aside className="relative z-header w-16 h-screen flex flex-col items-center py-6 bg-sidebar border-r border-sidebar-border shrink-0">
       <div className="mb-8 flex items-center justify-center w-full px-2">
         <img
           src="/logo.png"

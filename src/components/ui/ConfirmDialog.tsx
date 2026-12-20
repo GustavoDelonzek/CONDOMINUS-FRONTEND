@@ -1,9 +1,15 @@
+import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
 import { Button } from '@/components/ui/Button';
+import { cn } from '@/lib/utils';
+import { useOverlayFocus } from './useOverlayFocus';
+import { dialogContentVariants, overlayClasses, overlayFooterClasses } from './overlayVariants';
 
 interface ConfirmDialogProps {
     open: boolean;
+    /** Pergunta com o nome do item ("Desativar Ana Ribeiro?"), §9.4. */
     title: string;
     message: string;
+    /** Verbo explícito ("Desativar"); nunca "OK" ou "Sim". */
     confirmLabel?: string;
     cancelLabel?: string;
     danger?: boolean;
@@ -12,6 +18,11 @@ interface ConfirmDialogProps {
     onCancel: () => void;
 }
 
+/**
+ * Confirmação (docs/design-system.md §9.4; #37), sobre o `alert-dialog` do shadcn/ui (Radix).
+ * `role="alertdialog"`: o foco começa em "Cancelar", Esc cancela e o clique fora não fecha.
+ * Durante `loading`, nem Esc nem "Cancelar" fecham.
+ */
 export function ConfirmDialog({
     open,
     title,
@@ -23,25 +34,36 @@ export function ConfirmDialog({
     onConfirm,
     onCancel,
 }: ConfirmDialogProps) {
-    if (!open) return null;
-
+    const focus = useOverlayFocus();
     return (
-        <>
-            <div className="fixed inset-0 bg-black/30 z-40" onClick={onCancel} />
-            <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-                <div className="bg-card border border-border rounded-xl shadow-2xl w-full max-w-sm p-6 flex flex-col gap-4">
-                    <h2 className="text-base font-semibold text-foreground">{title}</h2>
-                    <p className="text-sm text-muted-foreground">{message}</p>
-                    <div className="flex items-center gap-3 justify-end pt-2">
-                        <Button variant="secondary" onClick={onCancel} disabled={loading}>
-                            {cancelLabel}
-                        </Button>
+        <AlertDialogPrimitive.Root
+            open={open}
+            onOpenChange={(next) => {
+                if (!next && !loading) onCancel();
+            }}
+        >
+            <AlertDialogPrimitive.Portal>
+                <AlertDialogPrimitive.Overlay className={overlayClasses} />
+                <AlertDialogPrimitive.Content className={dialogContentVariants({ size: 'sm' })} {...focus}>
+                    <div className="flex flex-col gap-2 px-4 pt-4 sm:px-6 sm:pt-6">
+                        <AlertDialogPrimitive.Title className="text-h3 text-foreground">{title}</AlertDialogPrimitive.Title>
+                        <AlertDialogPrimitive.Description className="text-body-sm text-muted-foreground">
+                            {message}
+                        </AlertDialogPrimitive.Description>
+                    </div>
+                    <div className={cn(overlayFooterClasses, 'sm:pb-6')}>
+                        <AlertDialogPrimitive.Cancel asChild>
+                            <Button variant="secondary" disabled={loading}>
+                                {cancelLabel}
+                            </Button>
+                        </AlertDialogPrimitive.Cancel>
+                        {/* Não é `AlertDialog.Action`: este fecharia na hora, antes do fim do `loading`. */}
                         <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={loading}>
                             {loading ? 'Aguarde...' : confirmLabel}
                         </Button>
                     </div>
-                </div>
-            </div>
-        </>
+                </AlertDialogPrimitive.Content>
+            </AlertDialogPrimitive.Portal>
+        </AlertDialogPrimitive.Root>
     );
 }

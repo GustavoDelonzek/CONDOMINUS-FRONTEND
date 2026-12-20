@@ -341,6 +341,29 @@ excluir, desativar) e `success` (ghost de confirmação: salvar edição inline)
 **Texto:** sentence case e verbo no início ("Adicionar bloco", "Salvar alterações", "Novo
 morador"). Durante `loading`, o texto pode virar gerúndio ("Salvando...").
 
+### 8.2 Dialog, Sheet e ConfirmDialog
+
+`src/components/ui/Dialog.tsx`, `Sheet.tsx`, `ConfirmDialog.tsx` e `overlayVariants.ts`, sobre o
+Radix Dialog e o Radix AlertDialog (`dialog`, `sheet` e `alert-dialog` do shadcn/ui). O Radix prende
+o foco, fecha com Esc, trava o scroll do fundo, marca `aria-modal` e liga `aria-labelledby` e
+`aria-describedby` ao cabeçalho. Os overlays abrem por estado (sem `DialogTrigger`), então
+`useOverlayFocus` guarda o elemento focado na abertura e devolve o foco a ele ao fechar.
+
+| Peça | Uso |
+|---|---|
+| `Dialog` + `DialogContent size` | `sm` (`max-w-sm`), `md` (padrão, `max-w-lg`), `lg` (`max-w-2xl`), `xl` (`max-w-4xl`, tabela). Fica 16 px longe das bordas da tela e o corpo rola por dentro |
+| `Sheet` + `SheetContent side size` | `side="right"` (padrão) com `size` `sm` 400, `md` 480 (padrão) e `lg` 640 px, largura total no celular; `side="bottom"` para menu no celular |
+| `DialogHeader` / `SheetHeader` | `title` (`h2`, estilo `h2`), `description`, `actions` (ex.: "Atualizar") e o botão "Fechar"; `closeDisabled` enquanto salva |
+| `DialogBody` / `SheetBody` | Área rolável, padding de 24 px (16 px no celular) |
+| `DialogFooter` / `SheetFooter` | Secundário primeiro, primário por último (§9.3) |
+| `ConfirmDialog` | `role="alertdialog"`; o foco começa em "Cancelar"; clique fora não fecha |
+
+Raio `rounded-xl`, sombra `shadow-xl`, fundo em `z-overlay` e conteúdo em `z-modal` (§7.3). Entrada
+de 200–250 ms e saída de 150 ms; com movimento reduzido, só fade (§7.4). Para o primeiro campo de
+um formulário receber o foco ao abrir, marque-o com `data-autofocus` (não use `autoFocus`: ele
+rouba o elemento para onde o foco volta). Para impedir o fechamento enquanto salva, ignore o
+`onOpenChange(false)` durante o `loading`.
+
 **O que não é Button:** item de lista ou de menu, opção de seleção (cards de condomínio, horários,
 dias), abas e controles segmentados (`aria-pressed`) e item de navegação. Esses usam o componente
 próprio (`Tabs`/`SegmentedControl`, #42; `DataList`, #40; `Dialog`, #37).

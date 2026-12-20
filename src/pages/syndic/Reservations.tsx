@@ -19,6 +19,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
 
 // Loaded on open: it brings react-hook-form and zod, kept out of the main bundle.
 const ReservationFormDrawer = lazyModal(() =>
@@ -1111,52 +1112,50 @@ export function Reservations() {
             )}
 
             {reasonPrompt && (
-                <>
-                    <div className="fixed inset-0 bg-black/30 z-40" onClick={() => !isActioningPrompt && setReasonPrompt(null)} />
-                    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 pointer-events-none">
+                <Dialog
+                    open
+                    onOpenChange={(open) => {
+                        if (!open && !isActioningPrompt) setReasonPrompt(null);
+                    }}
+                >
+                    <DialogContent size="md">
                         <form
-                            role="dialog"
-                            aria-modal="true"
-                            aria-labelledby="reservation-reason-title"
-                            onKeyDown={(e) => {
-                                if (e.key === 'Escape' && !isActioningPrompt) setReasonPrompt(null);
-                            }}
                             onSubmit={(e) => {
                                 e.preventDefault();
                                 void submitReasonPrompt();
                             }}
-                            className="pointer-events-auto bg-card border border-border rounded-xl shadow-2xl w-full max-w-md p-6 flex flex-col gap-4"
+                            className="flex min-h-0 flex-auto flex-col"
                         >
-                            <div>
-                                <h2 id="reservation-reason-title" className="text-base font-semibold text-foreground">
-                                    {promptTitle}
-                                </h2>
-                                <p className="text-sm text-muted-foreground mt-1">
-                                    {reasonPrompt.reservation.protocol} ·{' '}
-                                    {reasonPrompt.reservation.common_area?.name ?? 'Área removida'}
-                                </p>
-                            </div>
-                            <div className="flex flex-col gap-1.5">
-                                <label htmlFor="reservation-reason" className="text-xs font-medium text-foreground">
-                                    {reasonRequired ? 'Motivo (obrigatório)' : 'Motivo (opcional)'}
-                                </label>
-                                <textarea
-                                    id="reservation-reason"
-                                    value={reasonText}
-                                    onChange={(e) => setReasonText(e.target.value)}
-                                    maxLength={1000}
-                                    autoFocus
-                                    placeholder={
-                                        reasonRequired ? 'Ex.: O salão está em manutenção nessa data.' : 'Ex.: Pedido do morador.'
-                                    }
-                                    className="w-full h-28 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
-                                />
-                                {!promptIsBlock && (
-                                    <p className="text-caption text-muted-foreground">O morador recebe o motivo pelo WhatsApp.</p>
-                                )}
-                            </div>
-                            {actionError && <p className="text-xs text-destructive">{actionError}</p>}
-                            <div className="flex items-center gap-3 justify-end pt-2">
+                            <DialogHeader
+                                title={promptTitle}
+                                description={`${reasonPrompt.reservation.protocol} · ${
+                                    reasonPrompt.reservation.common_area?.name ?? 'Área removida'
+                                }`}
+                                closeDisabled={isActioningPrompt}
+                            />
+                            <DialogBody className="flex flex-col gap-4">
+                                <div className="flex flex-col gap-1.5">
+                                    <label htmlFor="reservation-reason" className="text-xs font-medium text-foreground">
+                                        {reasonRequired ? 'Motivo (obrigatório)' : 'Motivo (opcional)'}
+                                    </label>
+                                    <textarea
+                                        id="reservation-reason"
+                                        value={reasonText}
+                                        onChange={(e) => setReasonText(e.target.value)}
+                                        maxLength={1000}
+                                        data-autofocus
+                                        placeholder={
+                                            reasonRequired ? 'Ex.: O salão está em manutenção nessa data.' : 'Ex.: Pedido do morador.'
+                                        }
+                                        className="w-full h-28 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
+                                    />
+                                    {!promptIsBlock && (
+                                        <p className="text-caption text-muted-foreground">O morador recebe o motivo pelo WhatsApp.</p>
+                                    )}
+                                </div>
+                                {actionError && <p className="text-caption text-destructive">{actionError}</p>}
+                            </DialogBody>
+                            <DialogFooter>
                                 <Button variant="secondary" onClick={() => setReasonPrompt(null)} disabled={isActioningPrompt}>
                                     Voltar
                                 </Button>
@@ -1168,10 +1167,10 @@ export function Reservations() {
                                 >
                                     {isActioningPrompt ? 'Aguarde...' : promptConfirmLabel}
                                 </Button>
-                            </div>
+                            </DialogFooter>
                         </form>
-                    </div>
-                </>
+                    </DialogContent>
+                </Dialog>
             )}
         </div>
     );

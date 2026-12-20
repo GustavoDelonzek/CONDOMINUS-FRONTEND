@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Copy, Printer, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Copy, Printer } from 'lucide-react';
 import QRCode from 'qrcode';
 import * as whatsappService from '../../services/whatsappService';
 import type { InviteLinkResponse } from '../../services/whatsappService';
 import { formatPhone, parsePhone } from '../../lib/phone';
 import { Button } from '@/components/ui/Button';
-import { IconButton } from '@/components/ui/IconButton';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
 
 interface BotPosterModalProps {
     condominiumId: string;
@@ -26,7 +25,7 @@ const inputClass =
 /**
  * Printable poster with the QR code and the wa.me link of the condominium's
  * bot, for the elevator and the lobby (FRONT #1 / #44). Rendered outside
- * #root so the print shows only the poster (see index.css).
+ * #root (Radix portal) so the print shows only the poster (see index.css).
  */
 export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotPosterModalProps) {
     const [invite, setInvite] = useState<InviteLinkResponse | null>(null);
@@ -34,20 +33,6 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
     const [typedPhone, setTypedPhone] = useState('');
     const [qr, setQr] = useState<{ link: string; dataUrl: string } | null>(null);
     const [copied, setCopied] = useState(false);
-
-    const dialogRef = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        dialogRef.current?.focus();
-    }, []);
-
-    // Esc closes even when the focus is outside the dialog.
-    useEffect(() => {
-        function onKeyDown(e: KeyboardEvent) {
-            if (e.key === 'Escape') onClose();
-        }
-        document.addEventListener('keydown', onKeyDown);
-        return () => document.removeEventListener('keydown', onKeyDown);
-    }, [onClose]);
 
     useEffect(() => {
         let cancelled = false;
@@ -103,140 +88,126 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
         }
     }
 
-    return createPortal(
-        <div className="bot-poster-root">
-            <div className="fixed inset-0 bg-black/30 z-40 print:hidden" onClick={onClose} />
-            <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6 pointer-events-none print:static print:p-0 print:block">
-                <div
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="bot-poster-title"
-                    ref={dialogRef}
-                    tabIndex={-1}
-                    className="outline-none pointer-events-auto bg-card border border-border rounded-xl shadow-2xl w-full max-w-2xl max-h-full flex flex-col print:border-0 print:shadow-none print:rounded-none print:max-w-none print:max-h-none print:bg-white"
-                >
-                    <div className="flex items-start justify-between px-6 pt-6 pb-4 border-b border-border print:hidden">
-                        <div>
-                            <h2 id="bot-poster-title" className="text-base font-semibold text-foreground">
-                                Cartaz do WhatsApp do condomínio
-                            </h2>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                Imprima e cole no elevador e na portaria. O morador aponta a câmera e já abre a conversa.
-                            </p>
-                        </div>
-                        <IconButton onClick={onClose} title="Fechar" aria-label="Fechar" icon={<X />} />
-                    </div>
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            {/* `bot-poster-root`: while it is open, the print shows only the poster (index.css). */}
+            <DialogContent
+                size="lg"
+                overlayClassName="print:hidden"
+                className="bot-poster-root print:static print:m-0 print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:bg-white print:shadow-none"
+            >
+                <DialogHeader
+                    title="Cartaz do WhatsApp do condomínio"
+                    description="Imprima e cole no elevador e na portaria. O morador aponta a câmera e já abre a conversa."
+                    className="print:hidden"
+                />
 
-                    <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-6 py-5 flex flex-col gap-4 print:overflow-visible print:p-0">
-                        <div className="print:hidden flex flex-col gap-3">
-                            {loadingInvite && <p className="text-sm text-muted-foreground">Carregando...</p>}
-                            {invite && invite.status !== 'ok' && (
-                                <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg px-4 py-3">
-                                    {invite.status === 'not_configured'
-                                        ? 'O WhatsApp do condomínio ainda não foi configurado.'
-                                        : 'O WhatsApp do condomínio não está conectado.'}{' '}
-                                    Conecte-o na tela WhatsApp antes de divulgar o cartaz.
-                                </div>
-                            )}
-                            {apiPhone ? (
-                                <p className="text-xs text-muted-foreground">
-                                    Número do bot: <strong className="text-foreground">{apiPhone.display}</strong>
-                                </p>
-                            ) : (
-                                !loadingInvite && (
-                                    <div className="flex flex-col gap-1.5">
-                                        <label htmlFor="bot-phone" className="text-xs font-medium text-foreground">
-                                            Número do WhatsApp do condomínio
-                                        </label>
-                                        <input
-                                            id="bot-phone"
-                                            type="tel"
-                                            inputMode="tel"
-                                            value={typedPhone}
-                                            onChange={(e) => setTypedPhone(e.target.value)}
-                                            maxLength={30}
-                                            autoFocus
-                                            placeholder="(11) 98765-4321"
-                                            className={inputClass}
-                                        />
-                                        <p
-                                            className={`text-caption ${
-                                                typedPhone.trim() && !typedParsed ? 'text-destructive' : 'text-muted-foreground'
-                                            }`}
-                                        >
-                                            {typedPhone.trim() && !typedParsed
-                                                ? 'Telefone inválido. Use DDD e número.'
-                                                : 'O número do bot ainda não está disponível. Digite o número do chip do condomínio.'}
-                                        </p>
-                                    </div>
-                                )
-                            )}
-                        </div>
-
-                        {link && botPhone && (
-                            <div className="bot-poster border border-border rounded-xl bg-white text-black px-8 py-10 flex flex-col items-center text-center gap-5 print:border-0 print:rounded-none print:py-16">
-                                <p className="text-sm font-semibold uppercase tracking-widest text-neutral-500">
-                                    {condominiumName}
-                                </p>
-                                <h3 className="text-3xl font-black leading-tight">
-                                    Fale com o condomínio
-                                    <br />
-                                    pelo WhatsApp
-                                </h3>
-                                <p className="text-base text-neutral-700 max-w-md">
-                                    Abra ocorrências, reserve áreas comuns e acompanhe seus pedidos.
-                                </p>
-                                {qrDataUrl ? (
-                                    <img
-                                        src={qrDataUrl}
-                                        alt={`QR code para abrir o WhatsApp ${botPhone.display}`}
-                                        className="w-64 h-64 print:w-80 print:h-80"
-                                    />
-                                ) : (
-                                    <div className="w-64 h-64 flex items-center justify-center text-sm text-neutral-500">
-                                        Gerando QR code...
-                                    </div>
-                                )}
-                                <ol className="text-left text-base text-neutral-800 flex flex-col gap-1.5">
-                                    <li>1. Aponte a câmera do celular para o código.</li>
-                                    <li>2. Envie a mensagem que aparece pronta.</li>
-                                    <li>3. Siga as instruções do atendimento.</li>
-                                </ol>
-                                <div>
-                                    <p className="text-sm text-neutral-500">Ou salve o número</p>
-                                    <p className="text-2xl font-bold">{formatPhone(botPhone.e164)}</p>
-                                </div>
-                                <p className="text-xs text-neutral-500 max-w-md">
-                                    Use o celular cadastrado com o síndico. Se o número não for reconhecido, procure a
-                                    administração.
-                                </p>
+                <DialogBody className="flex flex-col gap-4 print:overflow-visible print:p-0">
+                    <div className="print:hidden flex flex-col gap-3">
+                        {loadingInvite && <p className="text-sm text-muted-foreground">Carregando...</p>}
+                        {invite && invite.status !== 'ok' && (
+                            <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg px-4 py-3">
+                                {invite.status === 'not_configured'
+                                    ? 'O WhatsApp do condomínio ainda não foi configurado.'
+                                    : 'O WhatsApp do condomínio não está conectado.'}{' '}
+                                Conecte-o na tela WhatsApp antes de divulgar o cartaz.
                             </div>
+                        )}
+                        {apiPhone ? (
+                            <p className="text-xs text-muted-foreground">
+                                Número do bot: <strong className="text-foreground">{apiPhone.display}</strong>
+                            </p>
+                        ) : (
+                            !loadingInvite && (
+                                <div className="flex flex-col gap-1.5">
+                                    <label htmlFor="bot-phone" className="text-xs font-medium text-foreground">
+                                        Número do WhatsApp do condomínio
+                                    </label>
+                                    <input
+                                        id="bot-phone"
+                                        type="tel"
+                                        inputMode="tel"
+                                        value={typedPhone}
+                                        onChange={(e) => setTypedPhone(e.target.value)}
+                                        maxLength={30}
+                                        autoFocus
+                                        placeholder="(11) 98765-4321"
+                                        className={inputClass}
+                                    />
+                                    <p
+                                        className={`text-caption ${
+                                            typedPhone.trim() && !typedParsed ? 'text-destructive' : 'text-muted-foreground'
+                                        }`}
+                                    >
+                                        {typedPhone.trim() && !typedParsed
+                                            ? 'Telefone inválido. Use DDD e número.'
+                                            : 'O número do bot ainda não está disponível. Digite o número do chip do condomínio.'}
+                                    </p>
+                                </div>
+                            )
                         )}
                     </div>
 
-                    <div className="px-6 py-4 border-t border-border flex flex-col sm:flex-row sm:items-center gap-3 print:hidden">
-                        {link && <p className="flex-1 text-caption text-muted-foreground break-all">{link}</p>}
-                        <div className="flex items-center gap-3 justify-end sm:ml-auto">
-                            <Button
-                                variant="secondary"
-                                onClick={() => void copyLink()}
-                                disabled={!link}
-                                leftIcon={<Copy aria-hidden="true" />}
-                            >
-                                {copied ? 'Copiado!' : 'Copiar link'}
-                            </Button>
-                            <Button
-                                onClick={() => window.print()}
-                                disabled={!qrDataUrl}
-                                leftIcon={<Printer aria-hidden="true" />}
-                            >
-                                Imprimir
-                            </Button>
+                    {link && botPhone && (
+                        <div className="bot-poster border border-border rounded-xl bg-white text-black px-8 py-10 flex flex-col items-center text-center gap-5 print:border-0 print:rounded-none print:py-16">
+                            <p className="text-sm font-semibold uppercase tracking-widest text-neutral-500">
+                                {condominiumName}
+                            </p>
+                            <h3 className="text-3xl font-black leading-tight">
+                                Fale com o condomínio
+                                <br />
+                                pelo WhatsApp
+                            </h3>
+                            <p className="text-base text-neutral-700 max-w-md">
+                                Abra ocorrências, reserve áreas comuns e acompanhe seus pedidos.
+                            </p>
+                            {qrDataUrl ? (
+                                <img
+                                    src={qrDataUrl}
+                                    alt={`QR code para abrir o WhatsApp ${botPhone.display}`}
+                                    className="w-64 h-64 print:w-80 print:h-80"
+                                />
+                            ) : (
+                                <div className="w-64 h-64 flex items-center justify-center text-sm text-neutral-500">
+                                    Gerando QR code...
+                                </div>
+                            )}
+                            <ol className="text-left text-base text-neutral-800 flex flex-col gap-1.5">
+                                <li>1. Aponte a câmera do celular para o código.</li>
+                                <li>2. Envie a mensagem que aparece pronta.</li>
+                                <li>3. Siga as instruções do atendimento.</li>
+                            </ol>
+                            <div>
+                                <p className="text-sm text-neutral-500">Ou salve o número</p>
+                                <p className="text-2xl font-bold">{formatPhone(botPhone.e164)}</p>
+                            </div>
+                            <p className="text-xs text-neutral-500 max-w-md">
+                                Use o celular cadastrado com o síndico. Se o número não for reconhecido, procure a
+                                administração.
+                            </p>
                         </div>
-                    </div>
-                </div>
-            </div>
-        </div>,
-        document.body,
+                    )}
+                </DialogBody>
+
+                <DialogFooter className="print:hidden">
+                    {link && <p className="text-caption text-muted-foreground break-all sm:flex-1">{link}</p>}
+                    <Button
+                        variant="secondary"
+                        onClick={() => void copyLink()}
+                        disabled={!link}
+                        leftIcon={<Copy aria-hidden="true" />}
+                    >
+                        {copied ? 'Copiado!' : 'Copiar link'}
+                    </Button>
+                    <Button
+                        onClick={() => window.print()}
+                        disabled={!qrDataUrl}
+                        leftIcon={<Printer aria-hidden="true" />}
+                    >
+                        Imprimir
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }

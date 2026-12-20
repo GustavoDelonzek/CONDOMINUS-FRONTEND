@@ -103,6 +103,17 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
+
+  /* §7.4 Movimento: entrada de 200–250 ms com ease-out, saída de 150 ms. Os keyframes ficam no fim
+     do arquivo; com prefers-reduced-motion, viram só fade. */
+  --animate-overlay-in: ds-fade-in 200ms ease-out;
+  --animate-overlay-out: ds-fade-out 150ms ease-in forwards;
+  --animate-dialog-in: ds-zoom-in 200ms ease-out;
+  --animate-dialog-out: ds-zoom-out 150ms ease-in forwards;
+  --animate-sheet-in-right: ds-slide-in-right 250ms ease-out;
+  --animate-sheet-out-right: ds-slide-out-right 150ms ease-in forwards;
+  --animate-sheet-in-bottom: ds-slide-in-bottom 250ms ease-out;
+  --animate-sheet-out-bottom: ds-slide-out-bottom 150ms ease-in forwards;
 }
 
 @theme inline {
@@ -281,10 +292,63 @@
   background-color: var(--border);
   border-radius: 9999px;
 }
+/* §7.4 Keyframes de Dialog e Sheet (#37). Só opacity e transform. */
+@keyframes ds-fade-in {
+  from { opacity: 0; }
+}
+@keyframes ds-fade-out {
+  to { opacity: 0; }
+}
+@keyframes ds-zoom-in {
+  from { opacity: 0; transform: scale(0.96); }
+}
+@keyframes ds-zoom-out {
+  to { opacity: 0; transform: scale(0.96); }
+}
+@keyframes ds-slide-in-right {
+  from { transform: translateX(100%); }
+}
+@keyframes ds-slide-out-right {
+  to { transform: translateX(100%); }
+}
+@keyframes ds-slide-in-bottom {
+  from { transform: translateY(100%); }
+}
+@keyframes ds-slide-out-bottom {
+  to { transform: translateY(100%); }
+}
+
+/* Movimento reduzido: sem deslocamento, só fade (§7.4). */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes ds-zoom-in {
+    from { opacity: 0; }
+  }
+  @keyframes ds-zoom-out {
+    to { opacity: 0; }
+  }
+  @keyframes ds-slide-in-right {
+    from { opacity: 0; }
+  }
+  @keyframes ds-slide-out-right {
+    to { opacity: 0; }
+  }
+  @keyframes ds-slide-in-bottom {
+    from { opacity: 0; }
+  }
+  @keyframes ds-slide-out-bottom {
+    to { opacity: 0; }
+  }
+}
+
 /* Bot poster (FRONT #1): while it is open, the print shows only the poster. */
 @media print {
   body:has(.bot-poster-root) > #root {
     display: none !important;
+  }
+
+  /* The poster is a Dialog (#37): the scroll lock of the open dialog must not clip the print. */
+  html body:has(.bot-poster-root) {
+    overflow: visible !important;
   }
 
   /* Report (FRONT #11): no grey body filling the rest of the last page. */

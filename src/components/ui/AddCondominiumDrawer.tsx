@@ -1,8 +1,8 @@
-import { X, Search, Loader2 } from 'lucide-react';
+import { Search, Loader2 } from 'lucide-react';
 import React, { useState } from 'react';
 import { fetchCep } from '../../services/cepService';
 import { Button } from '@/components/ui/Button';
-import { IconButton } from '@/components/ui/IconButton';
+import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 interface AddCondominiumDrawerProps {
     open: boolean;
@@ -94,30 +94,20 @@ export function AddCondominiumDrawer({ open, onClose, onSubmit }: AddCondominium
     }
 
     return (
-        <>
-            <div
-                className={`fixed inset-0 bg-black/30 z-40 transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                    }`}
-                onClick={handleCancel}
-            />
+        <Sheet
+            open={open}
+            onOpenChange={(next) => {
+                if (!next && !submitting) handleCancel();
+            }}
+        >
+            <SheetContent size="sm">
+                <SheetHeader
+                    title="Novo condomínio"
+                    description="Cadastre um novo condomínio no sistema."
+                    closeDisabled={submitting}
+                />
 
-            <aside
-                className={`
-                    fixed top-0 right-0 h-full w-[360px] bg-card border-l border-border
-                    z-50 flex flex-col shadow-2xl
-                    transition-transform duration-300 ease-in-out
-                    ${open ? 'translate-x-0' : 'translate-x-full'}
-                `}
-            >
-                <div className="flex items-start justify-between px-6 pt-6 pb-5 border-b border-border">
-                    <div>
-                        <h2 className="text-base font-semibold text-foreground">Novo Condomínio</h2>
-                        <p className="text-xs text-muted-foreground mt-0.5">Cadastre um novo condomínio no sistema.</p>
-                    </div>
-                    <IconButton onClick={handleCancel} aria-label="Fechar" className="-mr-3 -mt-2" icon={<X />} />
-                </div>
-
-                <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
+                <SheetBody className="flex flex-col gap-5">
 
                     <Field label="Nome do condomínio">
                         <input
@@ -207,27 +197,20 @@ export function AddCondominiumDrawer({ open, onClose, onSubmit }: AddCondominium
                     </div>
 
                     {submitError && (
-                        <p className="text-xs text-destructive">{submitError}</p>
+                        <p className="text-caption text-destructive">{submitError}</p>
                     )}
+                </SheetBody>
 
-                </div>
-
-                <div className="px-6 py-4 border-t border-border flex items-center gap-3">
-                    <Button
-                        size="lg"
-                        className="flex-1"
-                        onClick={handleSubmit}
-                        loading={submitting}
-                        disabled={!form.name.trim()}
-                    >
-                        {submitting ? 'Criando...' : 'Criar condomínio'}
-                    </Button>
+                <SheetFooter>
                     <Button variant="secondary" size="lg" onClick={handleCancel} disabled={submitting}>
                         Cancelar
                     </Button>
-                </div>
-            </aside>
-        </>
+                    <Button size="lg" onClick={handleSubmit} loading={submitting} disabled={!form.name.trim()}>
+                        {submitting ? 'Criando...' : 'Criar condomínio'}
+                    </Button>
+                </SheetFooter>
+            </SheetContent>
+        </Sheet>
     );
 }
 

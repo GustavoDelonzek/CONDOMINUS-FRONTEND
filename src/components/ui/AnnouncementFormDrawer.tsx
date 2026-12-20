@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useForm, useWatch, type Path } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Clock, X } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import * as announcementService from '../../services/announcementService';
 import type { BackendAnnouncement } from '../../services/announcementService';
 import * as blockService from '../../services/blockService';
@@ -21,7 +21,7 @@ import {
 } from '../../lib/schemas';
 import { WhatsAppPreview } from './WhatsAppPreview';
 import { Button } from '@/components/ui/Button';
-import { IconButton } from '@/components/ui/IconButton';
+import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 interface AnnouncementFormDrawerProps {
     condominiumId: string;
@@ -143,35 +143,26 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
     const preview = announcementMessage(title || 'Título do comunicado', body || 'Texto do comunicado.');
 
     return (
-        <>
-            <div className="fixed inset-0 bg-black/30 z-40" onClick={() => !sending && onClose()} />
-
-            <aside
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="announcement-form-title"
-                onKeyDown={(e) => {
-                    if (e.key === 'Escape' && !sending) onClose();
-                }}
-                className="fixed top-0 right-0 h-full w-full sm:w-[480px] bg-card border-l border-border z-50 flex flex-col shadow-2xl"
-            >
-                <form onSubmit={handleSubmit(review)} noValidate className="flex flex-col h-full">
-                    <div className="flex items-start justify-between px-6 pt-6 pb-5 border-b border-border">
-                        <div>
-                            <h2 id="announcement-form-title" className="text-base font-semibold text-foreground">
-                                {pending ? 'Confirmar envio' : 'Novo comunicado'}
-                            </h2>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                {pending
-                                    ? 'Depois de enviado, o comunicado não pode ser editado nem cancelado.'
-                                    : 'Enviado pelo WhatsApp aos moradores e proprietários com unidade.'}
-                            </p>
-                        </div>
-                        <IconButton onClick={onClose} disabled={sending} title="Fechar" aria-label="Fechar" icon={<X />} />
-                    </div>
+        <Sheet
+            open
+            onOpenChange={(open) => {
+                if (!open && !sending) onClose();
+            }}
+        >
+            <SheetContent size="md">
+                <form onSubmit={handleSubmit(review)} noValidate className="flex min-h-0 flex-1 flex-col">
+                    <SheetHeader
+                        title={pending ? 'Confirmar envio' : 'Novo comunicado'}
+                        description={
+                            pending
+                                ? 'Depois de enviado, o comunicado não pode ser editado nem cancelado.'
+                                : 'Enviado pelo WhatsApp aos moradores e proprietários com unidade.'
+                        }
+                        closeDisabled={sending}
+                    />
 
                     {pending ? (
-                        <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
+                        <SheetBody className="flex flex-col gap-5">
                             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
                                 <dt className="text-muted-foreground">Para</dt>
                                 <dd className="font-semibold text-foreground">
@@ -208,9 +199,9 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                                     {submitError}
                                 </p>
                             )}
-                        </div>
+                        </SheetBody>
                     ) : (
-                        <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
+                        <SheetBody className="flex flex-col gap-5">
                             <Field
                                 label="Título"
                                 htmlFor="announcement-title"
@@ -222,7 +213,7 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                                     type="text"
                                     {...register('title')}
                                     maxLength={ANNOUNCEMENT_MAX_TITLE}
-                                    autoFocus
+                                    data-autofocus
                                     placeholder="Ex.: Falta de água na quinta"
                                     className={inputClass}
                                 />
@@ -290,23 +281,13 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                                     {submitError}
                                 </p>
                             )}
-                        </div>
+                        </SheetBody>
                     )}
 
-                    <div className="px-6 py-4 border-t border-border flex items-center gap-3">
+                    <SheetFooter>
                         {pending ? (
                             <>
                                 {/* Keys: a double click on "Revisar e enviar" must not land on this button. */}
-                                <Button
-                                    key="send"
-                                    size="lg"
-                                    className="flex-1"
-                                    onClick={() => void send()}
-                                    disabled={uncertain}
-                                    loading={sending}
-                                >
-                                    {sending ? 'Enviando...' : 'Enviar comunicado'}
-                                </Button>
                                 <Button
                                     key="back"
                                     variant="secondary"
@@ -320,21 +301,30 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                                 >
                                     Voltar e editar
                                 </Button>
+                                <Button
+                                    key="send"
+                                    size="lg"
+                                    onClick={() => void send()}
+                                    disabled={uncertain}
+                                    loading={sending}
+                                >
+                                    {sending ? 'Enviando...' : 'Enviar comunicado'}
+                                </Button>
                             </>
                         ) : (
                             <>
-                                <Button key="review" type="submit" size="lg" className="flex-1" disabled={!canContinue}>
-                                    Revisar e enviar
-                                </Button>
                                 <Button key="cancel" variant="secondary" size="lg" onClick={onClose}>
                                     Cancelar
                                 </Button>
+                                <Button key="review" type="submit" size="lg" disabled={!canContinue}>
+                                    Revisar e enviar
+                                </Button>
                             </>
                         )}
-                    </div>
+                    </SheetFooter>
                 </form>
-            </aside>
-        </>
+            </SheetContent>
+        </Sheet>
     );
 }
 

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import type { BackendCommonArea, BookingRules, BookingSlot } from '../../services/commonAreaService';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 export interface EditCommonAreaPayload {
     name: string;
@@ -160,29 +161,16 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
     const open = !!area;
 
     return (
-        <>
-            <div
-                className={`fixed inset-0 bg-black/30 z-40 transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-                onClick={onClose}
-            />
+        <Sheet
+            open={open}
+            onOpenChange={(next) => {
+                if (!next && !submitting) onClose();
+            }}
+        >
+            <SheetContent size="md">
+                <SheetHeader title="Editar área comum" description={area?.name} closeDisabled={submitting} />
 
-            <aside
-                className={`
-                    fixed top-0 right-0 h-full w-full sm:w-[420px] bg-card border-l border-border
-                    z-50 flex flex-col shadow-2xl
-                    transition-transform duration-300 ease-in-out
-                    ${open ? 'translate-x-0' : 'translate-x-full'}
-                `}
-            >
-                <div className="flex items-start justify-between px-6 pt-6 pb-5 border-b border-border">
-                    <div>
-                        <h2 className="text-base font-semibold text-foreground">Editar Área Comum</h2>
-                        <p className="text-xs text-muted-foreground mt-0.5">{area?.name}</p>
-                    </div>
-                    <IconButton onClick={onClose} aria-label="Fechar" className="-m-2" icon={<X />} />
-                </div>
-
-                <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
+                <SheetBody className="flex flex-col gap-5">
                     <div className="grid grid-cols-[1fr_8rem] gap-4">
                         <Field label="Nome">
                             <input
@@ -346,26 +334,25 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                         </label>
                     </div>
 
-                    {formError && <p className="text-xs text-destructive">{formError}</p>}
-                    {submitError && <p className="text-xs text-destructive">{submitError}</p>}
-                </div>
+                    {formError && <p className="text-caption text-destructive">{formError}</p>}
+                    {submitError && <p className="text-caption text-destructive">{submitError}</p>}
+                </SheetBody>
 
-                <div className="px-6 py-4 border-t border-border flex items-center gap-3">
+                <SheetFooter>
+                    <Button variant="secondary" size="lg" onClick={onClose} disabled={submitting}>
+                        Cancelar
+                    </Button>
                     <Button
                         size="lg"
-                        className="flex-1"
                         onClick={handleSubmit}
                         disabled={!name.trim() || !!formError}
                         loading={submitting}
                     >
                         {submitting ? 'Salvando...' : 'Salvar alterações'}
                     </Button>
-                    <Button variant="secondary" size="lg" onClick={onClose} disabled={submitting}>
-                        Cancelar
-                    </Button>
-                </div>
-            </aside>
-        </>
+                </SheetFooter>
+            </SheetContent>
+        </Sheet>
     );
 }
 
