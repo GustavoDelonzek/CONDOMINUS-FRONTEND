@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AuthContext, type AuthUser, type Membership, type UserRole } from './AuthContext';
 import * as authService from '../services/authService';
 import type { BackendMembership, BackendUser } from '../services/authService';
-import { ApiError, setAuthToken, setUnauthorizedHandler } from '../services/apiClient';
+import { ApiError, setAuthToken, setTokenRefreshedHandler, setUnauthorizedHandler } from '../services/apiClient';
 import { TOKEN_STORAGE_KEY, ACTIVE_CONDO_STORAGE_KEY } from '../lib/storageKeys';
 
 function mapUser(raw: BackendUser): AuthUser {
@@ -51,8 +51,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearSession();
       setSessionExpired(true);
     }
+    // Silent refresh (#5): the API client renewed the JWT; keep it for the
+    // next page load too.
+    function handleTokenRefreshed(newToken: string) {
+      setToken(newToken);
+      localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
+    }
     setUnauthorizedHandler(handleUnauthorized);
-    return () => setUnauthorizedHandler(null);
+    setTokenRefreshedHandler(handleTokenRefreshed);
+    return () => {
+      setUnauthorizedHandler(null);
+      setTokenRefreshedHandler(null);
+    };
   }, []);
 
   useEffect(() => {
