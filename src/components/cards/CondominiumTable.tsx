@@ -86,6 +86,7 @@ export function CondominiumTable({
                             <button
                                 className="text-muted-foreground hover:text-foreground transition-colors"
                                 title="Ver detalhe"
+                                aria-label="Ver detalhe"
                                 onClick={() => onView(condo.id)}
                             >
                                 <Eye size={16} />

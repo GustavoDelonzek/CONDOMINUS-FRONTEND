@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Pencil, Plus, QrCode, Search, Upload, UserCheck, UserX, Users, X } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import * as residentService from '../../services/residentService';
@@ -8,35 +8,15 @@ import * as blockService from '../../services/blockService';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { colorFor, initialsFor } from '../../lib/avatar';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { lazyModal } from '../../lib/lazyModal';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
 import type { UnitOption } from '../../components/ui/ResidentFormDrawer';
 import { ResidentImportModal } from '../../components/ui/ResidentImportModal';
-
-/** Shown when a lazy chunk fails to load (network, or a deploy removed it). */
-function ChunkLoadFailed({ onClose }: { onClose: () => void }) {
-    return (
-        <ConfirmDialog
-            open
-            title="Não foi possível abrir"
-            message="Verifique a conexão e atualize a página para tentar de novo."
-            confirmLabel="Atualizar página"
-            onConfirm={() => window.location.reload()}
-            onCancel={onClose}
-        />
-    );
-}
-
-/** React.lazy that shows ChunkLoadFailed instead of crashing the page. */
-function lazyModal<P extends { onClose: () => void }>(load: () => Promise<ComponentType<P>>) {
-    return lazy(() =>
-        load()
-            .then((component) => ({ default: component }))
-            .catch(() => ({ default: ChunkLoadFailed as ComponentType<P> })),
-    );
-}
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
 
 // Loaded on open: they bring libphonenumber-js and qrcode, kept out of the main bundle.
 const ResidentFormDrawer = lazyModal(() =>
@@ -48,7 +28,7 @@ const PER_PAGE = 15;
 
 type Tab = ResidentStatus | 'all';
 
-type BadgeVariant = 'owner' | 'tenant' | 'dependent' | 'porter' | 'active' | 'inactive';
+type BadgeVariant = 'owner' | 'tenant' | 'dependent' | 'porter' | 'active' | 'inactive' | 'disputed';
 
 const BADGE_STYLES: Record<BadgeVariant, string> = {
     owner: 'bg-blue-50 text-blue-600',
@@ -57,6 +37,7 @@ const BADGE_STYLES: Record<BadgeVariant, string> = {
     porter: 'bg-amber-50 text-amber-700',
     active: 'bg-emerald-50 text-emerald-600',
     inactive: 'bg-red-50 text-red-600',
+    disputed: 'bg-amber-50 text-amber-700',
 };
 
 function Badge({ variant, children }: { variant: BadgeVariant; children: React.ReactNode }) {
@@ -272,7 +253,7 @@ export function Residents() {
                             <p key={i}>{notice}</p>
                         ))}
                     </div>
-                    <button onClick={() => setNotices([])} title="Fechar aviso" className="shrink-0 cursor-pointer">
+                    <button onClick={() => setNotices([])} title="Fechar aviso" aria-label="Fechar aviso" className="inline-flex items-center justify-center min-w-11 min-h-11 shrink-0 cursor-pointer">
                         <X size={16} />
                     </button>
                 </div>
@@ -281,7 +262,7 @@ export function Residents() {
             {actionError && (
                 <div className="flex items-start gap-3 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
                     <p className="flex-1">{actionError}</p>
-                    <button onClick={() => setActionError(null)} title="Fechar aviso" className="shrink-0 cursor-pointer">
+                    <button onClick={() => setActionError(null)} title="Fechar aviso" aria-label="Fechar aviso" className="inline-flex items-center justify-center min-w-11 min-h-11 shrink-0 cursor-pointer">
                         <X size={16} />
                     </button>
                 </div>
@@ -312,14 +293,7 @@ export function Residents() {
                 </div>
             </div>
 
-            {loadError && (
-                <div className="flex items-start gap-3 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                    <p className="flex-1">{loadError}</p>
-                    <button onClick={refresh} className="shrink-0 font-semibold underline cursor-pointer">
-                        Tentar de novo
-                    </button>
-                </div>
-            )}
+            {loadError && <ErrorState message={loadError} onRetry={refresh} />}
 
             <div
                 className={`bg-card border border-border rounded-2xl shadow-sm overflow-hidden flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''} ${!list && loadError ? 'hidden' : ''}`}
@@ -327,10 +301,10 @@ export function Residents() {
                 {!list ? (
                     !loadError && <p className="px-6 py-16 text-center text-sm text-muted-foreground">Carregando...</p>
                 ) : items.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center gap-2 py-16 text-muted-foreground text-sm">
-                        <Users size={24} />
-                        {search ? 'Nenhum morador encontrado para essa busca.' : 'Nenhum morador nesta lista.'}
-                    </div>
+                    <EmptyState
+                        icon={<Users size={24} />}
+                        message={search ? 'Nenhum morador encontrado para essa busca.' : 'Nenhum morador nesta lista.'}
+                    />
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm whitespace-nowrap">
@@ -386,16 +360,25 @@ export function Residents() {
                                                 )}
                                             </td>
                                             <td className="px-6 py-4">
-                                                <Badge variant={resident.status}>
-                                                    {resident.status === 'active' ? 'Ativo' : 'Inativo'}
-                                                </Badge>
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <Badge variant={resident.status}>
+                                                        {resident.status === 'active' ? 'Ativo' : 'Inativo'}
+                                                    </Badge>
+                                                    {/* Said in the bot the unit is not theirs (CONDOMINUS#44); saving the record clears it. */}
+                                                    {resident.onboarding?.status === 'disputed' && (
+                                                        <span title="No WhatsApp, a pessoa disse que a unidade não é dela. Confira o cadastro e salve para o bot perguntar de novo.">
+                                                            <Badge variant="disputed">Contestou a unidade</Badge>
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div className="flex items-center justify-end gap-1">
                                                     <button
                                                         onClick={() => setFormTarget(resident)}
                                                         title="Editar"
-                                                        className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-lg transition-colors cursor-pointer"
+                                                        aria-label="Editar"
+                                                        className="inline-flex items-center justify-center min-w-11 min-h-11 p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-lg transition-colors cursor-pointer"
                                                     >
                                                         <Pencil size={16} />
                                                     </button>
@@ -404,7 +387,8 @@ export function Residents() {
                                                             onClick={() => setDeactivateTarget(resident)}
                                                             disabled={busy}
                                                             title="Desativar"
-                                                            className="p-2 text-muted-foreground hover:text-destructive hover:bg-accent rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+                                                            aria-label="Desativar"
+                                                            className="inline-flex items-center justify-center min-w-11 min-h-11 p-2 text-muted-foreground hover:text-destructive hover:bg-accent rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
                                                         >
                                                             <UserX size={16} />
                                                         </button>
@@ -413,7 +397,8 @@ export function Residents() {
                                                             onClick={() => void handleReactivate(resident)}
                                                             disabled={busy}
                                                             title="Reativar"
-                                                            className="p-2 text-muted-foreground hover:text-success hover:bg-accent rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+                                                            aria-label="Reativar"
+                                                            className="inline-flex items-center justify-center min-w-11 min-h-11 p-2 text-muted-foreground hover:text-success hover:bg-accent rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
                                                         >
                                                             <UserCheck size={16} />
                                                         </button>

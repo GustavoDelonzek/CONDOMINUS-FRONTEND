@@ -107,7 +107,7 @@ export function PendingAlerts() {
 
       {notice && (
         <div
-          className="fixed z-40 left-4 right-4 bottom-20 md:left-auto md:right-6 md:bottom-6 md:w-80 rounded-xl border border-border bg-card text-card-foreground shadow-lg p-4"
+          className="print:hidden fixed z-40 left-4 right-4 bottom-20 md:left-auto md:right-6 md:bottom-6 md:w-80 rounded-xl border border-border bg-card text-card-foreground shadow-lg p-4"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           onFocus={() => setPaused(true)}
@@ -140,7 +140,7 @@ export function PendingAlerts() {
               type="button"
               onClick={dismiss}
               aria-label="Fechar aviso"
-              className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+              className="inline-flex items-center justify-center min-w-11 min-h-11 shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
             >
               <X size={16} aria-hidden="true" />
             </button>

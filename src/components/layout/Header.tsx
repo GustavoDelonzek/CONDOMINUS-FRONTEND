@@ -33,6 +33,7 @@ export function Header({
                     <button
                         onClick={onLogout}
                         title="Sair"
+                        aria-label="Sair"
                         className="text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
                     >
                         <LogOut size={18} />

@@ -1,10 +1,11 @@
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { CondoSwitcher } from './CondoSwitcher';
+import { UserMenu } from './UserMenu';
 import { useAuth } from '../../contexts/AuthContext';
 import { hasAdminAccess } from '../../lib/roles';
 
-const MOBILE_TITLES: Record<string, string> = {
+const PAGE_TITLES: Record<string, string> = {
     dashboard: 'Visão Geral',
     residents: 'Moradores',
     blocks: 'Blocos',
@@ -12,6 +13,7 @@ const MOBILE_TITLES: Record<string, string> = {
     'common-areas': 'Áreas Comuns',
     tickets: 'Ocorrências',
     reservations: 'Reservas',
+    reports: 'Relatório',
     whatsapp: 'WhatsApp',
 };
 
@@ -26,98 +28,46 @@ export function SyndicHeader({
     const navigate = useNavigate();
 
     const canBackToMaster = hasAdminAccess(user);
+    const title = PAGE_TITLES[activeItem] ?? 'Página não encontrada';
 
     function handleBackToMaster() {
         navigate('/admin/dashboard');
     }
 
-    const getBreadcrumbs = () => {
-        if (activeItem === 'residents') {
-            return (
-                <div className="text-sm font-medium text-muted-foreground">
-                    Dashboard <span className="mx-2">/</span> Moradores <span className="mx-2">/</span> <span className="text-brand">Diretório</span>
-                </div>
-            );
-        }
-        if (activeItem === 'blocks') {
-            return (
-                <div className="text-sm font-medium text-muted-foreground">
-                    Dashboard <span className="mx-2">/</span> <span className="text-brand">Blocos</span>
-                </div>
-            );
-        }
-        if (activeItem === 'units') {
-            return (
-                <div className="text-sm font-medium text-muted-foreground">
-                    Dashboard <span className="mx-2">/</span> <span className="text-brand">Unidades</span>
-                </div>
-            );
-        }
-        if (activeItem === 'common-areas') {
-            return (
-                <div className="text-sm font-medium text-muted-foreground">
-                    Dashboard <span className="mx-2">/</span> <span className="text-brand">Áreas Comuns</span>
-                </div>
-            );
-        }
-        if (activeItem === 'tickets') {
-            return (
-                <div className="text-sm font-medium text-muted-foreground">
-                    Dashboard <span className="mx-2">/</span> <span className="text-brand">Ocorrências Inbox</span>
-                </div>
-            );
-        }
-        if (activeItem === 'reservations') {
-            return (
-                <div className="text-sm font-medium text-muted-foreground">
-                    Dashboard <span className="mx-2">/</span> <span className="text-brand">Reservas</span>
-                </div>
-            );
-        }
-        if (activeItem === 'whatsapp') {
-            return (
-                <div className="text-sm font-medium text-muted-foreground">
-                    Dashboard <span className="mx-2">/</span> <span className="text-brand">WhatsApp</span>
-                </div>
-            );
-        }
-        return (
-            <div className="text-sm font-medium text-muted-foreground">
-                Dashboard <span className="mx-2">/</span> <span className="text-brand">Visão Geral</span>
-            </div>
-        );
-    };
-
     return (
-        <header className="px-4 md:px-8 py-3 md:py-4 flex items-center justify-between border-b border-border bg-card shrink-0 sticky top-0 z-40">
-            <div className="hidden sm:block">
-                {getBreadcrumbs()}
-            </div>
+        <header className="print:hidden px-4 md:px-8 py-2 flex items-center justify-between gap-3 border-b border-border bg-card shrink-0 sticky top-0 z-40">
+            <nav aria-label="Você está em" className="hidden sm:block text-sm font-medium text-muted-foreground">
+                Início <span aria-hidden="true" className="mx-2">/</span>{' '}
+                <span className="text-brand" aria-current="page">{title}</span>
+            </nav>
 
-            <div className="sm:hidden flex items-center gap-2">
+            <div className="sm:hidden flex items-center gap-2 min-w-0">
                 <img
                     src="/logo.png"
-                    alt="Condominus"
-                    className="w-8 h-8 object-contain"
+                    alt=""
+                    className="w-8 h-8 object-contain shrink-0"
                 />
-                <span className="font-bold text-sm text-foreground">
-                    {MOBILE_TITLES[activeItem] ?? 'Página não encontrada'}
-                </span>
+                <h1 className="font-bold text-base text-foreground truncate">{title}</h1>
             </div>
 
-            <div className="flex items-center gap-3 md:gap-6">
-                <CondoSwitcher />
+            <div className="flex items-center gap-2 md:gap-4 shrink-0">
+                <div className="hidden sm:block">
+                    <CondoSwitcher />
+                </div>
 
                 {canBackToMaster && (
                     <button
+                        type="button"
                         onClick={handleBackToMaster}
-                        className="flex items-center gap-2 text-[10px] md:text-sm font-semibold text-brand hover:text-brand/80 transition-colors bg-brand/10 px-2 md:px-3 py-1.5 rounded-lg"
+                        className="min-h-11 flex items-center gap-2 text-xs md:text-sm font-semibold text-brand hover:text-brand/80 transition-colors bg-brand/10 px-3 rounded-lg"
                     >
-                        <ArrowLeft size={14} className="md:w-4 md:h-4" />
+                        <ArrowLeft size={16} aria-hidden="true" />
                         <span className="hidden xs:inline">Voltar ao Master</span>
                         <span className="xs:hidden">Voltar</span>
                     </button>
                 )}
+
+                <UserMenu />
             </div>
         </header>
     );

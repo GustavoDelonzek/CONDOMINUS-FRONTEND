@@ -18,7 +18,7 @@ export function WhatsAppDisconnectedBanner({ onWhatsAppPage }: { onWhatsAppPage:
     return (
         <div
             role="alert"
-            className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 px-4 md:px-8 py-2.5 bg-destructive/10 border-b border-destructive/20 shrink-0"
+            className="print:hidden flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 px-4 md:px-8 py-2.5 bg-destructive/10 border-b border-destructive/20 shrink-0"
         >
             <div className="flex items-start sm:items-center gap-2 flex-1 min-w-0">
                 <AlertTriangle size={18} className="text-destructive shrink-0" />

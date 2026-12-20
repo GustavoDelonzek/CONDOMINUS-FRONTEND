@@ -20,7 +20,8 @@ export function Pagination({ page, lastPage, total, onChange }: PaginationProps)
                     onClick={() => onChange(page - 1)}
                     disabled={page <= 1}
                     title="Página anterior"
-                    className="p-1.5 rounded-md hover:bg-accent disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                    aria-label="Página anterior"
+                    className="inline-flex items-center justify-center min-w-11 min-h-11 p-1.5 rounded-md hover:bg-accent disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                 >
                     <ChevronLeft size={16} />
                 </button>
@@ -28,7 +29,8 @@ export function Pagination({ page, lastPage, total, onChange }: PaginationProps)
                     onClick={() => onChange(page + 1)}
                     disabled={page >= lastPage}
                     title="Próxima página"
-                    className="p-1.5 rounded-md hover:bg-accent disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                    aria-label="Próxima página"
+                    className="inline-flex items-center justify-center min-w-11 min-h-11 p-1.5 rounded-md hover:bg-accent disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                 >
                     <ChevronRight size={16} />
                 </button>

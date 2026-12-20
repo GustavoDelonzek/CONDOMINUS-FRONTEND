@@ -4,12 +4,18 @@ import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
 import * as blockService from '../../services/blockService';
 import type { BackendBlock } from '../../services/blockService';
+import * as unitService from '../../services/unitService';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { formatDate } from '../../lib/format';
+import { naturalCompare } from '../../lib/sort';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
 
 export function Blocks() {
     const { activeCondoId } = useCondo();
     const [items, setItems] = useState<BackendBlock[]>([]);
+    /** Units per block; null while loading or if the units did not load. */
+    const [unitCounts, setUnitCounts] = useState<Map<string, number> | null>(null);
+    const [unitCountsError, setUnitCountsError] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [refreshToken, setRefreshToken] = useState(0);
@@ -34,7 +40,7 @@ export function Blocks() {
             .listBlocks(activeCondoId, 100)
             .then((result) => {
                 if (cancelled) return;
-                setItems(result.items);
+                setItems([...result.items].sort((a, b) => naturalCompare(a.name, b.name)));
                 setLoadError(null);
             })
             .catch((err) => {
@@ -48,6 +54,36 @@ export function Blocks() {
             cancelled = true;
         };
     }, [activeCondoId, refreshToken]);
+
+    useEffect(() => {
+        if (!activeCondoId) return;
+        let cancelled = false;
+        unitService
+            .listAllUnits(activeCondoId)
+            .then((units) => {
+                if (cancelled) return;
+                const counts = new Map<string, number>();
+                for (const unit of units) {
+                    if (unit.block_id) counts.set(unit.block_id, (counts.get(unit.block_id) ?? 0) + 1);
+                }
+                setUnitCounts(counts);
+                setUnitCountsError(false);
+            })
+            .catch(() => {
+                if (cancelled) return;
+                setUnitCounts(null);
+                setUnitCountsError(true);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [activeCondoId, refreshToken]);
+
+    function unitCountLabel(blockId: string) {
+        const count = unitCounts?.get(blockId) ?? 0;
+        if (count === 0) return 'Nenhuma unidade';
+        return count === 1 ? '1 unidade' : `${count} unidades`;
+    }
 
     async function handleCreate(e: FormEvent) {
         e.preventDefault();
@@ -134,10 +170,11 @@ export function Blocks() {
             </form>
             {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
 
-            {loadError && (
-                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                    {loadError}
-                </div>
+            {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
+            {unitCountsError && !loadError && (
+                <p className="text-xs text-muted-foreground -mt-4">
+                    Não foi possível carregar o nº de unidades de cada bloco.
+                </p>
             )}
 
             <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
@@ -146,10 +183,7 @@ export function Blocks() {
                         Carregando...
                     </div>
                 ) : items.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center gap-2 py-16 text-muted-foreground text-sm">
-                        <Layers size={24} />
-                        Nenhum bloco cadastrado ainda.
-                    </div>
+                    <EmptyState icon={<Layers size={24} />} message="Nenhum bloco cadastrado ainda." />
                 ) : (
                     <div className="divide-y divide-border">
                         {items.map((block) => {
@@ -170,7 +204,8 @@ export function Blocks() {
                                                 onClick={() => handleSaveEdit(block)}
                                                 disabled={saving || !editName.trim()}
                                                 title="Salvar"
-                                                className="text-success hover:opacity-80 transition-opacity disabled:opacity-50 shrink-0"
+                                                aria-label="Salvar"
+                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-success hover:opacity-80 transition-opacity disabled:opacity-50 shrink-0"
                                             >
                                                 <Check size={18} />
                                             </button>
@@ -178,7 +213,8 @@ export function Blocks() {
                                                 onClick={cancelEdit}
                                                 disabled={saving}
                                                 title="Cancelar"
-                                                className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                                                aria-label="Cancelar"
+                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
                                             >
                                                 <X size={18} />
                                             </button>
@@ -187,21 +223,25 @@ export function Blocks() {
                                         <>
                                             <div className="flex-1 min-w-0">
                                                 <p className="text-sm font-semibold text-foreground truncate">{block.name}</p>
-                                                <p className="text-xs text-muted-foreground">
-                                                    Criado em {formatDate(block.created_at)}
-                                                </p>
+                                                {unitCounts && (
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {unitCountLabel(block.id)}
+                                                    </p>
+                                                )}
                                             </div>
                                             <button
                                                 onClick={() => startEdit(block)}
                                                 title="Editar"
-                                                className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                                                aria-label="Editar"
+                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
                                             >
                                                 <Pencil size={16} />
                                             </button>
                                             <button
                                                 onClick={() => setDeleteTarget(block)}
                                                 title="Excluir"
-                                                className="text-muted-foreground hover:text-destructive transition-colors shrink-0"
+                                                aria-label="Excluir"
+                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-destructive transition-colors shrink-0"
                                             >
                                                 <Trash2 size={16} />
                                             </button>

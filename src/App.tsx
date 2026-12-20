@@ -1,13 +1,10 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { DashboardAdminCompany } from './pages/DashboardAdminCompany';
 import { Condominiums } from './pages/admin/Condominiums';
 import { CondominiumDetail } from './pages/admin/CondominiumDetail';
-import { AdminUsers } from './pages/admin/AdminUsers';
-import { Documents } from './pages/admin/Documents';
-import { Billing } from './pages/admin/Billing';
-import { Settings } from './pages/admin/Settings';
 import { SyndicSidebar } from './components/layout/SyndicSidebar';
 import { SyndicHeader } from './components/layout/SyndicHeader';
 import { SyndicDashboard } from './pages/SyndicDashboard';
@@ -29,7 +26,26 @@ import { useAuth } from './contexts/AuthContext';
 import { useCondo } from './contexts/CondoContext';
 import { FullScreenLoading } from './components/ui/FullScreenLoading';
 import { NotFoundPage } from './components/ui/NotFoundPage';
+import { ErrorState } from './components/ui/ErrorState';
 import { ROLE_LABELS, destinationForRole, hasAdminAccess } from './lib/roles';
+
+function ReportsLoadFailed() {
+  return (
+    <div className="p-4 md:p-8">
+      <ErrorState
+        message="Não foi possível abrir o relatório. Verifique a conexão e tente de novo."
+        onRetry={() => window.location.reload()}
+      />
+    </div>
+  );
+}
+
+// Loaded on open: it brings Recharts, kept out of the main bundle (FRONT #11).
+const Reports = lazy(() =>
+  import('./pages/syndic/Reports')
+    .then((m) => ({ default: m.Reports }))
+    .catch(() => ({ default: ReportsLoadFailed }))
+);
 
 function AdminLayout() {
   const navigate = useNavigate();
@@ -40,10 +56,6 @@ function AdminLayout() {
   const handleNavigate = (id: string) => {
     if (id === 'dashboard') navigate('/admin/dashboard');
     if (id === 'condos') navigate('/admin/condos');
-    if (id === 'users') navigate('/admin/users');
-    if (id === 'documents') navigate('/admin/documents');
-    if (id === 'billing') navigate('/admin/billing');
-    if (id === 'settings') navigate('/admin/settings');
   };
 
   const handleLogout = async () => {
@@ -54,10 +66,6 @@ function AdminLayout() {
   const adminPageTitles: Record<string, string> = {
     dashboard: 'Painel',
     condos: 'Condomínios',
-    users: 'Usuários',
-    documents: 'Documentos',
-    billing: 'Cobrança',
-    settings: 'Configurações',
   };
 
   return (
@@ -76,10 +84,6 @@ function AdminLayout() {
             <Route path="dashboard" element={<DashboardAdminCompany />} />
             <Route path="condos" element={<Condominiums />} />
             <Route path="condos/:id" element={<CondominiumDetail />} />
-            <Route path="users" element={<AdminUsers />} />
-            <Route path="documents" element={<Documents />} />
-            <Route path="billing" element={<Billing />} />
-            <Route path="settings" element={<Settings />} />
             <Route index element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="*" element={<NotFoundPage homePath="/admin/dashboard" />} />
           </Routes>
@@ -92,32 +96,28 @@ function AdminLayout() {
 function SyndicLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout } = useAuth();
   const activeItem = location.pathname.split('/').pop() || 'dashboard';
 
-  const handleNavigate = (id: string) => {
+  const handleNavigate = (id: string, query?: string) => {
     if (id === 'dashboard') navigate('/syndic/dashboard');
     if (id === 'residents') navigate('/syndic/residents');
     if (id === 'blocks') navigate('/syndic/blocks');
     if (id === 'common-areas') navigate('/syndic/common-areas');
     if (id === 'units') navigate('/syndic/units');
-    if (id === 'tickets') navigate('/syndic/tickets');
+    // A pending badge opens the inbox on "Sem resposta" (FRONT #30).
+    if (id === 'tickets') navigate(query ? `/syndic/tickets?${query}` : '/syndic/tickets');
     if (id === 'reservations') navigate('/syndic/reservations');
     if (id === 'whatsapp') navigate('/syndic/whatsapp');
-  };
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login', { replace: true });
+    if (id === 'reports') navigate('/syndic/reports');
   };
 
   return (
-    <div className="flex flex-col md:flex-row h-screen overflow-hidden bg-background font-sans">
-      <SyndicSidebar activeItem={activeItem} onNavigate={handleNavigate} onLogout={handleLogout} />
-      <main className="flex-1 min-h-0 flex flex-col overflow-hidden pb-16 md:pb-0">
+    <div className="flex flex-col md:flex-row h-screen overflow-hidden bg-background font-sans print:block print:h-auto print:overflow-visible print:bg-white">
+      <SyndicSidebar activeItem={activeItem} onNavigate={handleNavigate} />
+      <main className="flex-1 min-h-0 flex flex-col overflow-hidden pb-16 md:pb-0 print:block print:overflow-visible print:pb-0">
         <SyndicHeader activeItem={activeItem} />
         <WhatsAppDisconnectedBanner onWhatsAppPage={activeItem === 'whatsapp'} />
-        <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto print:overflow-visible">
           <Routes>
             <Route path="dashboard" element={<SyndicDashboard />} />
             <Route path="residents" element={<Residents />} />
@@ -127,6 +127,20 @@ function SyndicLayout() {
             <Route path="tickets" element={<TicketsInbox />} />
             <Route path="reservations" element={<Reservations />} />
             <Route path="whatsapp" element={<WhatsApp />} />
+            <Route
+              path="reports"
+              element={
+                <Suspense
+                  fallback={
+                    <p role="status" className="p-4 md:p-8 text-sm text-muted-foreground">
+                      Carregando relatório…
+                    </p>
+                  }
+                >
+                  <Reports />
+                </Suspense>
+              }
+            />
             <Route index element={<Navigate to="/syndic/dashboard" replace />} />
             <Route path="*" element={<NotFoundPage homePath="/syndic/dashboard" />} />
           </Routes>

@@ -78,3 +78,18 @@ export async function updateUnit(condominiumId: string, id: string, payload: { n
 export async function deleteUnit(condominiumId: string, id: string) {
   await apiRequest(`/v1/units/${id}`, { method: 'DELETE', condoId: condominiumId });
 }
+
+/**
+ * Every unit matching the filters, page after page (the API gives 100 at most).
+ * Deduped by id: the API orders by number only, so tied rows can repeat across pages.
+ */
+export async function listAllUnits(condominiumId: string, params: Omit<ListUnitsParams, 'page' | 'perPage'> = {}) {
+  const first = await listUnits(condominiumId, { ...params, perPage: 100, page: 1 });
+  const units = new Map(first.items.map((unit) => [unit.id, unit]));
+  for (let page = 2; page <= first.meta.last_page; page++) {
+    for (const unit of (await listUnits(condominiumId, { ...params, perPage: 100, page })).items) {
+      units.set(unit.id, unit);
+    }
+  }
+  return [...units.values()];
+}

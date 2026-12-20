@@ -1,73 +1,63 @@
-# React + TypeScript + Vite
+# Condominus — Painel web
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Painel do síndico do Condominus, o sistema de gestão de condomínio em que o morador
+abre ocorrências e faz reservas pelo WhatsApp. Este repositório é só o frontend; a API,
+o bot e a integração com o WhatsApp ficam no repositório `CONDOMINUS` (Laravel).
 
-Currently, two official plugins are available:
+## O que tem aqui
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- **Login e seleção de condomínio** (`/login`, `/select-condominium`).
+- **Área do síndico** (`/syndic/*`): início com resumo e pendências, moradores (cadastro,
+  importação por CSV e cartaz com QR), blocos, unidades, áreas comuns, ocorrências,
+  reservas e conexão do WhatsApp.
+- **Área do administrador da plataforma** (`/admin/*`): painel e condomínios.
 
-## React Compiler
+## Stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+React 19, TypeScript, Vite, Tailwind CSS 4, React Router 7 e `lucide-react` para ícones.
 
-## Expanding the ESLint configuration
+## Como rodar
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Pré-requisito: a API do repositório `CONDOMINUS` rodando (por padrão em
+`http://localhost:8000`).
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev          # http://localhost:5173
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Ou com Docker (modo desenvolvimento):
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+docker compose up
 ```
+
+A URL da API vem de `VITE_API_URL` (padrão `http://localhost:8000/api`).
+
+## Scripts
+
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | Servidor de desenvolvimento com recarga automática |
+| `npm run build` | Checagem de tipos (`tsc -b`) e build de produção em `dist/` |
+| `npm run lint` | ESLint |
+| `npm run preview` | Serve o build de `dist/` localmente |
+
+## Estrutura
+
+```
+src/
+  pages/        telas (auth/, syndic/, admin/)
+  components/   layout (menus, cabeçalhos, avisos) e componentes de UI
+  contexts/     sessão, condomínio ativo, status do WhatsApp, resumo do painel
+  services/     chamadas à API (um arquivo por recurso)
+  hooks/        hooks reutilizáveis
+  routes/       guardas de rota por papel
+  lib/          utilitários (telefone, formatação, papéis, erros da API)
+```
+
+## Contexto
+
+Projeto desenvolvido como Trabalho de Conclusão de Curso. O escopo do painel acompanha o
+do bot: o que não faz parte da avaliação (financeiro, documentos, cobrança, gestão de
+usuários) foi retirado do menu.

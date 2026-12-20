@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, CreditCard, FileText, Building2, Settings } from 'lucide-react';
+import { LayoutDashboard, Building2 } from 'lucide-react';
 
 interface SidebarProps {
   activeItem: string;
@@ -8,10 +8,6 @@ interface SidebarProps {
 const menuItems = [
   { id: 'dashboard', icon: LayoutDashboard, label: 'Painel' },
   { id: 'condos', icon: Building2, label: 'Condomínios' },
-  { id: 'users', icon: Users, label: 'Usuários' },
-  { id: 'documents', icon: FileText, label: 'Documentos' },
-  { id: 'billing', icon: CreditCard, label: 'Cobrança' },
-  { id: 'settings', icon: Settings, label: 'Configurações' },
 ];
 
 export function Sidebar({ activeItem, onNavigate }: SidebarProps) {
@@ -34,6 +30,7 @@ export function Sidebar({ activeItem, onNavigate }: SidebarProps) {
             <button
               key={item.id}
               title={item.label}
+              aria-label={item.label}
               onClick={() => onNavigate?.(item.id)}
               className={`
                 relative w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer

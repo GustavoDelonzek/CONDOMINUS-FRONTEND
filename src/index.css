@@ -166,6 +166,12 @@
   button, a, [role="button"], select, summary {
     cursor: pointer;
   }
+
+  /* Visible keyboard focus everywhere (FRONT #10). Mouse clicks do not show it. */
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
 }
 
 @layer base {
@@ -240,6 +246,11 @@ html {
 @media print {
   body:has(.bot-poster-root) > #root {
     display: none !important;
+  }
+
+  /* Report (FRONT #11): no grey body filling the rest of the last page. */
+  body:has(.report-page) {
+    background: white;
   }
 
   .bot-poster {

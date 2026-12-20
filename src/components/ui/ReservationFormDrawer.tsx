@@ -1,4 +1,6 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Search, X } from 'lucide-react';
 import * as residentService from '../../services/residentService';
 import type { BackendResident } from '../../services/residentService';
@@ -10,6 +12,7 @@ import { ApiError } from '../../services/apiClient';
 import { describeApiError } from '../../lib/apiErrors';
 import { toLocalDateString } from '../../lib/format';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { reservationFormSchema, type ReservationFormInput, type ReservationFormOutput } from '../../lib/schemas';
 
 interface ReservationFormDrawerProps {
     condominiumId: string;
@@ -25,6 +28,9 @@ const AVAILABILITY_DAYS = 61;
 
 /** Rules that depend on the moment or on other reservations: the free periods are asked again. */
 const STALE_SLOT_CODES = ['SLOT_TAKEN', 'ADVANCE_TOO_SHORT', 'ADVANCE_TOO_LONG', 'INVALID_SLOT', 'AREA_INACTIVE'];
+// Codes of the reservation rules, whose message the API words in Portuguese.
+// Every 4xx has a `code` now, so a code alone does not mean a rule.
+const BOOKING_RULE_CODES = [...STALE_SLOT_CODES, 'MONTHLY_LIMIT', 'CANCEL_TOO_LATE', 'NOT_CANCELABLE'];
 
 const inputClass =
     'w-full px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground ' +
@@ -76,7 +82,18 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
         hasMore: boolean;
     } | null>(null);
 
-    const [areaId, setAreaId] = useState('');
+    // Area and notes are typed fields; resident, day and period come from the pickers.
+    const {
+        register,
+        handleSubmit,
+        control,
+        setValue,
+        formState: { errors, isSubmitting: submitting },
+    } = useForm<ReservationFormInput, unknown, ReservationFormOutput>({
+        resolver: zodResolver(reservationFormSchema),
+        defaultValues: { areaId: '', notes: '' },
+    });
+    const areaId = useWatch({ control, name: 'areaId' });
     const [availabilityToken, setAvailabilityToken] = useState(0);
     const [availability, setAvailability] = useState<{
         key: string;
@@ -86,9 +103,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
     } | null>(null);
     const [day, setDay] = useState('');
     const [slot, setSlot] = useState<AvailabilitySlot | null>(null);
-    const [notes, setNotes] = useState('');
 
-    const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
 
     const resultsKey = `${condominiumId}|${search}`;
@@ -101,7 +116,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                 if (cancelled) return;
                 const active = result.items.filter((area) => area.is_active);
                 setAreas(active);
-                if (active.length === 1) setAreaId(active[0].id);
+                if (active.length === 1) setValue('areaId', active[0].id);
             })
             .catch((err) => {
                 if (!cancelled) setAreasError(describeApiError(err, 'Não foi possível carregar as áreas.'));
@@ -109,7 +124,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
         return () => {
             cancelled = true;
         };
-    }, [condominiumId]);
+    }, [condominiumId, setValue]);
 
     useEffect(() => {
         if (resident) return;
@@ -175,33 +190,29 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
 
     const canSubmit = !submitting && !!resident?.unit_id && !!areaId && !!selectedSlot;
 
-    function changeArea(id: string) {
-        setAreaId(id);
+    function changeArea() {
         setDay('');
         setSlot(null);
         setSubmitError(null);
     }
 
-    async function handleSubmit(e: FormEvent) {
-        e.preventDefault();
-        if (!canSubmit || !resident?.unit_id || !selectedSlot) return;
+    async function save(data: ReservationFormOutput) {
+        if (!resident?.unit_id || !selectedSlot) return;
 
-        setSubmitting(true);
         setSubmitError(null);
         try {
-            const trimmedNotes = notes.trim();
             const created = await reservationService.createReservation(condominiumId, {
-                common_area_id: areaId,
+                common_area_id: data.areaId,
                 unit_id: resident.unit_id,
                 user_id: resident.user_id,
                 start_time: selectedSlot.start_time,
                 end_time: selectedSlot.end_time,
-                ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+                ...(data.notes ? { notes: data.notes } : {}),
             });
             onCreated(created);
         } catch (err) {
             // A rule of the area (period taken, monthly limit, advance): the API words it in Portuguese.
-            if (err instanceof ApiError && err.code) {
+            if (err instanceof ApiError && err.code && BOOKING_RULE_CODES.includes(err.code)) {
                 setSubmitError(err.message);
                 if (STALE_SLOT_CODES.includes(err.code)) {
                     setSlot(null);
@@ -214,8 +225,6 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
             } else {
                 setSubmitError(describeApiError(err, 'Não foi possível criar a reserva.'));
             }
-        } finally {
-            setSubmitting(false);
         }
     }
 
@@ -232,7 +241,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                 }}
                 className="fixed top-0 right-0 h-full w-full sm:w-[440px] bg-card border-l border-border z-50 flex flex-col shadow-2xl"
             >
-                <form onSubmit={handleSubmit} className="flex flex-col h-full">
+                <form onSubmit={handleSubmit(save)} noValidate className="flex flex-col h-full">
                     <div className="flex items-start justify-between px-6 pt-6 pb-5 border-b border-border">
                         <div>
                             <h2 id="reservation-form-title" className="text-base font-semibold text-foreground">
@@ -247,7 +256,8 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                             onClick={onClose}
                             disabled={submitting}
                             title="Fechar"
-                            className="text-muted-foreground hover:text-foreground transition-colors mt-0.5 cursor-pointer"
+                            aria-label="Fechar"
+                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors mt-0.5 cursor-pointer"
                         >
                             <X size={18} />
                         </button>
@@ -336,8 +346,9 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                         <Section label="Área" htmlFor="reservation-area">
                             <select
                                 id="reservation-area"
+                                {...register('areaId', { onChange: changeArea })}
+                                // Controlled: the options arrive after the drawer opens.
                                 value={areaId}
-                                onChange={(e) => changeArea(e.target.value)}
                                 disabled={submitting || !areas}
                                 className={inputClass}
                             >
@@ -348,6 +359,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                     </option>
                                 ))}
                             </select>
+                            {errors.areaId && <p className="text-[11px] text-destructive">{errors.areaId.message}</p>}
                             {areasError && <p className="text-[11px] text-destructive">{areasError}</p>}
                             {areas?.length === 0 && (
                                 <p className="text-[11px] text-muted-foreground">
@@ -438,13 +450,13 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                         <Section label="Observações (opcional)" htmlFor="reservation-notes">
                             <textarea
                                 id="reservation-notes"
-                                value={notes}
-                                onChange={(e) => setNotes(e.target.value)}
+                                {...register('notes')}
                                 maxLength={1000}
                                 disabled={submitting}
                                 placeholder="Ex.: Aniversário, cerca de 30 convidados."
                                 className={`${inputClass} h-24 resize-none`}
                             />
+                            {errors.notes && <p className="text-[11px] text-destructive">{errors.notes.message}</p>}
                         </Section>
 
                         {submitError && (

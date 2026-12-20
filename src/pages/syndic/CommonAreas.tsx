@@ -7,13 +7,19 @@ import type { BackendCommonArea, BookingRules } from '../../services/commonAreaS
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { EditCommonAreaDrawer } from '../../components/ui/EditCommonAreaDrawer';
 import { formatDate } from '../../lib/format';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
 
 function rulesSummary(rules: BookingRules | null): string | null {
     if (!rules) return null;
     const parts: string[] = [];
-    if (rules.opens_at && rules.closes_at) parts.push(`${rules.opens_at}–${rules.closes_at}`);
-    if (rules.max_duration_hours) parts.push(`até ${rules.max_duration_hours}h`);
+    if (rules.slots && rules.slots.length > 0) {
+        parts.push(rules.slots.map((slot) => `${slot.label} ${slot.start}–${slot.end}`).join(', '));
+    } else if (rules.opens_at && rules.closes_at) {
+        parts.push(`${rules.opens_at}–${rules.closes_at}`);
+    }
     if (rules.min_advance_hours) parts.push(`${rules.min_advance_hours}h de antecedência`);
+    if (rules.max_advance_days) parts.push(`até ${rules.max_advance_days} dias antes`);
     if (rules.max_reservations_per_unit_per_month) parts.push(`${rules.max_reservations_per_unit_per_month}x/mês por unidade`);
     parts.push(rules.requires_approval ? 'aprovação manual' : 'aprovação automática');
     if (rules.fee) parts.push(`R$ ${rules.fee.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`);
@@ -75,7 +81,7 @@ export function CommonAreas() {
         }
     }
 
-    async function handleSaveEdit(payload: { name: string; booking_rules: BookingRules }) {
+    async function handleSaveEdit(payload: { name: string; capacity: number | null; booking_rules: BookingRules }) {
         if (!activeCondoId || !editTarget) return;
         await commonAreaService.updateCommonArea(activeCondoId, editTarget.id, payload);
         setEditTarget(null);
@@ -125,11 +131,7 @@ export function CommonAreas() {
             </form>
             {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
 
-            {loadError && (
-                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                    {loadError}
-                </div>
-            )}
+            {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
 
             <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
                 {isLoading ? (
@@ -137,10 +139,7 @@ export function CommonAreas() {
                         Carregando...
                     </div>
                 ) : items.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center gap-2 py-16 text-muted-foreground text-sm">
-                        <MapPin size={24} />
-                        Nenhuma área comum cadastrada ainda.
-                    </div>
+                    <EmptyState icon={<MapPin size={24} />} message="Nenhuma área comum cadastrada ainda." />
                 ) : (
                     <div className="divide-y divide-border">
                         {items.map((area) => {
@@ -173,14 +172,16 @@ export function CommonAreas() {
                                     <button
                                         onClick={() => setEditTarget(area)}
                                         title="Editar"
-                                        className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                                        aria-label="Editar"
+                                        className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
                                     >
                                         <Pencil size={16} />
                                     </button>
                                     <button
                                         onClick={() => setDeleteTarget(area)}
                                         title="Excluir"
-                                        className="text-muted-foreground hover:text-destructive transition-colors shrink-0"
+                                        aria-label="Excluir"
+                                        className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-destructive transition-colors shrink-0"
                                     >
                                         <Trash2 size={16} />
                                     </button>

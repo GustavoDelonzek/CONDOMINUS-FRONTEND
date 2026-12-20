@@ -14,11 +14,17 @@ import {
     Lock,
     Send,
     AlertTriangle,
+    Eye,
+    EyeOff,
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
+import { usePendingCounts } from '../../contexts/DashboardSummaryContext';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
+import { isSplitView } from '../../lib/layout';
+import { UNANSWERED_FILTER_PARAM, UNANSWERED_FILTER_VALUE } from '../../lib/inboxLinks';
 import * as occurrenceService from '../../services/occurrenceService';
+import { findResidentPhone } from '../../services/residentService';
 import { CATEGORY_LABELS } from '../../services/occurrenceService';
 import type {
     BackendOccurrence,
@@ -38,6 +44,8 @@ import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
 import { OccurrenceMediaGallery } from '../../components/ui/OccurrenceMediaGallery';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
 
 const PER_PAGE = 20;
 
@@ -89,13 +97,15 @@ const NOTIFICATION_FAILURE_REASONS: Record<string, string> = {
     send_failed: 'o WhatsApp não aceitou a mensagem',
 };
 
-type InboxTab = 'open' | 'in_progress' | 'all';
+type InboxTab = 'open' | 'in_progress' | 'resolved' | 'closed' | 'all';
 type ComposerMode = 'public_reply' | 'internal_note';
 
 const TAB_DEFAULT_SORT: Record<InboxTab, OccurrenceSort> = {
-    // The queue tabs show the oldest first; "Todas" the newest.
+    // The queue tabs show the oldest first; the finished ones and "Todas" the newest.
     open: 'oldest',
     in_progress: 'oldest',
+    resolved: 'newest',
+    closed: 'newest',
     all: 'newest',
 };
 
@@ -251,12 +261,69 @@ function TimelineItem({
     );
 }
 
+/** The full number, fetched only when the syndic asks for it (FRONT #28). */
+type PhoneReveal =
+    | { id: string; state: 'loading' }
+    | { id: string; state: 'shown'; phone: string }
+    | { id: string; state: 'missing' }
+    | { id: string; state: 'error' };
+
+function RequesterPhone({
+    masked,
+    reveal,
+    canReveal,
+    onReveal,
+    onHide,
+}: {
+    masked: string;
+    reveal: PhoneReveal | null;
+    canReveal: boolean;
+    onReveal: () => void;
+    onHide: () => void;
+}) {
+    const shown = reveal?.state === 'shown' ? reveal.phone : null;
+    return (
+        <div className="flex items-start gap-3 text-sm">
+            <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
+            <div className="min-w-0">
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">Telefone</p>
+                <div className="flex items-center gap-1 flex-wrap">
+                    <p className="font-medium text-foreground">{shown ?? masked}</p>
+                    {canReveal && (
+                        <button
+                            type="button"
+                            onClick={shown ? onHide : onReveal}
+                            disabled={reveal?.state === 'loading'}
+                            aria-label={shown ? 'Ocultar telefone' : 'Mostrar telefone completo'}
+                            className="inline-flex items-center gap-1 min-h-11 px-2 text-xs font-bold text-brand hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer"
+                        >
+                            {shown ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+                            {reveal?.state === 'loading' ? 'Carregando...' : shown ? 'Ocultar' : 'Mostrar'}
+                        </button>
+                    )}
+                </div>
+                {reveal?.state === 'missing' && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                        Número completo indisponível: o morador não está mais vinculado a esta unidade.
+                    </p>
+                )}
+                {reveal?.state === 'error' && (
+                    <p className="text-xs text-destructive mt-1">Não foi possível carregar o telefone.</p>
+                )}
+            </div>
+        </div>
+    );
+}
+
 export function TicketsInbox() {
     const { activeCondoId } = useCondo();
     const now = useNow();
+    const pendingCounts = usePendingCounts();
 
     // Listing: every filter, the search, the counters and the pagination come from the API.
     const [activeTab, setActiveTab] = useState<InboxTab>('open');
+    // "Sem resposta" inside "Abertas": the open ones the menu badge counts (FRONT #30).
+    const [onlyUnanswered, setOnlyUnanswered] = useState(false);
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
     const [filterStatus, setFilterStatus] = useState<OccurrenceStatus | ''>('');
     const [filterPriority, setFilterPriority] = useState<OccurrencePriority | ''>('');
@@ -265,22 +332,50 @@ export function TicketsInbox() {
     const [filterDateTo, setFilterDateTo] = useState('');
     const [sort, setSort] = useState<OccurrenceSort>(TAB_DEFAULT_SORT.open);
     // ?busca=OC-42&id=<uuid> (a link from the home) opens the screen searching
-    // for it; the first load then selects that occurrence (or the first found).
+    // for it; the first load then selects that occurrence (or, on wide screens, the first found).
     // The params are read once and then removed from the URL, so clearing the
     // search and reloading does not bring it back.
     const [searchParams, setSearchParams] = useSearchParams();
     const [searchText, setSearchText] = useState(() => searchParams.get('busca') ?? '');
     const [linkedId] = useState(() => searchParams.get('id'));
     useEffect(() => {
-        if (searchParams.has('busca') || searchParams.has('id')) {
+        if (searchParams.has('busca') || searchParams.has('id') || searchParams.has(UNANSWERED_FILTER_PARAM)) {
             setSearchParams({}, { replace: true });
         }
     }, [searchParams, setSearchParams]);
     const search = useDebouncedValue(searchText.trim());
     const [page, setPage] = useState(1);
+    // The badge may be clicked with the inbox already open, so the filter
+    // param is read on every change, not only on the first render. Search and
+    // extra filters are cleared too, so the list matches the badge count.
+    const wantsUnanswered = searchParams.get(UNANSWERED_FILTER_PARAM) === UNANSWERED_FILTER_VALUE;
+    if (
+        wantsUnanswered &&
+        (activeTab !== 'open' ||
+            !onlyUnanswered ||
+            sort !== TAB_DEFAULT_SORT.open ||
+            page !== 1 ||
+            searchText !== '' ||
+            filterStatus !== '' ||
+            filterPriority !== '' ||
+            filterCategory !== '' ||
+            filterDateFrom !== '' ||
+            filterDateTo !== '')
+    ) {
+        setActiveTab('open');
+        setOnlyUnanswered(true);
+        setSort(TAB_DEFAULT_SORT.open);
+        setSearchText('');
+        setFilterStatus('');
+        setFilterPriority('');
+        setFilterCategory('');
+        setFilterDateFrom('');
+        setFilterDateTo('');
+        setPage(1);
+    }
     const [refreshToken, setRefreshToken] = useState(0);
     const filterRef = useRef<HTMLDivElement>(null);
-    // The first occurrence is opened only on the first load of a condominium;
+    // The first occurrence is opened only on the first load of a condominium (and only on wide screens);
     // later fetches (page, search, filters) must not open one, or on small
     // screens the list would be hidden behind a detail the user did not pick.
     const autoSelectedCondoRef = useRef<string | null>(null);
@@ -301,6 +396,9 @@ export function TicketsInbox() {
     const [notifyOnReply, setNotifyOnReply] = useState(true);
     const [isSending, setIsSending] = useState(false);
     const [sendError, setSendError] = useState<string | null>(null);
+    // Status to move to with the reply: answer and status change in one step (FRONT #28).
+    const [replyStatus, setReplyStatus] = useState<OccurrenceStatus | ''>('');
+    const [phoneReveal, setPhoneReveal] = useState<PhoneReveal | null>(null);
 
     const [statusDrawerOpen, setStatusDrawerOpen] = useState(false);
     const [pendingStatus, setPendingStatus] = useState<OccurrenceStatus>('open');
@@ -354,14 +452,17 @@ export function TicketsInbox() {
         }),
         [activeTab, filterStatus, filterPriority, filterCategory, filterDateFrom, filterDateTo, search, sort, page],
     );
-    const listKey = `${activeCondoId}|${refreshToken}|${JSON.stringify(params)}`;
+    const unansweredOnly = activeTab === 'open' && onlyUnanswered;
+    const listKey = `${activeCondoId}|${refreshToken}|${unansweredOnly}|${JSON.stringify(params)}`;
 
     useEffect(() => {
         if (!activeCondoId) return;
         let cancelled = false;
-        const key = `${activeCondoId}|${refreshToken}|${JSON.stringify(params)}`;
-        occurrenceService
-            .listOccurrences(activeCondoId, params)
+        const key = `${activeCondoId}|${refreshToken}|${unansweredOnly}|${JSON.stringify(params)}`;
+        const request = unansweredOnly
+            ? occurrenceService.listUnansweredOccurrences(activeCondoId, params)
+            : occurrenceService.listOccurrences(activeCondoId, params);
+        request
             .then((result) => {
                 if (cancelled) return;
                 // The list shrank under the current page (e.g. its last item changed status).
@@ -376,7 +477,10 @@ export function TicketsInbox() {
                 setSelected((current) => {
                     if (!current) {
                         if (!firstLoad) return null;
-                        return result.items.find((o) => o.id === linkedId) ?? result.items[0] ?? null;
+                        const linked = result.items.find((o) => o.id === linkedId);
+                        if (linked) return linked;
+                        // On small screens the screen opens on the list (FRONT #10).
+                        return isSplitView() ? (result.items[0] ?? null) : null;
                     }
                     return result.items.find((o) => o.id === current.id) ?? current;
                 });
@@ -388,7 +492,7 @@ export function TicketsInbox() {
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId, params, refreshToken, linkedId]);
+    }, [activeCondoId, params, refreshToken, linkedId, unansweredOnly]);
 
     const selectedId = selected?.id ?? null;
     // Read after an await: a reply must not touch the box of an occurrence
@@ -428,6 +532,8 @@ export function TicketsInbox() {
         setComposerMode('public_reply');
         setComposerText('');
         setNotifyOnReply(true);
+        setReplyStatus('');
+        setPhoneReveal(null);
         setSendError(null);
         setSaveError(null);
         setStatusDrawerOpen(false);
@@ -450,6 +556,15 @@ export function TicketsInbox() {
     const needsReason = !!selected && (selected.transitions_requiring_reason ?? []).includes(pendingStatus);
     const selectedReason = closeReasons.find((r) => r.value === closeReason) ?? null;
     const hasPhone = !!selected?.user?.phone_masked;
+    // A direct close needs a reason: that stays in the "Atualizar status" drawer.
+    const replyStatusChoices = selected
+        ? selected.allowed_transitions.filter((s) => !(selected.transitions_requiring_reason ?? []).includes(s))
+        : [];
+    const nextStatus =
+        effectiveMode === 'public_reply' && replyStatus && replyStatusChoices.includes(replyStatus) ? replyStatus : null;
+    const canSend = !!composerText.trim() || !!nextStatus;
+    const currentPhoneReveal = phoneReveal?.id === selectedId ? phoneReveal : null;
+    const canRevealPhone = !!selected?.user && !!selected.unit_id;
 
     function changeFilter<T>(setter: (value: T) => void) {
         return (value: T) => {
@@ -460,8 +575,14 @@ export function TicketsInbox() {
 
     function handleTabChange(tab: InboxTab) {
         setActiveTab(tab);
+        setOnlyUnanswered(false);
         setSort(TAB_DEFAULT_SORT[tab]);
         setFilterStatus('');
+        setPage(1);
+    }
+
+    function toggleUnanswered() {
+        setOnlyUnanswered((v) => !v);
         setPage(1);
     }
 
@@ -480,43 +601,76 @@ export function TicketsInbox() {
     }
 
     async function handleSend() {
-        if (!activeCondoId || !selected || !composerText.trim()) return;
+        if (!activeCondoId || !selected || !canSend) return;
         const sentFor = selected.id;
+        const body = composerText.trim();
         setIsSending(true);
         setSendError(null);
         try {
-            const body = composerText.trim();
-            const event = await occurrenceService.createOccurrenceEvent(activeCondoId, sentFor, {
-                type: effectiveMode,
-                body,
-                ...(effectiveMode === 'public_reply' ? { notify_resident: notifyOnReply } : {}),
-            });
+            if (nextStatus) {
+                // Reply and status change together: one save, one message to the resident (CONDOMINUS#16).
+                const updated = await occurrenceService.updateOccurrence(activeCondoId, sentFor, {
+                    status: nextStatus,
+                    ...(body ? { admin_response: body } : {}),
+                    notify_resident: notifyOnReply,
+                });
+                setSelected((current) => (current && current.id === updated.id ? updated : current));
+            } else {
+                const event = await occurrenceService.createOccurrenceEvent(activeCondoId, sentFor, {
+                    type: effectiveMode,
+                    body,
+                    ...(effectiveMode === 'public_reply' ? { notify_resident: notifyOnReply } : {}),
+                });
+                // A public reply changes first_response_at/admin_response on the occurrence.
+                // Mirror it here: the refetch below only refreshes the selected one
+                // when it is on the current page (there is no GET /occurrences/{id}).
+                if (effectiveMode === 'public_reply') {
+                    setSelected((current) =>
+                        current && current.id === event.occurrence_id
+                            ? {
+                                  ...current,
+                                  admin_response: body,
+                                  responded_at: event.created_at,
+                                  first_response_at: current.first_response_at ?? event.created_at,
+                              }
+                            : current,
+                    );
+                }
+            }
             if (selectedIdRef.current === sentFor) {
                 setComposerText('');
                 setNotifyOnReply(true);
-            }
-            // A public reply changes first_response_at/admin_response on the occurrence.
-            // Mirror it here: the refetch below only refreshes the selected one
-            // when it is on the current page (there is no GET /occurrences/{id}).
-            if (effectiveMode === 'public_reply') {
-                setSelected((current) =>
-                    current && current.id === event.occurrence_id
-                        ? {
-                              ...current,
-                              admin_response: body,
-                              responded_at: event.created_at,
-                              first_response_at: current.first_response_at ?? event.created_at,
-                          }
-                        : current,
-                );
+                setReplyStatus('');
             }
             refreshAll();
         } catch (err) {
             if (selectedIdRef.current === sentFor) {
-                setSendError(describeApiError(err, 'Não foi possível registrar a mensagem.'));
+                const fields = fieldErrors(err);
+                setSendError(
+                    fields.close_reason || fields.close_reason_note
+                        ? 'A ocorrência mudou. Atualize a página e tente novamente.'
+                        : describeApiError(err, 'Não foi possível registrar a mensagem.'),
+                );
             }
         } finally {
             setIsSending(false);
+        }
+    }
+
+    async function revealPhone() {
+        if (!activeCondoId || !selected?.user || !selected.unit_id) return;
+        const forId = selected.id;
+        setPhoneReveal({ id: forId, state: 'loading' });
+        try {
+            // libphonenumber-js is loaded only here, out of the inbox bundle.
+            const [phone, { formatPhone }] = await Promise.all([
+                findResidentPhone(activeCondoId, selected.unit_id, selected.user.id),
+                import('../../lib/phone'),
+            ]);
+            if (selectedIdRef.current !== forId) return;
+            setPhoneReveal(phone ? { id: forId, state: 'shown', phone: formatPhone(phone) } : { id: forId, state: 'missing' });
+        } catch {
+            if (selectedIdRef.current === forId) setPhoneReveal({ id: forId, state: 'error' });
         }
     }
 
@@ -594,11 +748,12 @@ export function TicketsInbox() {
                             <button
                                 onClick={() => setFilterPanelOpen((v) => !v)}
                                 title="Filtrar"
-                                className="relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                aria-label="Filtrar"
+                                className="inline-flex items-center justify-center min-w-11 min-h-11 relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                             >
                                 <Filter size={18} />
                                 {hasExtraFilters && (
-                                    <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-brand" />
+                                    <span aria-hidden="true" className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-brand" />
                                 )}
                             </button>
 
@@ -608,7 +763,8 @@ export function TicketsInbox() {
                                         <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Filtros</p>
                                         <button
                                             onClick={() => setFilterPanelOpen(false)}
-                                            className="text-muted-foreground hover:text-foreground cursor-pointer"
+                                            aria-label="Fechar"
+                                            className="inline-flex items-center justify-center min-w-11 min-h-11 -m-3 text-muted-foreground hover:text-foreground cursor-pointer"
                                         >
                                             <X size={14} />
                                         </button>
@@ -719,9 +875,27 @@ export function TicketsInbox() {
                             options={[
                                 { value: 'open', label: 'Abertas', count: counts?.open ?? 0 },
                                 { value: 'in_progress', label: 'Andamento', count: counts?.in_progress ?? 0 },
+                                { value: 'resolved', label: 'Resolvidas', count: counts?.resolved ?? 0 },
+                                { value: 'closed', label: 'Encerradas', count: counts?.closed ?? 0 },
                                 { value: 'all', label: 'Todas', count: totalCount },
                             ]}
                         />
+                        {activeTab === 'open' && (
+                            <button
+                                type="button"
+                                onClick={toggleUnanswered}
+                                aria-pressed={onlyUnanswered}
+                                title="Abertas que ainda não receberam resposta: o mesmo número do menu"
+                                className={`mt-2 inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                                    onlyUnanswered
+                                        ? 'bg-brand/10 border-brand/30 text-brand'
+                                        : 'bg-card border-border text-muted-foreground hover:text-foreground'
+                                }`}
+                            >
+                                <MessageSquare size={14} aria-hidden="true" />
+                                Sem resposta ({pendingCounts?.occurrences ?? 0})
+                            </button>
+                        )}
                     </div>
 
                     <div className="relative">
@@ -739,14 +913,23 @@ export function TicketsInbox() {
 
                 <div className={`flex-1 overflow-y-auto custom-scrollbar transition-opacity ${isFetching && list ? 'opacity-60' : ''}`}>
                     {loadError && (
-                        <div className="m-4 md:m-6 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                            {loadError}
-                        </div>
+                        <ErrorState
+                            className="m-4 md:m-6"
+                            message={loadError}
+                            onRetry={() => setRefreshToken((t) => t + 1)}
+                        />
                     )}
                     {loadError && !list ? null : !list ? (
                         <p className="p-4 md:p-6 text-sm text-muted-foreground">Carregando...</p>
                     ) : items.length === 0 ? (
-                        <p className="p-4 md:p-6 text-sm text-muted-foreground">Nenhuma ocorrência encontrada.</p>
+                        <EmptyState
+                            className="py-12"
+                            message={
+                                unansweredOnly && !search && !hasExtraFilters
+                                    ? 'Nenhuma ocorrência aberta sem resposta.'
+                                    : 'Nenhuma ocorrência encontrada.'
+                            }
+                        />
                     ) : (
                         items.map((occ) => {
                             const overdue = isOverdue(occ, now);
@@ -807,7 +990,7 @@ export function TicketsInbox() {
             >
                 <button
                     onClick={() => setSelected(null)}
-                    className="lg:hidden absolute top-4 left-4 p-2 text-brand font-bold flex items-center gap-1 z-20 cursor-pointer"
+                    className="lg:hidden absolute top-3 left-4 min-h-11 px-2 text-brand font-bold flex items-center gap-1 z-20 cursor-pointer"
                 >
                     &lsaquo; Voltar
                 </button>
@@ -863,52 +1046,7 @@ export function TicketsInbox() {
                                     </p>
                                 </section>
 
-                                {selected.occurrence_media.length > 0 && activeCondoId && (
-                                    <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
-                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-4">
-                                            Evidências Anexadas
-                                        </h3>
-                                        {/* Keyed by occurrence: switching drops the previous files and their object URLs. */}
-                                        <OccurrenceMediaGallery
-                                            key={selected.id}
-                                            condominiumId={activeCondoId}
-                                            occurrenceId={selected.id}
-                                            protocol={selected.protocol}
-                                            media={selected.occurrence_media}
-                                        />
-                                    </section>
-                                )}
-
-                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
-                                    <div className="flex items-center justify-between mb-6">
-                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                                            Histórico
-                                        </h3>
-                                        <button
-                                            onClick={() => setEventsToken((t) => t + 1)}
-                                            title="Atualizar histórico"
-                                            className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                        >
-                                            <RefreshCw size={14} />
-                                        </button>
-                                    </div>
-
-                                    {timelineError ? (
-                                        <p className="text-xs text-destructive">{timelineError}</p>
-                                    ) : !timeline ? (
-                                        <p className="text-xs text-muted-foreground">Carregando histórico...</p>
-                                    ) : timeline.length === 0 ? (
-                                        <p className="text-xs text-muted-foreground italic">Sem eventos registrados.</p>
-                                    ) : (
-                                        <ol className="space-y-5">
-                                            {timeline.map((event) => (
-                                                <TimelineItem key={event.id} event={event} occurrence={selected} reasons={closeReasons} />
-                                            ))}
-                                        </ol>
-                                    )}
-                                </section>
-
-                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
+                                <section aria-label="Responder" className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
                                     <div className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
                                         <button
                                             onClick={() => setComposerMode('public_reply')}
@@ -946,6 +1084,27 @@ export function TicketsInbox() {
                                         }`}
                                     />
 
+                                    {effectiveMode === 'public_reply' && replyStatusChoices.length > 0 && (
+                                        <div className="flex flex-wrap items-center gap-2 mt-3">
+                                            <label htmlFor="reply-status" className="text-sm font-medium text-foreground">
+                                                Status
+                                            </label>
+                                            <select
+                                                id="reply-status"
+                                                value={nextStatus ?? ''}
+                                                onChange={(e) => setReplyStatus(e.target.value as OccurrenceStatus | '')}
+                                                className={`${selectClass} min-h-11`}
+                                            >
+                                                <option value="">Manter como {STATUS_LABELS[selected.status]}</option>
+                                                {replyStatusChoices.map((s) => (
+                                                    <option key={s} value={s}>
+                                                        Mudar para {STATUS_LABELS[s]}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    )}
+
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3">
                                         {effectiveMode === 'public_reply' ? (
                                             <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
@@ -967,20 +1126,86 @@ export function TicketsInbox() {
                                         )}
                                         <button
                                             onClick={handleSend}
-                                            disabled={isSending || !composerText.trim()}
+                                            disabled={isSending || !canSend}
                                             className="flex items-center justify-center gap-2 px-5 py-2 bg-brand text-white text-sm font-bold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                                         >
                                             <Send size={14} />
                                             {isSending
                                                 ? 'Enviando...'
-                                                : effectiveMode === 'public_reply'
-                                                  ? 'Enviar resposta'
-                                                  : 'Salvar nota'}
+                                                : effectiveMode === 'internal_note'
+                                                  ? 'Salvar nota'
+                                                  : nextStatus && composerText.trim()
+                                                    ? 'Enviar e mudar status'
+                                                    : nextStatus
+                                                      ? 'Mudar status'
+                                                      : 'Enviar resposta'}
                                         </button>
                                     </div>
 
                                     {sendError && <p className="text-xs text-destructive mt-2">{sendError}</p>}
                                 </section>
+
+                                {/* The requester column is only on wide screens: here the contact stays reachable. */}
+                                <section className="lg:hidden mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm space-y-3">
+                                    <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Solicitante</h3>
+                                    <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
+                                    {selected.user?.phone_masked && (
+                                        <RequesterPhone
+                                            masked={selected.user.phone_masked}
+                                            reveal={currentPhoneReveal}
+                                            canReveal={canRevealPhone}
+                                            onReveal={() => void revealPhone()}
+                                            onHide={() => setPhoneReveal(null)}
+                                        />
+                                    )}
+                                </section>
+
+                                {selected.occurrence_media.length > 0 && activeCondoId && (
+                                    <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
+                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-4">
+                                            Evidências Anexadas
+                                        </h3>
+                                        {/* Keyed by occurrence: switching drops the previous files and their object URLs. */}
+                                        <OccurrenceMediaGallery
+                                            key={selected.id}
+                                            condominiumId={activeCondoId}
+                                            occurrenceId={selected.id}
+                                            protocol={selected.protocol}
+                                            media={selected.occurrence_media}
+                                        />
+                                    </section>
+                                )}
+
+                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
+                                    <div className="flex items-center justify-between mb-6">
+                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                            Histórico
+                                        </h3>
+                                        <button
+                                            onClick={() => setEventsToken((t) => t + 1)}
+                                            title="Atualizar histórico"
+                                            aria-label="Atualizar histórico"
+                                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                        >
+                                            <RefreshCw size={14} />
+                                        </button>
+                                    </div>
+
+                                    {timelineError ? (
+                                        <p className="text-xs text-destructive">{timelineError}</p>
+                                    ) : !timeline ? (
+                                        <p className="text-xs text-muted-foreground">Carregando histórico...</p>
+                                    ) : timeline.length === 0 ? (
+                                        <p className="text-xs text-muted-foreground italic">Sem eventos registrados.</p>
+                                    ) : (
+                                        <ol className="space-y-5">
+                                            {timeline.map((event) => (
+                                                <TimelineItem key={event.id} event={event} occurrence={selected} reasons={closeReasons} />
+                                            ))}
+                                        </ol>
+                                    )}
+                                </section>
+
                             </>
                         ) : (
                             <div className="h-full flex flex-col items-center justify-center text-center p-12 opacity-50">
@@ -1016,14 +1241,14 @@ export function TicketsInbox() {
 
                         <div className="space-y-4">
                             {selected.user?.phone_masked && (
-                                <div className="flex items-start gap-3 text-sm border-t border-border pt-4">
-                                    <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
-                                    <div>
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
-                                            Telefone
-                                        </p>
-                                        <p className="font-medium text-foreground">{selected.user.phone_masked}</p>
-                                    </div>
+                                <div className="border-t border-border pt-4">
+                                    <RequesterPhone
+                                        masked={selected.user.phone_masked}
+                                        reveal={currentPhoneReveal}
+                                        canReveal={canRevealPhone}
+                                        onReveal={() => void revealPhone()}
+                                        onHide={() => setPhoneReveal(null)}
+                                    />
                                 </div>
                             )}
                             {selected.user?.email && (
@@ -1088,7 +1313,8 @@ export function TicketsInbox() {
                     </div>
                     <button
                         onClick={() => setStatusDrawerOpen(false)}
-                        className="text-muted-foreground hover:text-foreground transition-colors mt-0.5 cursor-pointer"
+                        aria-label="Fechar"
+                        className="inline-flex items-center justify-center min-w-11 min-h-11 -m-2.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                     >
                         <X size={18} />
                     </button>

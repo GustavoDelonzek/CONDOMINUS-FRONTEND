@@ -16,10 +16,12 @@ import { useAuth } from '../contexts/AuthContext';
 import { useCondo } from '../contexts/CondoContext';
 import { isWhatsAppDropped, useWhatsAppConnection } from '../contexts/WhatsAppConnectionContext';
 import { useDashboardSummary } from '../contexts/DashboardSummaryContext';
+import { UNANSWERED_INBOX_QUERY } from '../lib/inboxLinks';
 import { formatAge, formatDateTime, formatDuration, toLocalDateString } from '../lib/format';
 import { useNow } from '../hooks/useDebouncedValue';
 import type { DashboardSummary, DashboardWhatsApp, PendingOccurrence, PendingReservation } from '../services/dashboardService';
 import { CATEGORY_LABELS } from '../services/occurrenceService';
+import { ErrorState } from '../components/ui/ErrorState';
 
 const WHATSAPP_ALERTS: Record<string, { title: string; text: string }> = {
     not_configured: {
@@ -223,7 +225,7 @@ function Attention({ summary, whatsapp, now }: { summary: DashboardSummary; what
                             title="Ocorrências abertas sem resposta"
                             total={occurrences.total}
                             shown={occurrences.items.length}
-                            allTo="/syndic/tickets"
+                            allTo={`/syndic/tickets?${UNANSWERED_INBOX_QUERY}`}
                         >
                             {occurrences.items.map((item) => (
                                 <OccurrenceItem key={item.id} item={item} now={now} />
@@ -309,7 +311,7 @@ export function SyndicDashboard() {
     const firstName = user?.name?.split(' ')[0];
 
     return (
-        <div className="flex flex-col gap-6 p-4 md:p-6 max-w-6xl">
+        <div className="flex flex-col gap-6 p-4 md:p-6 w-full">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
                     <h2 className="text-2xl font-bold text-foreground">{firstName ? `Olá, ${firstName}` : 'Olá'}</h2>
@@ -328,17 +330,7 @@ export function SyndicDashboard() {
                 </div>
             </div>
 
-            {error && (
-                <div className="flex items-start gap-3 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                    <p className="flex-1">{error}</p>
-                    <button
-                        onClick={refresh}
-                        className="shrink-0 font-semibold underline cursor-pointer"
-                    >
-                        Tentar de novo
-                    </button>
-                </div>
-            )}
+            {error && <ErrorState message={error} onRetry={refresh} />}
 
             {!shown && !error && (
                 <div className="bg-card border border-border rounded-2xl p-6 shadow-sm flex items-center gap-3 text-sm text-muted-foreground">

@@ -128,7 +128,8 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                             onClick={onClose}
                             disabled={busy}
                             title="Fechar"
-                            className="text-muted-foreground hover:text-foreground transition-colors mt-0.5 cursor-pointer"
+                            aria-label="Fechar"
+                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors mt-0.5 cursor-pointer"
                         >
                             <X size={18} />
                         </button>

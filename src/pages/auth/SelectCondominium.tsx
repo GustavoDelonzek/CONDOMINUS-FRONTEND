@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, Check, LogOut, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Building2, Check, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCondo } from '../../contexts/CondoContext';
 import { StepIndicator } from '../../components/ui/StepIndicator';
@@ -10,7 +10,7 @@ const ADMIN_OPTION_ID = '__admin__';
 
 export function SelectCondominium() {
   const { user, memberships, logout } = useAuth();
-  const { setActiveCondoId } = useCondo();
+  const { activeMembership, setActiveCondoId } = useCondo();
   const navigate = useNavigate();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -142,6 +142,15 @@ export function SelectCondominium() {
               Contatar suporte
             </span>
           </p>
+          {activeMembership && (
+            <button
+              type="button"
+              onClick={() => navigate(destinationForRole(activeMembership.role), { replace: true })}
+              className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft size={14} /> Voltar para {activeMembership.condominiumName}
+            </button>
+          )}
           <button
             onClick={handleLogout}
             className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-destructive transition-colors"

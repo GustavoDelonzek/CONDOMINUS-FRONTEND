@@ -180,6 +180,51 @@ export async function listOccurrences(condominiumId: string, params: ListOccurre
   return { items: response.data, meta: response.meta };
 }
 
+/** Largest page the API serves (per_page max). */
+const MAX_PER_PAGE = 100;
+/** Pages read at most for the "Sem resposta" filter: 1,000 open occurrences. */
+const MAX_UNANSWERED_PAGES = 10;
+
+/**
+ * Open occurrences with no reply yet (first_response_at null): the same rule
+ * as the menu badge, pending.occurrences.total of the summary (FRONT #30).
+ * The listing has no such filter, so the open ones are read with the other
+ * filters and the sort applied, and filtered and paginated here.
+ */
+export async function listUnansweredOccurrences(
+  condominiumId: string,
+  params: Omit<ListOccurrencesParams, 'status'> = {}
+) {
+  const perPage = params.perPage ?? 20;
+  const page = params.page ?? 1;
+  // Keyed by id: a row created or answered between two page reads shifts the
+  // pages, so the same occurrence can come back on the next one.
+  const byId = new Map<string, BackendOccurrence>();
+  let first: OccurrenceListMeta | null = null;
+  for (let fetchPage = 1; fetchPage <= MAX_UNANSWERED_PAGES; fetchPage++) {
+    const { items, meta } = await listOccurrences(condominiumId, {
+      ...params,
+      status: 'open',
+      page: fetchPage,
+      perPage: MAX_PER_PAGE,
+    });
+    first ??= meta;
+    for (const o of items) {
+      if (o.status === 'open' && !o.first_response_at && !byId.has(o.id)) byId.set(o.id, o);
+    }
+    if (meta.current_page >= meta.last_page) break;
+  }
+  const unanswered = [...byId.values()];
+  const meta: OccurrenceListMeta = {
+    ...(first as OccurrenceListMeta),
+    current_page: page,
+    last_page: Math.max(1, Math.ceil(unanswered.length / perPage)),
+    per_page: perPage,
+    total: unanswered.length,
+  };
+  return { items: unanswered.slice((page - 1) * perPage, page * perPage), meta };
+}
+
 export async function updateOccurrence(condominiumId: string, id: string, payload: UpdateOccurrencePayload) {
   const response = await apiRequest<OccurrenceResponse>(`/v1/occurrences/${id}`, {
     method: 'PATCH',
