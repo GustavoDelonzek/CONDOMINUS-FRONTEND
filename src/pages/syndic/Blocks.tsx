@@ -4,14 +4,17 @@ import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
 import * as blockService from '../../services/blockService';
 import type { BackendBlock } from '../../services/blockService';
+import * as unitService from '../../services/unitService';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { formatDate } from '../../lib/format';
+import { naturalCompare } from '../../lib/sort';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 
 export function Blocks() {
     const { activeCondoId } = useCondo();
     const [items, setItems] = useState<BackendBlock[]>([]);
+    /** Units per block; null while loading or if the units did not load. */
+    const [unitCounts, setUnitCounts] = useState<Map<string, number> | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [refreshToken, setRefreshToken] = useState(0);
@@ -36,7 +39,7 @@ export function Blocks() {
             .listBlocks(activeCondoId, 100)
             .then((result) => {
                 if (cancelled) return;
-                setItems(result.items);
+                setItems([...result.items].sort((a, b) => naturalCompare(a.name, b.name)));
                 setLoadError(null);
             })
             .catch((err) => {
@@ -50,6 +53,33 @@ export function Blocks() {
             cancelled = true;
         };
     }, [activeCondoId, refreshToken]);
+
+    useEffect(() => {
+        if (!activeCondoId) return;
+        let cancelled = false;
+        unitService
+            .listAllUnits(activeCondoId)
+            .then((units) => {
+                if (cancelled) return;
+                const counts = new Map<string, number>();
+                for (const unit of units) {
+                    if (unit.block_id) counts.set(unit.block_id, (counts.get(unit.block_id) ?? 0) + 1);
+                }
+                setUnitCounts(counts);
+            })
+            .catch(() => {
+                if (!cancelled) setUnitCounts(null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [activeCondoId, refreshToken]);
+
+    function unitCountLabel(blockId: string) {
+        const count = unitCounts?.get(blockId) ?? 0;
+        if (count === 0) return 'Nenhuma unidade';
+        return count === 1 ? '1 unidade' : `${count} unidades`;
+    }
 
     async function handleCreate(e: FormEvent) {
         e.preventDefault();
@@ -184,9 +214,11 @@ export function Blocks() {
                                         <>
                                             <div className="flex-1 min-w-0">
                                                 <p className="text-sm font-semibold text-foreground truncate">{block.name}</p>
-                                                <p className="text-xs text-muted-foreground">
-                                                    Criado em {formatDate(block.created_at)}
-                                                </p>
+                                                {unitCounts && (
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {unitCountLabel(block.id)}
+                                                    </p>
+                                                )}
                                             </div>
                                             <button
                                                 onClick={() => startEdit(block)}

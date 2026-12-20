@@ -6,18 +6,32 @@ import * as unitService from '../../services/unitService';
 import type { BackendUnit } from '../../services/unitService';
 import * as blockService from '../../services/blockService';
 import type { BackendBlock } from '../../services/blockService';
+import * as residentService from '../../services/residentService';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { formatDate } from '../../lib/format';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { naturalCompare } from '../../lib/sort';
 
-const EMPTY_META = { current_page: 1, last_page: 1, per_page: 20, total: 0 };
+const PAGE_SIZE = 20;
+/** Names shown in a unit's row before "+N". */
+const MAX_NAMES = 3;
+
+/** "Ana Souza, João Lima e mais 2", or a note when nobody lives there. */
+function residentsLabel(names: string[]) {
+    if (names.length === 0) return 'sem morador cadastrado';
+    const shown = names.slice(0, MAX_NAMES).join(', ');
+    const rest = names.length - MAX_NAMES;
+    return rest > 0 ? `${shown} e mais ${rest}` : shown;
+}
 
 export function Units() {
     const { activeCondoId } = useCondo();
     const [blocks, setBlocks] = useState<BackendBlock[]>([]);
-    const [items, setItems] = useState<BackendUnit[]>([]);
-    const [meta, setMeta] = useState(EMPTY_META);
+    const [units, setUnits] = useState<BackendUnit[]>([]);
+    /** Active residents' names per unit; null while loading or on error. */
+    const [residentsByUnit, setResidentsByUnit] = useState<Map<string, string[]> | null>(null);
+    const [residentsError, setResidentsError] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [refreshToken, setRefreshToken] = useState(0);
@@ -25,6 +39,8 @@ export function Units() {
     const [filterBlockId, setFilterBlockId] = useState('');
     const [filterNumber, setFilterNumber] = useState('');
     const [filterFloor, setFilterFloor] = useState('');
+    const number = useDebouncedValue(filterNumber.trim());
+    const floor = useDebouncedValue(filterFloor.trim());
     const [page, setPage] = useState(1);
 
     const [newBlockId, setNewBlockId] = useState('');
@@ -49,7 +65,7 @@ export function Units() {
         blockService
             .listBlocks(activeCondoId, 100)
             .then((result) => {
-                if (!cancelled) setBlocks(result.items);
+                if (!cancelled) setBlocks([...result.items].sort((a, b) => naturalCompare(a.name, b.name)));
             })
             .catch(() => {
                 if (!cancelled) setBlocks([]);
@@ -62,17 +78,17 @@ export function Units() {
     useEffect(() => {
         if (!activeCondoId) return;
         let cancelled = false;
+        // The whole list comes at once so it can be ordered by block and
+        // number (the API orders by number only) and paged here (FRONT #27).
         unitService
-            .listUnits(activeCondoId, {
+            .listAllUnits(activeCondoId, {
                 blockId: filterBlockId || undefined,
-                number: filterNumber || undefined,
-                floor: filterFloor || undefined,
-                page,
+                number: number || undefined,
+                floor: floor || undefined,
             })
             .then((result) => {
                 if (cancelled) return;
-                setItems(result.items);
-                setMeta(result.meta);
+                setUnits(result);
                 setLoadError(null);
             })
             .catch((err) => {
@@ -85,11 +101,52 @@ export function Units() {
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId, filterBlockId, filterNumber, filterFloor, page, refreshToken]);
+    }, [activeCondoId, filterBlockId, number, floor, refreshToken]);
+
+    useEffect(() => {
+        if (!activeCondoId) return;
+        let cancelled = false;
+        residentService
+            .listAllResidents(activeCondoId, { role: 'resident', status: 'active' })
+            .then((residents) => {
+                if (cancelled) return;
+                const byUnit = new Map<string, string[]>();
+                for (const resident of residents) {
+                    if (!resident.unit_id) continue;
+                    byUnit.set(resident.unit_id, [...(byUnit.get(resident.unit_id) ?? []), resident.full_name]);
+                }
+                setResidentsByUnit(byUnit);
+                setResidentsError(false);
+            })
+            .catch(() => {
+                if (cancelled) return;
+                setResidentsByUnit(null);
+                setResidentsError(true);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [activeCondoId, refreshToken]);
 
     function blockName(blockId: string | null) {
         return blocks.find((b) => b.id === blockId)?.name ?? '—';
     }
+
+    // By block, then number ("101" before "1001"); units without a block last.
+    const sorted = [...units].sort((a, b) => {
+        const blockA = blocks.find((block) => block.id === a.block_id)?.name;
+        const blockB = blocks.find((block) => block.id === b.block_id)?.name;
+        if (blockA !== blockB) {
+            if (blockA === undefined) return 1;
+            if (blockB === undefined) return -1;
+            const byBlock = naturalCompare(blockA, blockB);
+            if (byBlock !== 0) return byBlock;
+        }
+        return naturalCompare(a.number, b.number) || naturalCompare(a.floor ?? '', b.floor ?? '');
+    });
+    const lastPage = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+    const currentPage = Math.min(page, lastPage);
+    const items = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
     async function handleCreate(e: FormEvent) {
         e.preventDefault();
@@ -104,11 +161,7 @@ export function Units() {
             });
             setNewNumber('');
             setNewFloor('');
-            if (page === 1) {
-                setRefreshToken((t) => t + 1);
-            } else {
-                setPage(1);
-            }
+            setRefreshToken((t) => t + 1);
         } catch (err) {
             setCreateError(err instanceof ApiError ? err.message : 'Não foi possível criar a unidade.');
         } finally {
@@ -255,6 +308,11 @@ export function Units() {
             </div>
 
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
+            {residentsError && (
+                <p className="text-xs text-muted-foreground -mt-4">
+                    Não foi possível carregar os moradores de cada unidade.
+                </p>
+            )}
 
             <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
                 {isLoading ? (
@@ -315,7 +373,9 @@ export function Units() {
                                                     {unit.floor ? ` · ${unit.floor}º andar` : ''}
                                                 </p>
                                                 <p className="text-xs text-muted-foreground truncate">
-                                                    {blockName(unit.block_id)} · criado em {formatDate(unit.created_at)}
+                                                    {blockName(unit.block_id)}
+                                                    {residentsByUnit &&
+                                                        ` · ${residentsLabel(residentsByUnit.get(unit.id) ?? [])}`}
                                                 </p>
                                             </div>
                                             <button
@@ -344,21 +404,21 @@ export function Units() {
 
                 <div className="flex items-center justify-between px-6 py-4 border-t border-border">
                     <p className="text-xs text-muted-foreground">
-                        Página <span className="font-semibold text-foreground">{meta.current_page}</span> de{' '}
-                        <span className="font-semibold text-foreground">{meta.last_page}</span> —{' '}
-                        {meta.total.toLocaleString()} resultados
+                        Página <span className="font-semibold text-foreground">{currentPage}</span> de{' '}
+                        <span className="font-semibold text-foreground">{lastPage}</span> —{' '}
+                        {sorted.length.toLocaleString()} resultados
                     </p>
                     <div className="flex items-center gap-2">
                         <button
-                            onClick={() => setPage((p) => Math.max(1, p - 1))}
-                            disabled={page <= 1}
+                            onClick={() => setPage(Math.max(1, currentPage - 1))}
+                            disabled={currentPage <= 1}
                             className="px-4 py-1.5 text-sm border border-border rounded-lg text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                         >
                             Anterior
                         </button>
                         <button
-                            onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
-                            disabled={page >= meta.last_page}
+                            onClick={() => setPage(Math.min(lastPage, currentPage + 1))}
+                            disabled={currentPage >= lastPage}
                             className="px-4 py-1.5 text-sm bg-brand text-white rounded-lg hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
                         >
                             Próxima

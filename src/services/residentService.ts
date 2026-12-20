@@ -183,3 +183,16 @@ export function previewImport(condominiumId: string, file: File) {
 export function commitImport(condominiumId: string, file: File) {
   return sendImport(condominiumId, 'commit', file);
 }
+
+/** Every resident matching the filters, page after page (the API gives 100 at most). */
+export async function listAllResidents(
+  condominiumId: string,
+  params: Omit<ListResidentsParams, 'page' | 'perPage'> = {},
+) {
+  const first = await listResidents(condominiumId, { ...params, perPage: 100, page: 1 });
+  const residents = [...first.items];
+  for (let page = 2; page <= first.meta.last_page; page++) {
+    residents.push(...(await listResidents(condominiumId, { ...params, perPage: 100, page })).items);
+  }
+  return residents;
+}

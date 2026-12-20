@@ -311,7 +311,7 @@ export function SyndicDashboard() {
     const firstName = user?.name?.split(' ')[0];
 
     return (
-        <div className="flex flex-col gap-6 p-4 md:p-6 max-w-6xl">
+        <div className="flex flex-col gap-6 p-4 md:p-6 w-full">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
                     <h2 className="text-2xl font-bold text-foreground">{firstName ? `Olá, ${firstName}` : 'Olá'}</h2>
