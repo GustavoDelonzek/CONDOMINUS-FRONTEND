@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { parsePhone } from './phone';
+import { ANNOUNCEMENT_MAX_BODY, ANNOUNCEMENT_MAX_TITLE } from './announcements';
 import type { ResidentRelationship, ResidentRole } from '../services/residentService';
 
 /**
@@ -82,3 +83,38 @@ export const reservationFormSchema = z.object({
 
 export type ReservationFormInput = z.input<typeof reservationFormSchema>;
 export type ReservationFormOutput = z.output<typeof reservationFormSchema>;
+
+/**
+ * A new announcement of the syndic (CONDOMINUS#17). The title goes in bold on
+ * one line of the WhatsApp message: no line break or asterisk.
+ */
+export const announcementFormSchema = z
+    .object({
+        title: z
+            .string()
+            .trim()
+            .min(1, 'Informe o título.')
+            .max(ANNOUNCEMENT_MAX_TITLE, `O título aceita no máximo ${ANNOUNCEMENT_MAX_TITLE} caracteres.`)
+            .refine((v) => !/[\r\n*]/.test(v), 'O título deve ter uma linha só, sem asteriscos.'),
+        body: z
+            .string()
+            .trim()
+            .min(1, 'Escreva o texto do comunicado.')
+            .max(ANNOUNCEMENT_MAX_BODY, `O texto aceita no máximo ${ANNOUNCEMENT_MAX_BODY} caracteres.`),
+        audience: z.enum(['all', 'block']),
+        blockId: z.string(),
+    })
+    .superRefine((v, ctx) => {
+        if (v.audience === 'block' && !v.blockId) {
+            ctx.addIssue({ code: 'custom', path: ['blockId'], message: 'Escolha o bloco do comunicado.' });
+        }
+    })
+    .transform((v) => ({
+        title: v.title,
+        body: v.body,
+        audience: v.audience,
+        ...(v.audience === 'block' ? { block_id: v.blockId } : {}),
+    }));
+
+export type AnnouncementFormInput = z.input<typeof announcementFormSchema>;
+export type AnnouncementFormOutput = z.output<typeof announcementFormSchema>;

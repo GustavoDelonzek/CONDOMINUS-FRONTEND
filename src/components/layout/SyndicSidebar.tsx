@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Home, Users, Wrench, Calendar, Layers, MapPin, DoorOpen, MessageCircle, BarChart3, MoreHorizontal, X } from 'lucide-react';
+import { Home, Users, Wrench, Calendar, Layers, MapPin, DoorOpen, MessageCircle, BarChart3, Megaphone, MoreHorizontal, X } from 'lucide-react';
 import { usePendingCounts, type PendingCounts } from '../../contexts/DashboardSummaryContext';
 import { UNANSWERED_INBOX_QUERY } from '../../lib/inboxLinks';
 
@@ -17,6 +17,7 @@ const menuItems = [
   { id: 'common-areas', icon: MapPin, label: 'Áreas Comuns' },
   { id: 'tickets', icon: Wrench, label: 'Ocorrências' },
   { id: 'reservations', icon: Calendar, label: 'Reservas' },
+  { id: 'announcements', icon: Megaphone, label: 'Comunicados' },
   { id: 'reports', icon: BarChart3, label: 'Relatório' },
   { id: 'whatsapp', icon: MessageCircle, label: 'WhatsApp' },
 ];

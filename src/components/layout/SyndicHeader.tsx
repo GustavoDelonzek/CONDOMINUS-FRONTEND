@@ -13,6 +13,7 @@ const PAGE_TITLES: Record<string, string> = {
     'common-areas': 'Áreas Comuns',
     tickets: 'Ocorrências',
     reservations: 'Reservas',
+    announcements: 'Comunicados',
     reports: 'Relatório',
     whatsapp: 'WhatsApp',
 };
