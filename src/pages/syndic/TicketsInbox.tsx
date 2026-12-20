@@ -566,7 +566,7 @@ export function TicketsInbox() {
         effectiveMode === 'public_reply' && replyStatus && replyStatusChoices.includes(replyStatus) ? replyStatus : null;
     const canSend = !!composerText.trim() || !!nextStatus;
     const currentPhoneReveal = phoneReveal?.id === selectedId ? phoneReveal : null;
-    const canRevealPhone = !!selected?.user && !!selected.unit_id;
+    const canRevealPhone = !!selected?.user;
 
     function changeFilter<T>(setter: (value: T) => void) {
         return (value: T) => {
@@ -660,13 +660,13 @@ export function TicketsInbox() {
     }
 
     async function revealPhone() {
-        if (!activeCondoId || !selected?.user || !selected.unit_id) return;
+        if (!activeCondoId || !selected?.user) return;
         const forId = selected.id;
         setPhoneReveal({ id: forId, state: 'loading' });
         try {
             // libphonenumber-js is loaded only here, out of the inbox bundle.
             const [phone, { formatPhone }] = await Promise.all([
-                findResidentPhone(activeCondoId, selected.unit_id, selected.user.id),
+                findResidentPhone(activeCondoId, selected.unit_id ?? null, selected.user.id),
                 import('../../lib/phone'),
             ]);
             if (selectedIdRef.current !== forId) return;
