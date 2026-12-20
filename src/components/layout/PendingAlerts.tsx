@@ -107,7 +107,7 @@ export function PendingAlerts() {
 
       {notice && (
         <div
-          className="fixed z-40 left-4 right-4 bottom-20 md:left-auto md:right-6 md:bottom-6 md:w-80 rounded-xl border border-border bg-card text-card-foreground shadow-lg p-4"
+          className="print:hidden fixed z-40 left-4 right-4 bottom-20 md:left-auto md:right-6 md:bottom-6 md:w-80 rounded-xl border border-border bg-card text-card-foreground shadow-lg p-4"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           onFocus={() => setPaused(true)}

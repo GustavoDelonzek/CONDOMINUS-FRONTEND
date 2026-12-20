@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Home, Users, Wrench, Calendar, Layers, MapPin, DoorOpen, MessageCircle, MoreHorizontal, X } from 'lucide-react';
+import { Home, Users, Wrench, Calendar, Layers, MapPin, DoorOpen, MessageCircle, BarChart3, MoreHorizontal, X } from 'lucide-react';
 import { usePendingCounts, type PendingCounts } from '../../contexts/DashboardSummaryContext';
 import { UNANSWERED_INBOX_QUERY } from '../../lib/inboxLinks';
 
@@ -17,6 +17,7 @@ const menuItems = [
   { id: 'common-areas', icon: MapPin, label: 'Áreas Comuns' },
   { id: 'tickets', icon: Wrench, label: 'Ocorrências' },
   { id: 'reservations', icon: Calendar, label: 'Reservas' },
+  { id: 'reports', icon: BarChart3, label: 'Relatório' },
   { id: 'whatsapp', icon: MessageCircle, label: 'WhatsApp' },
 ];
 
@@ -169,7 +170,7 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
   return (
     <>
       {/* Tablet: icons with a tooltip on hover/focus. Desktop (lg): icons with their names. */}
-      <aside className="hidden md:flex w-16 lg:w-56 h-screen flex-col items-center lg:items-stretch py-6 lg:px-3 bg-sidebar border-r border-sidebar-border shrink-0 sticky top-0 z-50">
+      <aside className="print:hidden hidden md:flex w-16 lg:w-56 h-screen flex-col items-center lg:items-stretch py-6 lg:px-3 bg-sidebar border-r border-sidebar-border shrink-0 sticky top-0 z-50">
         <div className="mb-8 flex items-center justify-center lg:justify-start gap-2 w-full px-2">
           <img
             src="/logo.png"
@@ -239,7 +240,7 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
 
       <nav
         aria-label="Menu principal"
-        className="flex md:hidden fixed bottom-0 left-0 right-0 h-16 bg-sidebar border-t border-sidebar-border items-stretch justify-around px-1 z-50"
+        className="print:hidden flex md:hidden fixed bottom-0 left-0 right-0 h-16 bg-sidebar border-t border-sidebar-border items-stretch justify-around px-1 z-50"
       >
         {mobileBarItems.map((item) => {
           const isActive = item.id === activeItem;

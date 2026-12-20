@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
@@ -25,7 +26,26 @@ import { useAuth } from './contexts/AuthContext';
 import { useCondo } from './contexts/CondoContext';
 import { FullScreenLoading } from './components/ui/FullScreenLoading';
 import { NotFoundPage } from './components/ui/NotFoundPage';
+import { ErrorState } from './components/ui/ErrorState';
 import { ROLE_LABELS, destinationForRole, hasAdminAccess } from './lib/roles';
+
+function ReportsLoadFailed() {
+  return (
+    <div className="p-4 md:p-8">
+      <ErrorState
+        message="Não foi possível abrir o relatório. Verifique a conexão e tente de novo."
+        onRetry={() => window.location.reload()}
+      />
+    </div>
+  );
+}
+
+// Loaded on open: it brings Recharts, kept out of the main bundle (FRONT #11).
+const Reports = lazy(() =>
+  import('./pages/syndic/Reports')
+    .then((m) => ({ default: m.Reports }))
+    .catch(() => ({ default: ReportsLoadFailed }))
+);
 
 function AdminLayout() {
   const navigate = useNavigate();
@@ -88,15 +108,16 @@ function SyndicLayout() {
     if (id === 'tickets') navigate(query ? `/syndic/tickets?${query}` : '/syndic/tickets');
     if (id === 'reservations') navigate('/syndic/reservations');
     if (id === 'whatsapp') navigate('/syndic/whatsapp');
+    if (id === 'reports') navigate('/syndic/reports');
   };
 
   return (
-    <div className="flex flex-col md:flex-row h-screen overflow-hidden bg-background font-sans">
+    <div className="flex flex-col md:flex-row h-screen overflow-hidden bg-background font-sans print:block print:h-auto print:overflow-visible print:bg-white">
       <SyndicSidebar activeItem={activeItem} onNavigate={handleNavigate} />
-      <main className="flex-1 min-h-0 flex flex-col overflow-hidden pb-16 md:pb-0">
+      <main className="flex-1 min-h-0 flex flex-col overflow-hidden pb-16 md:pb-0 print:block print:overflow-visible print:pb-0">
         <SyndicHeader activeItem={activeItem} />
         <WhatsAppDisconnectedBanner onWhatsAppPage={activeItem === 'whatsapp'} />
-        <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto print:overflow-visible">
           <Routes>
             <Route path="dashboard" element={<SyndicDashboard />} />
             <Route path="residents" element={<Residents />} />
@@ -106,6 +127,20 @@ function SyndicLayout() {
             <Route path="tickets" element={<TicketsInbox />} />
             <Route path="reservations" element={<Reservations />} />
             <Route path="whatsapp" element={<WhatsApp />} />
+            <Route
+              path="reports"
+              element={
+                <Suspense
+                  fallback={
+                    <p role="status" className="p-4 md:p-8 text-sm text-muted-foreground">
+                      Carregando relatório…
+                    </p>
+                  }
+                >
+                  <Reports />
+                </Suspense>
+              }
+            />
             <Route index element={<Navigate to="/syndic/dashboard" replace />} />
             <Route path="*" element={<NotFoundPage homePath="/syndic/dashboard" />} />
           </Routes>
