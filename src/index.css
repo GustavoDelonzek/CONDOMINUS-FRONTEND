@@ -239,6 +239,12 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* §5: só pesos 400, 500 e 600. O navegador põe 700 em strong, b e th (negrito do WhatsApp,
+     cabeçalho do Relatório). Fica na camada base: font-* de classe continua vencendo (#49). */
+  strong, b, th {
+    font-weight: 600;
+  }
+
   button, a, [role="button"], select, summary {
     cursor: pointer;
   }
