@@ -17,8 +17,10 @@ import {
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
+import { usePendingCounts } from '../../contexts/DashboardSummaryContext';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { isSplitView } from '../../lib/layout';
+import { UNANSWERED_FILTER_PARAM, UNANSWERED_FILTER_VALUE } from '../../lib/inboxLinks';
 import * as occurrenceService from '../../services/occurrenceService';
 import { CATEGORY_LABELS } from '../../services/occurrenceService';
 import type {
@@ -257,9 +259,12 @@ function TimelineItem({
 export function TicketsInbox() {
     const { activeCondoId } = useCondo();
     const now = useNow();
+    const pendingCounts = usePendingCounts();
 
     // Listing: every filter, the search, the counters and the pagination come from the API.
     const [activeTab, setActiveTab] = useState<InboxTab>('open');
+    // "Sem resposta" inside "Abertas": the open ones the menu badge counts (FRONT #30).
+    const [onlyUnanswered, setOnlyUnanswered] = useState(false);
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
     const [filterStatus, setFilterStatus] = useState<OccurrenceStatus | ''>('');
     const [filterPriority, setFilterPriority] = useState<OccurrencePriority | ''>('');
@@ -275,12 +280,22 @@ export function TicketsInbox() {
     const [searchText, setSearchText] = useState(() => searchParams.get('busca') ?? '');
     const [linkedId] = useState(() => searchParams.get('id'));
     useEffect(() => {
-        if (searchParams.has('busca') || searchParams.has('id')) {
+        if (searchParams.has('busca') || searchParams.has('id') || searchParams.has(UNANSWERED_FILTER_PARAM)) {
             setSearchParams({}, { replace: true });
         }
     }, [searchParams, setSearchParams]);
     const search = useDebouncedValue(searchText.trim());
     const [page, setPage] = useState(1);
+    // The badge may be clicked with the inbox already open, so the filter
+    // param is read on every change, not only on the first render.
+    const wantsUnanswered = searchParams.get(UNANSWERED_FILTER_PARAM) === UNANSWERED_FILTER_VALUE;
+    if (wantsUnanswered && (activeTab !== 'open' || !onlyUnanswered)) {
+        setActiveTab('open');
+        setOnlyUnanswered(true);
+        setSort(TAB_DEFAULT_SORT.open);
+        setFilterStatus('');
+        setPage(1);
+    }
     const [refreshToken, setRefreshToken] = useState(0);
     const filterRef = useRef<HTMLDivElement>(null);
     // The first occurrence is opened only on the first load of a condominium (and only on wide screens);
@@ -357,14 +372,17 @@ export function TicketsInbox() {
         }),
         [activeTab, filterStatus, filterPriority, filterCategory, filterDateFrom, filterDateTo, search, sort, page],
     );
-    const listKey = `${activeCondoId}|${refreshToken}|${JSON.stringify(params)}`;
+    const unansweredOnly = activeTab === 'open' && onlyUnanswered;
+    const listKey = `${activeCondoId}|${refreshToken}|${unansweredOnly}|${JSON.stringify(params)}`;
 
     useEffect(() => {
         if (!activeCondoId) return;
         let cancelled = false;
-        const key = `${activeCondoId}|${refreshToken}|${JSON.stringify(params)}`;
-        occurrenceService
-            .listOccurrences(activeCondoId, params)
+        const key = `${activeCondoId}|${refreshToken}|${unansweredOnly}|${JSON.stringify(params)}`;
+        const request = unansweredOnly
+            ? occurrenceService.listUnansweredOccurrences(activeCondoId, params)
+            : occurrenceService.listOccurrences(activeCondoId, params);
+        request
             .then((result) => {
                 if (cancelled) return;
                 // The list shrank under the current page (e.g. its last item changed status).
@@ -394,7 +412,7 @@ export function TicketsInbox() {
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId, params, refreshToken, linkedId]);
+    }, [activeCondoId, params, refreshToken, linkedId, unansweredOnly]);
 
     const selectedId = selected?.id ?? null;
     // Read after an await: a reply must not touch the box of an occurrence
@@ -466,8 +484,14 @@ export function TicketsInbox() {
 
     function handleTabChange(tab: InboxTab) {
         setActiveTab(tab);
+        setOnlyUnanswered(false);
         setSort(TAB_DEFAULT_SORT[tab]);
         setFilterStatus('');
+        setPage(1);
+    }
+
+    function toggleUnanswered() {
+        setOnlyUnanswered((v) => !v);
         setPage(1);
     }
 
@@ -730,6 +754,22 @@ export function TicketsInbox() {
                                 { value: 'all', label: 'Todas', count: totalCount },
                             ]}
                         />
+                        {activeTab === 'open' && (
+                            <button
+                                type="button"
+                                onClick={toggleUnanswered}
+                                aria-pressed={onlyUnanswered}
+                                title="Abertas que ainda não receberam resposta: o mesmo número do menu"
+                                className={`mt-2 inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                                    onlyUnanswered
+                                        ? 'bg-brand/10 border-brand/30 text-brand'
+                                        : 'bg-card border-border text-muted-foreground hover:text-foreground'
+                                }`}
+                            >
+                                <MessageSquare size={14} aria-hidden="true" />
+                                Sem resposta ({pendingCounts?.occurrences ?? 0})
+                            </button>
+                        )}
                     </div>
 
                     <div className="relative">
@@ -756,7 +796,14 @@ export function TicketsInbox() {
                     {loadError && !list ? null : !list ? (
                         <p className="p-4 md:p-6 text-sm text-muted-foreground">Carregando...</p>
                     ) : items.length === 0 ? (
-                        <EmptyState className="py-12" message="Nenhuma ocorrência encontrada." />
+                        <EmptyState
+                            className="py-12"
+                            message={
+                                unansweredOnly && !search && !hasExtraFilters
+                                    ? 'Nenhuma ocorrência aberta sem resposta.'
+                                    : 'Nenhuma ocorrência encontrada.'
+                            }
+                        />
                     ) : (
                         items.map((occ) => {
                             const overdue = isOverdue(occ, now);

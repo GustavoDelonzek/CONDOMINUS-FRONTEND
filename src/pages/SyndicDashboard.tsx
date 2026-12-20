@@ -16,6 +16,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useCondo } from '../contexts/CondoContext';
 import { isWhatsAppDropped, useWhatsAppConnection } from '../contexts/WhatsAppConnectionContext';
 import { useDashboardSummary } from '../contexts/DashboardSummaryContext';
+import { UNANSWERED_INBOX_QUERY } from '../lib/inboxLinks';
 import { formatAge, formatDateTime, formatDuration, toLocalDateString } from '../lib/format';
 import { useNow } from '../hooks/useDebouncedValue';
 import type { DashboardSummary, DashboardWhatsApp, PendingOccurrence, PendingReservation } from '../services/dashboardService';
@@ -224,7 +225,7 @@ function Attention({ summary, whatsapp, now }: { summary: DashboardSummary; what
                             title="Ocorrências abertas sem resposta"
                             total={occurrences.total}
                             shown={occurrences.items.length}
-                            allTo="/syndic/tickets"
+                            allTo={`/syndic/tickets?${UNANSWERED_INBOX_QUERY}`}
                         >
                             {occurrences.items.map((item) => (
                                 <OccurrenceItem key={item.id} item={item} now={now} />

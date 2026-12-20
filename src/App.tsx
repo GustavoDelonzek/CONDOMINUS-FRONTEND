@@ -78,13 +78,14 @@ function SyndicLayout() {
   const location = useLocation();
   const activeItem = location.pathname.split('/').pop() || 'dashboard';
 
-  const handleNavigate = (id: string) => {
+  const handleNavigate = (id: string, query?: string) => {
     if (id === 'dashboard') navigate('/syndic/dashboard');
     if (id === 'residents') navigate('/syndic/residents');
     if (id === 'blocks') navigate('/syndic/blocks');
     if (id === 'common-areas') navigate('/syndic/common-areas');
     if (id === 'units') navigate('/syndic/units');
-    if (id === 'tickets') navigate('/syndic/tickets');
+    // A pending badge opens the inbox on "Sem resposta" (FRONT #30).
+    if (id === 'tickets') navigate(query ? `/syndic/tickets?${query}` : '/syndic/tickets');
     if (id === 'reservations') navigate('/syndic/reservations');
     if (id === 'whatsapp') navigate('/syndic/whatsapp');
   };

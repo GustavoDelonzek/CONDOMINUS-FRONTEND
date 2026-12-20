@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Home, Users, Wrench, Calendar, Layers, MapPin, DoorOpen, MessageCircle, MoreHorizontal, X } from 'lucide-react';
 import { usePendingCounts, type PendingCounts } from '../../contexts/DashboardSummaryContext';
+import { UNANSWERED_INBOX_QUERY } from '../../lib/inboxLinks';
 
 interface SyndicSidebarProps {
   activeItem: string;
-  onNavigate?: (id: string) => void;
+  /** query: search string of the page (without "?"), e.g. the inbox filter of a badge. */
+  onNavigate?: (id: string, query?: string) => void;
 }
 
 const menuItems = [
@@ -23,9 +25,17 @@ const MOBILE_BAR_IDS = ['dashboard', 'tickets', 'reservations'];
 const mobileBarItems = menuItems.filter((item) => MOBILE_BAR_IDS.includes(item.id));
 const moreItems = menuItems.filter((item) => !MOBILE_BAR_IDS.includes(item.id));
 
-/** Menu items that show how many items wait for the syndic (FRONT #24). */
-const PENDING_BY_ITEM: Record<string, { key: keyof PendingCounts; noun: [string, string] }> = {
-  tickets: { key: 'occurrences', noun: ['ocorrência sem resposta', 'ocorrências sem resposta'] },
+/**
+ * Menu items that show how many items wait for the syndic (FRONT #24). With
+ * a count, the item opens the list of exactly those items (query, FRONT #30):
+ * the reservations open on "Pendentes" already.
+ */
+const PENDING_BY_ITEM: Record<string, { key: keyof PendingCounts; noun: [string, string]; query?: string }> = {
+  tickets: {
+    key: 'occurrences',
+    noun: ['ocorrência aberta sem resposta', 'ocorrências abertas sem resposta'],
+    query: UNANSWERED_INBOX_QUERY,
+  },
   reservations: { key: 'reservations', noun: ['reserva pendente', 'reservas pendentes'] },
 };
 
@@ -34,7 +44,7 @@ function pendingOf(id: string, counts: PendingCounts | null) {
   if (!entry || !counts) return null;
   const count = counts[entry.key];
   if (count <= 0) return null;
-  return { count, description: `${count} ${entry.noun[count === 1 ? 0 : 1]}` };
+  return { count, description: `${count} ${entry.noun[count === 1 ? 0 : 1]}`, query: entry.query };
 }
 
 function badgeText(count: number) {
@@ -42,10 +52,11 @@ function badgeText(count: number) {
 }
 
 /** Small counter on the corner of a menu icon; the count is read out by the button's label. */
-function PendingBadge({ count, className = '' }: { count: number; className?: string }) {
+function PendingBadge({ count, title, className = '' }: { count: number; title: string; className?: string }) {
   return (
     <span
       aria-hidden="true"
+      title={title}
       className={`absolute -top-1.5 -right-2 min-w-4 h-4 px-1 rounded-full bg-destructive text-white text-[10px] font-bold leading-4 text-center tabular-nums ${className}`}
     >
       {badgeText(count)}
@@ -180,7 +191,7 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
                 type="button"
                 aria-label={pending ? `${item.label}, ${pending.description}` : item.label}
                 aria-current={isActive ? 'page' : undefined}
-                onClick={() => onNavigate?.(item.id)}
+                onClick={() => onNavigate?.(item.id, pending?.query)}
                 className={`
                 relative w-11 lg:w-full h-11 rounded-lg flex items-center justify-center lg:justify-start lg:gap-3 lg:px-3 cursor-pointer
                 transition-colors duration-150 group
@@ -192,7 +203,7 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
               >
                 <span className="relative flex shrink-0">
                   <Icon size={20} strokeWidth={isActive ? 2.5 : 1.75} aria-hidden="true" />
-                  {pending && <PendingBadge count={pending.count} className="lg:hidden" />}
+                  {pending && <PendingBadge count={pending.count} title={pending.description} className="lg:hidden" />}
                 </span>
 
                 <span className={`hidden lg:inline flex-1 text-left text-sm truncate ${isActive ? 'font-bold' : 'font-medium'}`}>
@@ -202,6 +213,7 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
                 {pending && (
                   <span
                     aria-hidden="true"
+                    title={pending.description}
                     className="hidden lg:inline-block min-w-5 h-5 px-1.5 rounded-full bg-destructive text-white text-xs font-bold leading-5 text-center tabular-nums"
                   >
                     {badgeText(pending.count)}
@@ -240,14 +252,14 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
               type="button"
               aria-label={pending ? `${item.label}, ${pending.description}` : undefined}
               aria-current={isActive ? 'page' : undefined}
-              onClick={() => onNavigate?.(item.id)}
+              onClick={() => onNavigate?.(item.id, pending?.query)}
               className={`relative flex flex-col items-center justify-center gap-1 flex-1 min-w-0 cursor-pointer rounded-lg transition-colors duration-150 ${
                 isActive ? 'text-sidebar-active-fg' : 'text-sidebar-icon'
               }`}
             >
               <span className="relative flex">
                 <Icon size={22} strokeWidth={isActive ? 2.5 : 1.75} aria-hidden="true" />
-                {pending && <PendingBadge count={pending.count} />}
+                {pending && <PendingBadge count={pending.count} title={pending.description} />}
               </span>
               <span className={`text-xs leading-none truncate max-w-full ${isActive ? 'font-bold' : 'font-medium'}`}>
                 {item.label}
