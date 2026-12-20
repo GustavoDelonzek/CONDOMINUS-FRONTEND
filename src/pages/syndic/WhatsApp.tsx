@@ -9,6 +9,7 @@ import * as membershipService from '../../services/membershipService';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import type { BackendMessageLog, WhatsAppInstanceStatusResponse } from '../../services/whatsappService';
 import { formatDate, formatDateTime } from '../../lib/format';
+import { WhatsAppText } from '../../components/ui/WhatsAppPreview';
 
 /**
  * What the screen shows (FRONT #22). "open" only when the provider confirmed
@@ -336,7 +337,9 @@ function WhatsAppPage() {
                                                         {formatDate(msg.created_at)}
                                                     </span>
                                                 </div>
-                                                <p className="text-sm text-foreground whitespace-pre-line break-words">{msg.content}</p>
+                                                <p className="text-sm text-foreground whitespace-pre-line break-words">
+                                                    <WhatsAppText text={msg.content} />
+                                                </p>
                                             </div>
                                         </div>
                                     ))
