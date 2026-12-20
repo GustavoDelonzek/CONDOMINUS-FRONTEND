@@ -26,6 +26,7 @@ import { RequireAuth, RequireAdminAccess, RequireSyndicAccess } from './routes/g
 import { useAuth } from './contexts/AuthContext';
 import { useCondo } from './contexts/CondoContext';
 import { FullScreenLoading } from './components/ui/FullScreenLoading';
+import { NotFoundPage } from './components/ui/NotFoundPage';
 import { ROLE_LABELS, destinationForRole, hasAdminAccess } from './lib/roles';
 
 function AdminLayout() {
@@ -77,7 +78,8 @@ function AdminLayout() {
             <Route path="documents" element={<Documents />} />
             <Route path="billing" element={<Billing />} />
             <Route path="settings" element={<Settings />} />
-            <Route path="*" element={<Navigate to="dashboard" replace />} />
+            <Route index element={<Navigate to="/admin/dashboard" replace />} />
+            <Route path="*" element={<NotFoundPage homePath="/admin/dashboard" />} />
           </Routes>
         </div>
       </main>
@@ -123,7 +125,8 @@ function SyndicLayout() {
             <Route path="tickets" element={<TicketsInbox />} />
             <Route path="reservations" element={<Reservations />} />
             <Route path="whatsapp" element={<WhatsApp />} />
-            <Route path="*" element={<Navigate to="dashboard" replace />} />
+            <Route index element={<Navigate to="/syndic/dashboard" replace />} />
+            <Route path="*" element={<NotFoundPage homePath="/syndic/dashboard" />} />
           </Routes>
         </div>
       </main>
@@ -184,6 +187,7 @@ function App() {
         }
       />
       <Route path="/" element={<RootRedirect />} />
+      <Route path="*" element={<NotFoundPage homePath="/" fullScreen />} />
     </Routes>
   );
 }
