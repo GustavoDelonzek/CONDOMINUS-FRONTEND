@@ -5,7 +5,7 @@ export function Settings() {
   return (
     <PlaceholderPage
       icon={SettingsIcon}
-      title="Settings"
+      title="Configurações"
       description="Configurações gerais da conta e da plataforma."
     />
   );

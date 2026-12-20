@@ -6,12 +6,12 @@ interface SidebarProps {
 }
 
 const menuItems = [
-  { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { id: 'condos', icon: Building2, label: 'Condominiums' },
-  { id: 'users', icon: Users, label: 'Users' },
-  { id: 'documents', icon: FileText, label: 'Documents' },
-  { id: 'billing', icon: CreditCard, label: 'Billing' },
-  { id: 'settings', icon: Settings, label: 'Settings' },
+  { id: 'dashboard', icon: LayoutDashboard, label: 'Painel' },
+  { id: 'condos', icon: Building2, label: 'Condomínios' },
+  { id: 'users', icon: Users, label: 'Usuários' },
+  { id: 'documents', icon: FileText, label: 'Documentos' },
+  { id: 'billing', icon: CreditCard, label: 'Cobrança' },
+  { id: 'settings', icon: Settings, label: 'Configurações' },
 ];
 
 export function Sidebar({ activeItem, onNavigate }: SidebarProps) {

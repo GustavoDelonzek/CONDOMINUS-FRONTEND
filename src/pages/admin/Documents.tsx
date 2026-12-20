@@ -5,7 +5,7 @@ export function Documents() {
   return (
     <PlaceholderPage
       icon={FileText}
-      title="Documents"
+      title="Documentos"
       description="Central de documentos e contratos das administradoras."
     />
   );

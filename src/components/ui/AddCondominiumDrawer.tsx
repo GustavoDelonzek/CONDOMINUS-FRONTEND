@@ -125,7 +125,7 @@ export function AddCondominiumDrawer({ open, onClose, onSubmit }: AddCondominium
                     <Field label="Condominium Name">
                         <input
                             type="text"
-                            placeholder="e.g. Ocean View Towers"
+                            placeholder="ex.: Residencial das Flores"
                             value={form.name}
                             onChange={(e) => handleChange('name', e.target.value)}
                             className={inputClass}

@@ -15,7 +15,6 @@ import { Residents } from './pages/syndic/Residents';
 import { Blocks } from './pages/syndic/Blocks';
 import { CommonAreas } from './pages/syndic/CommonAreas';
 import { Units } from './pages/syndic/Units';
-import { FinancialTransparency } from './pages/syndic/FinancialTransparency';
 import { TicketsInbox } from './pages/syndic/TicketsInbox';
 import { Reservations } from './pages/syndic/Reservations';
 import { WhatsApp } from './pages/syndic/WhatsApp';
@@ -48,12 +47,12 @@ function AdminLayout() {
   };
 
   const adminPageTitles: Record<string, string> = {
-    dashboard: 'Dashboard',
-    condos: 'Condominiums',
-    users: 'Users',
-    documents: 'Documents',
-    billing: 'Billing',
-    settings: 'Settings',
+    dashboard: 'Painel',
+    condos: 'Condomínios',
+    users: 'Usuários',
+    documents: 'Documentos',
+    billing: 'Cobrança',
+    settings: 'Configurações',
   };
 
   return (
@@ -61,7 +60,7 @@ function AdminLayout() {
       <Sidebar activeItem={activeItem} onNavigate={handleNavigate} />
       <main className="flex-1 flex flex-col overflow-hidden">
         <Header
-          title={adminPageTitles[activeItem] ?? 'Dashboard'}
+          title={adminPageTitles[activeItem] ?? 'Painel'}
           userName={user?.name}
           userRole={ROLE_LABELS.super_admin}
           userInitials={user?.initials}
@@ -96,7 +95,6 @@ function SyndicLayout() {
     if (id === 'blocks') navigate('/syndic/blocks');
     if (id === 'common-areas') navigate('/syndic/common-areas');
     if (id === 'units') navigate('/syndic/units');
-    if (id === 'financial') navigate('/syndic/financial');
     if (id === 'tickets') navigate('/syndic/tickets');
     if (id === 'reservations') navigate('/syndic/reservations');
     if (id === 'whatsapp') navigate('/syndic/whatsapp');
@@ -119,7 +117,6 @@ function SyndicLayout() {
             <Route path="blocks" element={<Blocks />} />
             <Route path="common-areas" element={<CommonAreas />} />
             <Route path="units" element={<Units />} />
-            <Route path="financial" element={<FinancialTransparency />} />
             <Route path="tickets" element={<TicketsInbox />} />
             <Route path="reservations" element={<Reservations />} />
             <Route path="whatsapp" element={<WhatsApp />} />
