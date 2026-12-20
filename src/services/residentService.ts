@@ -211,10 +211,12 @@ export async function listAllResidents(
  * brings only the masked number and the user/unit ids, so the link is found
  * among the residents of that unit (the active one first) and its detail,
  * which carries the full number for the syndic, is read. Null when the
- * person has no link to that unit any more or no phone.
+ * person has no link to that unit any more or no phone. Without a unit the
+ * occurrence came from the porter (#90): their porter link is read instead.
  */
-export async function findResidentPhone(condominiumId: string, unitId: string, userId: string) {
-  const links = (await listAllResidents(condominiumId, { unitId, role: 'resident' })).filter(
+export async function findResidentPhone(condominiumId: string, unitId: string | null, userId: string) {
+  const filters: Omit<ListResidentsParams, 'page' | 'perPage'> = unitId ? { unitId, role: 'resident' } : { role: 'porter' };
+  const links = (await listAllResidents(condominiumId, filters)).filter(
     (r) => r.user_id === userId,
   );
   const link = links.find((r) => r.status === 'active') ?? links[0];

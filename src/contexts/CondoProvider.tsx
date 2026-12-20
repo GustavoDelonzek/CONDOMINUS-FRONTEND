@@ -3,7 +3,7 @@ import { CondoContext } from './CondoContext';
 import { useAuth } from './AuthContext';
 import { setActiveCondoId as setApiClientCondoId } from '../services/apiClient';
 import { ACTIVE_CONDO_STORAGE_KEY } from '../lib/storageKeys';
-import { hasAdminAccess } from '../lib/roles';
+import { hasAdminAccess, panelMemberships, whatsAppOnlyMemberships } from '../lib/roles';
 
 export function CondoProvider({ children }: { children: ReactNode }) {
   const { user, memberships } = useAuth();
@@ -13,10 +13,19 @@ export function CondoProvider({ children }: { children: ReactNode }) {
 
   // A syndic of a single condominium has nothing to choose: it is used without
   // going through the selection screen (FRONT #26). A platform admin always
-  // chooses, since the admin panel is also an option.
+  // chooses, since the admin panel is also an option. A syndic who is also a
+  // resident of that same condominium still has a single option.
+  const panelOptions = panelMemberships(memberships);
   const onlyMembership =
-    memberships.length === 1 && memberships[0].role === 'syndic' && !hasAdminAccess(user) ? memberships[0] : null;
-  const activeMembership = memberships.find((m) => m.condominiumId === selectedCondoId) ?? onlyMembership;
+    panelOptions.length === 1 && whatsAppOnlyMemberships(memberships).length === 0 && !hasAdminAccess(user)
+      ? panelOptions[0]
+      : null;
+  // A syndic who is also a resident of the condominium enters as syndic,
+  // as the backend does (CONDOMINUS#90).
+  const activeMembership =
+    panelOptions.find((m) => m.condominiumId === selectedCondoId) ??
+    memberships.find((m) => m.condominiumId === selectedCondoId) ??
+    onlyMembership;
   const activeCondoId = activeMembership?.condominiumId ?? null;
 
   useEffect(() => {

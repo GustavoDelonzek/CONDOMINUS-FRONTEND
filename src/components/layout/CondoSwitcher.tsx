@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { Building2, Check, ChevronDown } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCondo } from '../../contexts/CondoContext';
-import { ROLE_LABELS, destinationForRole } from '../../lib/roles';
+import { ROLE_LABELS, destinationForRole, panelMemberships } from '../../lib/roles';
 
 export function CondoSwitcher() {
-  const { memberships } = useAuth();
+  const { memberships: allMemberships } = useAuth();
+  // Only the condominiums that open the panel (CONDOMINUS#90).
+  const memberships = panelMemberships(allMemberships);
   const { activeCondoId, activeMembership, setActiveCondoId } = useCondo();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -66,7 +68,7 @@ export function CondoSwitcher() {
             const selected = m.condominiumId === activeCondoId;
             return (
               <button
-                key={m.condominiumId}
+                key={m.id}
                 type="button"
                 onClick={() => handleSelect(m.condominiumId)}
                 aria-current={selected ? 'true' : undefined}

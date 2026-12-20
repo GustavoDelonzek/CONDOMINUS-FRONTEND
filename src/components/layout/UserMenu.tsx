@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, LogOut } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCondo } from '../../contexts/CondoContext';
-import { ROLE_LABELS, hasAdminAccess } from '../../lib/roles';
+import { ROLE_LABELS, hasAdminAccess, panelMemberships } from '../../lib/roles';
 
 /** Menu of the logged user: who is in, switch condominium and log out (FRONT #26). */
 export function UserMenu() {
@@ -28,8 +28,9 @@ export function UserMenu() {
 
   if (!user) return null;
 
-  // With a single condominium there is nothing to switch to (the selection is skipped).
-  const canSwitch = memberships.length > 1 || hasAdminAccess(user);
+  // With a single condominium that opens the panel there is nothing to switch to
+  // (the selection is skipped); links without panel access do not count (#90).
+  const canSwitch = panelMemberships(memberships).length > 1 || hasAdminAccess(user);
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape' && open) {

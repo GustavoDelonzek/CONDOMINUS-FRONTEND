@@ -146,6 +146,8 @@ function InfoCard({ icon, label, value }: { icon: React.ReactNode; label: string
 }
 
 function unitLabel(occ: BackendOccurrence) {
+    // No unit: registered by the porter (CONDOMINUS#90).
+    if (!occ.unit_id) return 'Portaria';
     if (!occ.unit) return '—';
     const block = occ.unit.block?.name ? `${occ.unit.block.name} · ` : '';
     return `${block}Apt ${occ.unit.number}`;
@@ -564,7 +566,7 @@ export function TicketsInbox() {
         effectiveMode === 'public_reply' && replyStatus && replyStatusChoices.includes(replyStatus) ? replyStatus : null;
     const canSend = !!composerText.trim() || !!nextStatus;
     const currentPhoneReveal = phoneReveal?.id === selectedId ? phoneReveal : null;
-    const canRevealPhone = !!selected?.user && !!selected.unit_id;
+    const canRevealPhone = !!selected?.user;
 
     function changeFilter<T>(setter: (value: T) => void) {
         return (value: T) => {
@@ -658,13 +660,13 @@ export function TicketsInbox() {
     }
 
     async function revealPhone() {
-        if (!activeCondoId || !selected?.user || !selected.unit_id) return;
+        if (!activeCondoId || !selected?.user) return;
         const forId = selected.id;
         setPhoneReveal({ id: forId, state: 'loading' });
         try {
             // libphonenumber-js is loaded only here, out of the inbox bundle.
             const [phone, { formatPhone }] = await Promise.all([
-                findResidentPhone(activeCondoId, selected.unit_id, selected.user.id),
+                findResidentPhone(activeCondoId, selected.unit_id ?? null, selected.user.id),
                 import('../../lib/phone'),
             ]);
             if (selectedIdRef.current !== forId) return;
@@ -1034,7 +1036,7 @@ export function TicketsInbox() {
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                                     <InfoCard icon={<Tag size={22} strokeWidth={1.5} />} label="Categoria" value={selected.category_label} />
-                                    <InfoCard icon={<MapPin size={22} strokeWidth={1.5} />} label="Unidade" value={unitLabel(selected)} />
+                                    <InfoCard icon={<MapPin size={22} strokeWidth={1.5} />} label={selected.unit_id ? 'Unidade' : 'Origem'} value={unitLabel(selected)} />
                                 </div>
 
                                 <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
@@ -1149,6 +1151,11 @@ export function TicketsInbox() {
                                 <section className="lg:hidden mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm space-y-3">
                                     <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Solicitante</h3>
                                     <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
+                                    {(selected.unit || !selected.unit_id) && (
+                                        <span className="inline-block px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                            {unitLabel(selected)}
+                                        </span>
+                                    )}
                                     {selected.user?.phone_masked && (
                                         <RequesterPhone
                                             masked={selected.user.phone_masked}
@@ -1231,7 +1238,7 @@ export function TicketsInbox() {
                             />
                             <div>
                                 <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
-                                {selected.unit && (
+                                {(selected.unit || !selected.unit_id) && (
                                     <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
                                         {unitLabel(selected)}
                                     </span>
