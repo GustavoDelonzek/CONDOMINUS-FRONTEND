@@ -122,9 +122,10 @@ O mapa enum → `{ label, tone }` fica **só** em `src/lib/status.ts`.
 
 ### 3.5 Gráficos
 
-Série principal em `--primary`. Categorias em `--chart-1` a `--chart-5` (paleta validada para
-daltonismo, definida na issue de tokens). Os gráficos leem os tokens via `var(--…)`, nunca hex no
-JSX.
+Série principal em `--primary`. Categorias em `--chart-1` a `--chart-5`: `--chart-1` é a própria
+`--primary` e as demais vêm da paleta Okabe-Ito, segura para daltonismo (`#E69F00`, `#009E73`,
+`#CC79A7`, `#56B4E9`). Eixos usam `--muted-foreground` e a grade usa `--border`. Os gráficos leem os
+tokens via `var(--…)`, nunca hex no JSX.
 
 ### 3.6 Exceções permitidas
 

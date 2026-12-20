@@ -107,11 +107,11 @@ function PendingGroup({
     return (
         <div className="border border-border rounded-xl overflow-hidden">
             <div className="flex items-center justify-between gap-3 px-4 py-3 bg-accent/40 border-b border-border">
-                <h4 className="flex items-center gap-2 text-sm font-bold text-foreground">
+                <h3 className="flex items-center gap-2 text-body-sm font-semibold text-foreground">
                     {icon}
                     {title}
                     <span className="text-xs font-bold text-brand bg-brand/10 px-2 py-0.5 rounded-full">{total}</span>
-                </h4>
+                </h3>
                 {total > shown && (
                     <Link to={allTo} className="text-xs font-semibold text-brand hover:underline shrink-0">
                         Ver todas
@@ -217,8 +217,8 @@ function Attention({
     const nothingPending = occurrences.total === 0 && reservations.total === 0 && !whatsappDown;
 
     return (
-        <section className="bg-card border border-border rounded-2xl p-4 md:p-6 shadow-sm flex flex-col gap-4">
-            <h3 className="text-lg font-bold text-foreground">Precisa da sua atenção</h3>
+        <section className="bg-card border border-border rounded-xl p-4 md:p-6 shadow-sm flex flex-col gap-4">
+            <h2 className="text-h2 text-foreground">Precisa da sua atenção</h2>
 
             {nothingPending ? (
                 <div className="flex flex-col items-center text-center gap-2 py-8">
@@ -325,7 +325,7 @@ export function SyndicDashboard() {
         <div className="flex flex-col gap-6 p-4 md:p-6 w-full">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
-                    <h2 className="text-2xl font-bold text-foreground">{firstName ? `Olá, ${firstName}` : 'Olá'}</h2>
+                    <h1 className="text-h1 text-foreground">{firstName ? `Olá, ${firstName}` : 'Olá'}</h1>
                     {activeMembership && <p className="text-muted-foreground mt-1">{activeMembership.condominiumName}</p>}
                 </div>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -344,7 +344,7 @@ export function SyndicDashboard() {
             {error && <ErrorState message={error} onRetry={refresh} />}
 
             {!shown && !error && (
-                <div className="bg-card border border-border rounded-2xl p-6 shadow-sm flex items-center gap-3 text-sm text-muted-foreground">
+                <div className="bg-card border border-border rounded-xl p-6 shadow-sm flex items-center gap-3 text-sm text-muted-foreground">
                     <MessageCircle size={18} className="animate-pulse" />
                     Carregando o resumo do condomínio...
                 </div>

@@ -61,7 +61,7 @@ export function CondominiumTable({
 
             <div className="hidden md:grid grid-cols-[2fr_2fr_1fr_auto] px-6 py-3 bg-accent/40 border-b border-border">
                 {['Condomínio', 'Endereço', 'Criado em', 'Ações'].map((col) => (
-                    <span key={col} className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span key={col} className="text-overline text-muted-foreground">
                         {col}
                     </span>
                 ))}

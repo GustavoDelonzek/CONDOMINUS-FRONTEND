@@ -57,7 +57,7 @@ export function Login() {
         <div className="w-full">
           <div className="flex flex-col items-center mb-8">
             <img src="/logo.png" alt="Condominus" className="w-14 h-14 object-contain mb-4" />
-            <h1 className="text-2xl font-bold text-foreground text-center">Entrar no Condominus</h1>
+            <h1 className="text-h1 text-foreground text-center">Entrar no Condominus</h1>
             <p className="text-sm text-muted-foreground mt-1 text-center">
               Gerencie condomínios, moradores e ocorrências em um só lugar.
             </p>
@@ -72,7 +72,7 @@ export function Login() {
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="bg-card border border-border rounded-2xl shadow-sm p-6 md:p-8 flex flex-col gap-5"
+            className="bg-card border border-border rounded-xl shadow-sm p-6 md:p-8 flex flex-col gap-5"
           >
             <div className="flex flex-col gap-1.5">
               <label htmlFor="email" className="text-sm font-medium text-foreground">

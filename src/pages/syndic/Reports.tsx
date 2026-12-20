@@ -35,9 +35,10 @@ interface Period {
 }
 
 /** One series, so one color: the brand blue (identity comes from the axis labels). */
-const BAR_COLOR = '#3157F2';
-const AXIS_COLOR = '#717182';
-const GRID_COLOR = 'rgba(0, 0, 0, 0.08)';
+// Cores dos gráficos vêm dos tokens (design-system.md §3.5).
+const BAR_COLOR = 'var(--chart-1)';
+const AXIS_COLOR = 'var(--muted-foreground)';
+const GRID_COLOR = 'var(--border)';
 /** Width of the charts on paper: the screen width would overflow an A4 page. */
 const PRINT_CHART_WIDTH = 640;
 
@@ -152,7 +153,7 @@ function BarsCard({
                 formatter={(value) => [String(value), 'Ocorrências']}
             />
             <Bar dataKey="value" fill={BAR_COLOR} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={!printing}>
-                <LabelList dataKey="value" position="right" fill="#030213" fontSize={12} />
+                <LabelList dataKey="value" position="right" fill="var(--foreground)" fontSize={12} />
             </Bar>
         </BarChart>
     );
@@ -162,7 +163,7 @@ function BarsCard({
     return (
         <section className="relative bg-card border border-border rounded-xl p-5 shadow-sm flex flex-col gap-3 min-w-0 break-inside-avoid print:shadow-none">
             <div>
-                <h3 className="text-base font-bold text-foreground">{title}</h3>
+                <h2 className="text-h3 text-foreground">{title}</h2>
                 <p className="text-xs text-muted-foreground">{caption}</p>
             </div>
             <div aria-hidden="true">{chart}</div>
@@ -248,7 +249,7 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
             )}
 
             <section className="text-xs text-muted-foreground flex flex-col gap-1 break-inside-avoid">
-                <h3 className="font-semibold text-foreground">Como os números são calculados</h3>
+                <h2 className="text-caption font-semibold text-foreground">Como os números são calculados</h2>
                 <p>Ocorrências registradas: criadas no período, com o status de hoje.</p>
                 <p>1ª resposta: tempo entre a abertura e a primeira resposta ao morador, das ocorrências respondidas pela primeira vez no período.</p>
                 <p>Resolução: tempo entre a abertura e a resolução, das ocorrências resolvidas no período. Reabertas e encerradas sem resolver não contam.</p>
@@ -340,7 +341,7 @@ export function Reports() {
         <div className="report-page p-4 md:p-8 flex flex-col gap-6 max-w-6xl print:p-0 print:max-w-none print:gap-4">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div>
-                    <h2 className="text-xl font-bold text-foreground">Relatório de ocorrências</h2>
+                    <h1 className="text-h1 text-foreground">Relatório de ocorrências</h1>
                     {/* On paper, which condominium and when: it goes to the assembly. */}
                     <p className="hidden print:block text-sm text-foreground">{activeMembership?.condominiumName}</p>
                     {report && (

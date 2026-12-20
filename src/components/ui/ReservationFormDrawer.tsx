@@ -269,7 +269,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                 <div className="flex items-center justify-between gap-3 p-3 bg-accent/40 border border-border rounded-lg">
                                     <div className="min-w-0">
                                         <p className="text-sm font-semibold text-foreground truncate">{resident.full_name}</p>
-                                        <p className="text-[11px] text-muted-foreground">{residentUnitLabel(resident)}</p>
+                                        <p className="text-caption text-muted-foreground">{residentUnitLabel(resident)}</p>
                                     </div>
                                     <button
                                         type="button"
@@ -328,11 +328,11 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                                         className="w-full text-left px-3 py-2.5 hover:bg-accent/50 transition-colors cursor-pointer"
                                                     >
                                                         <p className="text-sm font-medium text-foreground truncate">{r.full_name}</p>
-                                                        <p className="text-[11px] text-muted-foreground">{residentUnitLabel(r)}</p>
+                                                        <p className="text-caption text-muted-foreground">{residentUnitLabel(r)}</p>
                                                     </button>
                                                 ))}
                                                 {currentResults.hasMore && (
-                                                    <p className="px-3 py-2.5 text-[11px] text-muted-foreground">
+                                                    <p className="px-3 py-2.5 text-caption text-muted-foreground">
                                                         Refine a busca para ver mais.
                                                     </p>
                                                 )}
@@ -359,10 +359,10 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                     </option>
                                 ))}
                             </select>
-                            {errors.areaId && <p className="text-[11px] text-destructive">{errors.areaId.message}</p>}
-                            {areasError && <p className="text-[11px] text-destructive">{areasError}</p>}
+                            {errors.areaId && <p className="text-caption text-destructive">{errors.areaId.message}</p>}
+                            {areasError && <p className="text-caption text-destructive">{areasError}</p>}
                             {areas?.length === 0 && (
-                                <p className="text-[11px] text-muted-foreground">
+                                <p className="text-caption text-muted-foreground">
                                     Nenhuma área ativa. Cadastre em Áreas Comuns.
                                 </p>
                             )}
@@ -456,7 +456,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                 placeholder="Ex.: Aniversário, cerca de 30 convidados."
                                 className={`${inputClass} h-24 resize-none`}
                             />
-                            {errors.notes && <p className="text-[11px] text-destructive">{errors.notes.message}</p>}
+                            {errors.notes && <p className="text-caption text-destructive">{errors.notes.message}</p>}
                         </Section>
 
                         {submitError && (

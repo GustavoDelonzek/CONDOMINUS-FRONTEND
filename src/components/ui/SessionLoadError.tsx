@@ -22,11 +22,11 @@ export function SessionLoadError({ message, onRetry, onLogout }: SessionLoadErro
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center gap-4 bg-background font-sans">
-      <div className="w-16 h-16 rounded-2xl bg-brand/10 text-brand flex items-center justify-center">
+      <div className="w-16 h-16 rounded-xl bg-brand/10 text-brand flex items-center justify-center">
         <CloudOff size={32} />
       </div>
       <div>
-        <h2 className="text-xl font-bold text-foreground">Não foi possível carregar o painel</h2>
+        <h1 className="text-h1 text-foreground">Não foi possível carregar o painel</h1>
         <p className="text-muted-foreground mt-1 max-w-sm">{message}</p>
       </div>
       <div className="flex items-center gap-3">

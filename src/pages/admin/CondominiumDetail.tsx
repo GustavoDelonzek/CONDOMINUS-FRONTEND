@@ -121,7 +121,7 @@ export function CondominiumDetail() {
                     <div className="bg-card border border-border rounded-xl shadow-sm p-6 flex flex-col sm:flex-row sm:items-center gap-4">
                         <InitialsAvatar initials={initialsFor(condominium.name)} color={colorFor(condominium.id)} size="md" />
                         <div className="min-w-0 flex-1">
-                            <h1 className="text-xl font-semibold text-foreground truncate">{condominium.name}</h1>
+                            <h1 className="text-h1 text-foreground truncate">{condominium.name}</h1>
                             <p className="text-sm text-muted-foreground truncate">{condominium.address_full}</p>
                             <p className="text-xs text-muted-foreground mt-1">
                                 Criado em {formatDate(condominium.created_at)} · Atualizado em{' '}

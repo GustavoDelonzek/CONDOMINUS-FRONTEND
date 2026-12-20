@@ -145,7 +145,7 @@ export function Blocks() {
     return (
         <div className="flex flex-col gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
             <div>
-                <h1 className="text-2xl font-bold text-foreground">Blocos</h1>
+                <h1 className="text-h1 text-foreground">Blocos</h1>
                 <p className="text-muted-foreground mt-0.5 text-sm">Gerencie os blocos deste condomínio.</p>
             </div>
 

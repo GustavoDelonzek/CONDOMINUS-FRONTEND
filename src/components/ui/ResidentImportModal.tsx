@@ -112,7 +112,7 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                     aria-labelledby="resident-import-title"
                     ref={dialogRef}
                     tabIndex={-1}
-                    className="outline-none pointer-events-auto bg-card border border-border rounded-2xl shadow-2xl w-full max-w-4xl max-h-full flex flex-col"
+                    className="outline-none pointer-events-auto bg-card border border-border rounded-xl shadow-2xl w-full max-w-4xl max-h-full flex flex-col"
                 >
                     <div className="flex items-start justify-between px-6 pt-6 pb-4 border-b border-border">
                         <div>
@@ -226,7 +226,7 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
 
                                 <div className="border border-border rounded-xl overflow-x-auto">
                                     <table className="w-full text-left text-xs">
-                                        <thead className="bg-accent/50 text-[11px] text-muted-foreground uppercase tracking-wider font-semibold border-b border-border">
+                                        <thead className="bg-accent/50 text-overline text-muted-foreground border-b border-border">
                                             <tr>
                                                 <th className="px-3 py-2">Linha</th>
                                                 <th className="px-3 py-2">Nome</th>

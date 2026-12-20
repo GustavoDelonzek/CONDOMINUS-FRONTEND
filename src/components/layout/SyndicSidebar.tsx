@@ -59,7 +59,7 @@ function PendingBadge({ count, title, className = '' }: { count: number; title: 
     <span
       aria-hidden="true"
       title={title}
-      className={`absolute -top-1.5 -right-2 min-w-4 h-4 px-1 rounded-full bg-destructive text-white text-[10px] font-bold leading-4 text-center tabular-nums ${className}`}
+      className={`absolute -top-1.5 -right-2 min-w-4 h-4 px-1 rounded-full bg-destructive text-white text-caption font-semibold leading-4 text-center tabular-nums ${className}`}
     >
       {badgeText(count)}
     </span>
@@ -104,7 +104,7 @@ function MoreSheet({ activeItem, onNavigate, onClose }: MoreSheetProps) {
   }
 
   return (
-    <div className="md:hidden fixed inset-0 z-[60]" onKeyDown={handleKeyDown}>
+    <div className="md:hidden fixed inset-0 z-popover" onKeyDown={handleKeyDown}>
       <div className="absolute inset-0 bg-black/40" aria-hidden="true" onClick={onClose} />
       <div
         ref={panelRef}
@@ -267,7 +267,7 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
                 {item.label}
               </span>
               {isActive && (
-                <span aria-hidden="true" className="absolute bottom-0 w-8 h-1 bg-brand rounded-t-full shadow-[0_-1px_4px_rgba(49,87,242,0.4)]" />
+                <span aria-hidden="true" className="absolute bottom-0 w-8 h-1 bg-brand rounded-t-full" />
               )}
             </button>
           );
@@ -286,7 +286,7 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
           <MoreHorizontal size={22} strokeWidth={moreIsActive ? 2.5 : 1.75} aria-hidden="true" />
           <span className={`text-xs leading-none ${moreIsActive ? 'font-bold' : 'font-medium'}`}>Mais</span>
           {moreIsActive && (
-            <span aria-hidden="true" className="absolute bottom-0 w-8 h-1 bg-brand rounded-t-full shadow-[0_-1px_4px_rgba(49,87,242,0.4)]" />
+            <span aria-hidden="true" className="absolute bottom-0 w-8 h-1 bg-brand rounded-t-full" />
           )}
         </button>
       </nav>

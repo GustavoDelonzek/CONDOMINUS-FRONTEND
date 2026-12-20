@@ -37,7 +37,7 @@ export function SyndicHeader({
 
     return (
         <header className="print:hidden px-4 md:px-8 py-2 flex items-center justify-between gap-3 border-b border-border bg-card shrink-0 sticky top-0 z-40">
-            <nav aria-label="Você está em" className="hidden sm:block text-sm font-medium text-muted-foreground">
+            <nav aria-label="Navegação estrutural" className="hidden sm:block text-sm font-medium text-muted-foreground">
                 Início <span aria-hidden="true" className="mx-2">/</span>{' '}
                 <span className="text-brand" aria-current="page">{title}</span>
             </nav>
@@ -48,7 +48,7 @@ export function SyndicHeader({
                     alt=""
                     className="w-8 h-8 object-contain shrink-0"
                 />
-                <h1 className="font-bold text-base text-foreground truncate">{title}</h1>
+                <p className="text-h3 text-foreground truncate">{title}</p>
             </div>
 
             <div className="flex items-center gap-2 md:gap-4 shrink-0">

@@ -276,10 +276,10 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                                         ))}
                                     </select>
                                     {blocksError && (
-                                        <p className="text-[11px] text-destructive">Não foi possível carregar os blocos.</p>
+                                        <p className="text-caption text-destructive">Não foi possível carregar os blocos.</p>
                                     )}
                                     {blocks && blocks.length === 0 && (
-                                        <p className="text-[11px] text-muted-foreground">Nenhum bloco cadastrado.</p>
+                                        <p className="text-caption text-muted-foreground">Nenhum bloco cadastrado.</p>
                                     )}
                                 </Field>
                             )}
@@ -287,7 +287,7 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                             <div className="flex flex-col gap-1.5">
                                 <p className="text-xs font-medium text-foreground">Prévia no WhatsApp</p>
                                 <WhatsAppPreview text={preview} />
-                                <p className="text-[11px] text-muted-foreground">
+                                <p className="text-caption text-muted-foreground">
                                     O pedido de confirmação ("Responda 1") só vai quando o bot pode esperar a resposta da pessoa.
                                 </p>
                             </div>
@@ -375,13 +375,13 @@ function Field({
                     {label}
                 </label>
                 {counter && (
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                    <span className="text-caption text-muted-foreground tabular-nums">
                         {counter}
                     </span>
                 )}
             </div>
             {children}
-            {error && <p className="text-[11px] text-destructive">{error}</p>}
+            {error && <p className="text-caption text-destructive">{error}</p>}
         </div>
     );
 }

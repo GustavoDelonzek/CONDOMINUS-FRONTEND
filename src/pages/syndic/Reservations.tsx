@@ -191,7 +191,7 @@ function buildTimeMarks(
 function StatusBadge({ status }: { status: ReservationStatus }) {
     return (
         <span
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${STATUS_STYLES[status]}`}
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-overline border ${STATUS_STYLES[status]}`}
         >
             <span className="w-1.5 h-1.5 rounded-full bg-current" />
             {STATUS_LABELS[status]}
@@ -548,7 +548,7 @@ export function Reservations() {
                 >
                     <div className="p-4 md:p-6 lg:max-xl:px-4 flex flex-col h-full overflow-hidden">
                         <div className="flex items-center justify-between gap-2 mb-6">
-                            <h3 className="font-bold text-xl text-foreground">Reservas</h3>
+                            <h1 className="text-h1 text-foreground">Reservas</h1>
                             <div className="flex items-center gap-4 lg:max-xl:gap-2">
                                 <button
                                     onClick={() => setCreating(true)}
@@ -702,20 +702,20 @@ export function Reservations() {
                                                 <span className="text-xs font-black text-foreground">{res.protocol}</span>
                                                 <StatusBadge status={res.status} />
                                             </span>
-                                            <span className="text-[11px] text-muted-foreground font-medium">
+                                            <span className="text-caption text-muted-foreground font-medium">
                                                 {formatDate(res.created_at)}
                                             </span>
                                         </span>
                                         <span className="block font-bold text-sm text-foreground mb-1 leading-tight">
                                             {res.common_area?.name ?? 'Área removida'}
                                         </span>
-                                        <span className="text-[11px] text-muted-foreground mb-4 line-clamp-2 leading-relaxed">
+                                        <span className="text-caption text-muted-foreground mb-4 line-clamp-2 leading-relaxed">
                                             {isBlockReservation(res)
                                                 ? `Área bloqueada: ${formatPeriod(res.start_time, res.end_time)}.`
                                                 : `Reserva solicitada por ${res.user?.full_name ?? 'morador'} para ${formatPeriod(res.start_time, res.end_time)}.`}
                                         </span>
                                         <span className="flex items-center justify-between">
-                                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-accent text-[10px] font-bold text-muted-foreground uppercase rounded">
+                                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-accent text-overline text-muted-foreground rounded">
                                                 {res.unit ? unitLabel(res.unit, unitBlocks) : isBlockReservation(res) ? 'Condomínio' : '—'}
                                             </span>
                                         </span>
@@ -751,9 +751,9 @@ export function Reservations() {
                                 <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row md:items-start justify-between mb-10 gap-6">
                                     <div className="min-w-0">
                                         <span className="block font-black text-foreground text-sm mb-2">{selectedRes.protocol}</span>
-                                        <h1 className="text-3xl font-black text-foreground mb-4 tracking-tight">
+                                        <h2 className="text-h2 text-foreground mb-4">
                                             {selectedRes.common_area?.name ?? 'Área removida'}
-                                        </h1>
+                                        </h2>
                                         <StatusBadge status={selectedRes.status} />
                                     </div>
 
@@ -809,10 +809,10 @@ export function Reservations() {
                                 {/* Notebooks (lg to 2xl): the requester column is hidden, so its data sits under the title. */}
                                 <section
                                     aria-label={isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
-                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-2xl px-6 py-4 shadow-sm"
+                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-xl px-6 py-4 shadow-sm"
                                 >
                                     <div className="min-w-0">
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                        <p className="text-overline text-muted-foreground mb-0.5">
                                             {isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
                                         </p>
                                         <p className="font-bold text-sm text-foreground">
@@ -820,7 +820,7 @@ export function Reservations() {
                                                 (isBlockReservation(selectedRes) ? 'Síndico' : 'Morador')}
                                         </p>
                                         {selectedRes.unit && (
-                                            <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                            <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-overline">
                                                 {unitLabel(selectedRes.unit, unitBlocks)}
                                                 {selectedRes.unit.floor ? ` · ${selectedRes.unit.floor}º andar` : ''}
                                             </span>
@@ -830,7 +830,7 @@ export function Reservations() {
                                         <div className="flex items-start gap-3 text-sm">
                                             <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
                                             <div>
-                                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                                <p className="text-overline text-muted-foreground mb-0.5">
                                                     Telefone
                                                 </p>
                                                 <p className="font-medium text-foreground">{selectedRes.user.phone_masked}</p>
@@ -845,7 +845,7 @@ export function Reservations() {
                                     <div className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {(selectedRes.decided_at || selectedRes.decision_reason) && (
                                             <div className="p-4 bg-accent/30 rounded-xl border border-border/50">
-                                                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
+                                                <p className="text-overline text-muted-foreground mb-1">
                                                     {isBlockReservation(selectedRes)
                                                         ? 'Bloqueio'
                                                         : selectedRes.status === 'denied'
@@ -864,7 +864,7 @@ export function Reservations() {
                                         )}
                                         {(selectedRes.canceled_at || selectedRes.cancel_reason) && (
                                             <div className="p-4 bg-accent/30 rounded-xl border border-border/50">
-                                                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
+                                                <p className="text-overline text-muted-foreground mb-1">
                                                     Cancelamento
                                                     {selectedRes.canceled_at ? ` em ${formatDateTime(selectedRes.canceled_at)}` : ''}
                                                 </p>
@@ -877,12 +877,12 @@ export function Reservations() {
                                 )}
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:max-xl:grid-cols-1 gap-6 mb-8">
-                                    <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 flex items-center gap-5 shadow-sm">
+                                    <div className="bg-background border-2 border-slate-100 rounded-xl p-6 flex items-center gap-5 shadow-sm">
                                         <div className="w-12 h-12 rounded-full bg-brand/5 text-brand flex items-center justify-center shrink-0">
                                             <CalendarIcon size={24} strokeWidth={1.5} />
                                         </div>
                                         <div>
-                                            <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-1">
+                                            <p className="text-overline text-muted-foreground mb-1">
                                                 Data
                                             </p>
                                             <p className="text-base font-bold text-foreground">
@@ -893,12 +893,12 @@ export function Reservations() {
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 flex items-center gap-5 shadow-sm">
+                                    <div className="bg-background border-2 border-slate-100 rounded-xl p-6 flex items-center gap-5 shadow-sm">
                                         <div className="w-12 h-12 rounded-full bg-brand/5 text-brand flex items-center justify-center shrink-0">
                                             <Clock size={24} strokeWidth={1.5} />
                                         </div>
                                         <div>
-                                            <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-1">
+                                            <p className="text-overline text-muted-foreground mb-1">
                                                 Horário
                                             </p>
                                             <p className="text-base font-bold text-foreground">
@@ -909,9 +909,9 @@ export function Reservations() {
                                 </div>
 
                                 <div className="flex flex-wrap gap-4 mb-12">
-                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-2xl p-6 text-center border border-slate-100">
+                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-xl p-6 text-center border border-slate-100">
                                         <Users size={18} className="text-brand mx-auto mb-2" />
-                                        <p className="text-[11px] text-muted-foreground mb-1 font-bold uppercase tracking-wider">
+                                        <p className="text-overline text-muted-foreground mb-1">
                                             Capacidade
                                         </p>
                                         <p className="text-xl font-bold text-foreground">
@@ -920,9 +920,9 @@ export function Reservations() {
                                                 : '—'}
                                         </p>
                                     </div>
-                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-2xl p-6 text-center border border-slate-100">
+                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-xl p-6 text-center border border-slate-100">
                                         <Tag size={18} className="text-brand mx-auto mb-2" />
-                                        <p className="text-[11px] text-muted-foreground mb-1 font-bold uppercase tracking-wider">
+                                        <p className="text-overline text-muted-foreground mb-1">
                                             Taxa de Uso
                                         </p>
                                         <p className="text-xl font-bold text-foreground">
@@ -931,9 +931,9 @@ export function Reservations() {
                                                 : 'Gratuito'}
                                         </p>
                                     </div>
-                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-2xl p-6 text-center border border-slate-100">
+                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-xl p-6 text-center border border-slate-100">
                                         <ShieldCheck size={18} className="text-brand mx-auto mb-2" />
-                                        <p className="text-[11px] text-muted-foreground mb-1 font-bold uppercase tracking-wider">
+                                        <p className="text-overline text-muted-foreground mb-1">
                                             Aprovação
                                         </p>
                                         <p className="text-xl font-bold text-foreground">
@@ -943,8 +943,8 @@ export function Reservations() {
                                 </div>
 
                                 {timelineRange && day && (
-                                    <div className="mb-12 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
-                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-6">
+                                    <div className="mb-12 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
+                                        <h3 className="text-overline text-muted-foreground mb-6">
                                             Disponibilidade do Dia ({formatDate(selectedRes.start_time)})
                                         </h3>
                                         {dayFailed && (
@@ -969,16 +969,16 @@ export function Reservations() {
                                             ))}
                                         </div>
                                         <div className="relative w-full h-4 mt-3">
-                                            <span className="absolute left-0 text-[11px] text-muted-foreground font-medium">
+                                            <span className="absolute left-0 text-caption text-muted-foreground font-medium">
                                                 {minutesToHM(timelineRange.opens)}
                                             </span>
-                                            <span className="absolute right-0 text-[11px] text-muted-foreground font-medium">
+                                            <span className="absolute right-0 text-caption text-muted-foreground font-medium">
                                                 {minutesToHM(timelineRange.closes)}
                                             </span>
                                             {timeMarks.map(({ minute, isSelected }) => (
                                                 <span
                                                     key={`label-${minute}`}
-                                                    className={`absolute -translate-x-1/2 text-[11px] font-medium whitespace-nowrap ${
+                                                    className={`absolute -translate-x-1/2 text-caption font-medium whitespace-nowrap ${
                                                         isSelected ? 'text-brand font-bold' : 'text-muted-foreground'
                                                     }`}
                                                     style={{ left: `${tickPercent(minute, timelineRange)}%` }}
@@ -992,7 +992,7 @@ export function Reservations() {
 
                                 {selectedRes.notes && (
                                     <div className="mb-12">
-                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-3">
+                                        <h3 className="text-overline text-muted-foreground mb-3">
                                             Observações
                                         </h3>
                                         <div className="p-4 bg-accent/30 rounded-xl italic text-sm text-foreground leading-relaxed border border-border/50">
@@ -1003,14 +1003,14 @@ export function Reservations() {
 
                                 {otherSameDay.length > 0 && (
                                     <>
-                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-6 flex items-center gap-2">
+                                        <h3 className="text-overline text-muted-foreground mb-6 flex items-center gap-2">
                                             <Clock size={14} /> Outras reservas no dia
                                         </h3>
                                         <div className="space-y-4">
                                             {otherSameDay.map((other) => (
                                                 <div
                                                     key={other.id}
-                                                    className="flex justify-between items-center p-5 border-2 border-slate-100 rounded-2xl bg-background shadow-sm"
+                                                    className="flex justify-between items-center p-5 border-2 border-slate-100 rounded-xl bg-background shadow-sm"
                                                 >
                                                     <div>
                                                         <h4 className="font-bold text-base text-foreground mb-1.5">
@@ -1018,7 +1018,7 @@ export function Reservations() {
                                                                 ? formatPeriod(other.start_time, other.end_time)
                                                                 : formatTimeRange(other.start_time, other.end_time)}
                                                         </h4>
-                                                        <p className="text-[13px] text-muted-foreground font-medium">
+                                                        <p className="text-body-sm text-muted-foreground font-medium">
                                                             {other.unit ? unitLabel(other.unit, unitBlocks) : '—'}
                                                         </p>
                                                     </div>
@@ -1043,7 +1043,7 @@ export function Reservations() {
                 {selectedRes && (
                     <div className="w-[300px] bg-card p-6 shrink-0 overflow-y-auto custom-scrollbar hidden 2xl:block border-l border-border">
                         <div className="space-y-6">
-                            <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-6">
+                            <h3 className="text-overline text-muted-foreground mb-6">
                                 {isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
                             </h3>
 
@@ -1061,7 +1061,7 @@ export function Reservations() {
                                             (isBlockReservation(selectedRes) ? 'Síndico' : 'Morador')}
                                     </p>
                                     {selectedRes.unit && (
-                                        <span className="inline-block px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                        <span className="inline-block px-2 py-0.5 bg-brand/10 text-brand rounded text-overline">
                                             {unitLabel(selectedRes.unit, unitBlocks)}
                                             {selectedRes.unit.floor ? ` · ${selectedRes.unit.floor}º andar` : ''}
                                         </span>
@@ -1073,7 +1073,7 @@ export function Reservations() {
                                 <div className="flex items-start gap-3 text-sm border-t border-border pt-4">
                                     <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
                                     <div>
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                        <p className="text-overline text-muted-foreground mb-0.5">
                                             Telefone
                                         </p>
                                         <p className="font-medium text-foreground">{selectedRes.user.phone_masked}</p>
@@ -1110,7 +1110,7 @@ export function Reservations() {
                                 e.preventDefault();
                                 void submitReasonPrompt();
                             }}
-                            className="pointer-events-auto bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-6 flex flex-col gap-4"
+                            className="pointer-events-auto bg-card border border-border rounded-xl shadow-2xl w-full max-w-md p-6 flex flex-col gap-4"
                         >
                             <div>
                                 <h2 id="reservation-reason-title" className="text-base font-semibold text-foreground">
@@ -1137,7 +1137,7 @@ export function Reservations() {
                                     className="w-full h-28 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
                                 />
                                 {!promptIsBlock && (
-                                    <p className="text-[11px] text-muted-foreground">O morador recebe o motivo pelo WhatsApp.</p>
+                                    <p className="text-caption text-muted-foreground">O morador recebe o motivo pelo WhatsApp.</p>
                                 )}
                             </div>
                             {actionError && <p className="text-xs text-destructive">{actionError}</p>}

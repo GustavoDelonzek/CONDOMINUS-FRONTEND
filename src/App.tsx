@@ -68,6 +68,8 @@ function AdminLayout() {
     dashboard: 'Painel',
     condos: 'Condomínios',
   };
+  // One h1 per page: the detail and not-found pages render their own h1.
+  const adminTitleIsHeading = /^\/admin\/(dashboard|condos)?\/?$/.test(location.pathname);
 
   return (
     <div className="flex min-h-screen bg-background font-sans">
@@ -75,6 +77,7 @@ function AdminLayout() {
       <main className="flex-1 flex flex-col overflow-hidden">
         <Header
           title={adminPageTitles[activeItem] ?? 'Painel'}
+          titleIsHeading={adminTitleIsHeading}
           onLogout={handleLogout}
         />
         <div className="flex-1 overflow-y-auto">

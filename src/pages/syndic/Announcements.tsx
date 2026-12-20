@@ -109,7 +109,7 @@ export function Announcements() {
         <div className="flex flex-col gap-4 md:gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-foreground">Comunicados</h1>
+                    <h1 className="text-h1 text-foreground">Comunicados</h1>
                     <p className="text-muted-foreground mt-0.5 text-xs md:text-sm">
                         Avisos do síndico enviados pelo WhatsApp, aos poucos, para todos os moradores ou um bloco.
                     </p>
@@ -139,7 +139,7 @@ export function Announcements() {
             {loadError && <ErrorState message={loadError} onRetry={refresh} />}
 
             <div
-                className={`bg-card border border-border rounded-2xl shadow-sm overflow-hidden flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''} ${!list && loadError ? 'hidden' : ''}`}
+                className={`bg-card border border-border rounded-xl shadow-sm overflow-hidden flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''} ${!list && loadError ? 'hidden' : ''}`}
             >
                 {!list ? (
                     !loadError && <p className="px-6 py-16 text-center text-sm text-muted-foreground">Carregando...</p>
@@ -355,7 +355,7 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                                         : []),
                                 ].map((item) => (
                                     <div key={item.label} className="rounded-lg border border-border px-3 py-2">
-                                        <dt className="text-[11px] text-muted-foreground">{item.label}</dt>
+                                        <dt className="text-caption text-muted-foreground">{item.label}</dt>
                                         <dd className="text-lg font-bold text-foreground tabular-nums">{item.value}</dd>
                                     </div>
                                 ))}
@@ -408,7 +408,7 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                                                                 {RECIPIENT_STATUS_LABELS[r.status]}
                                                             </span>
                                                             {r.status === 'failed' && (
-                                                                <p className="text-[11px] text-muted-foreground mt-1">{recipientErrorLabel(r.error)}</p>
+                                                                <p className="text-caption text-muted-foreground mt-1">{recipientErrorLabel(r.error)}</p>
                                                             )}
                                                         </td>
                                                         <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">

@@ -111,7 +111,7 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
                     aria-labelledby="bot-poster-title"
                     ref={dialogRef}
                     tabIndex={-1}
-                    className="outline-none pointer-events-auto bg-card border border-border rounded-2xl shadow-2xl w-full max-w-2xl max-h-full flex flex-col print:border-0 print:shadow-none print:rounded-none print:max-w-none print:max-h-none print:bg-white"
+                    className="outline-none pointer-events-auto bg-card border border-border rounded-xl shadow-2xl w-full max-w-2xl max-h-full flex flex-col print:border-0 print:shadow-none print:rounded-none print:max-w-none print:max-h-none print:bg-white"
                 >
                     <div className="flex items-start justify-between px-6 pt-6 pb-4 border-b border-border print:hidden">
                         <div>
@@ -166,7 +166,7 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
                                             className={inputClass}
                                         />
                                         <p
-                                            className={`text-[11px] ${
+                                            className={`text-caption ${
                                                 typedPhone.trim() && !typedParsed ? 'text-destructive' : 'text-muted-foreground'
                                             }`}
                                         >
@@ -180,7 +180,7 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
                         </div>
 
                         {link && botPhone && (
-                            <div className="bot-poster border border-border rounded-2xl bg-white text-black px-8 py-10 flex flex-col items-center text-center gap-5 print:border-0 print:rounded-none print:py-16">
+                            <div className="bot-poster border border-border rounded-xl bg-white text-black px-8 py-10 flex flex-col items-center text-center gap-5 print:border-0 print:rounded-none print:py-16">
                                 <p className="text-sm font-semibold uppercase tracking-widest text-neutral-500">
                                     {condominiumName}
                                 </p>
@@ -221,7 +221,7 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
                     </div>
 
                     <div className="px-6 py-4 border-t border-border flex flex-col sm:flex-row sm:items-center gap-3 print:hidden">
-                        {link && <p className="flex-1 text-[11px] text-muted-foreground break-all">{link}</p>}
+                        {link && <p className="flex-1 text-caption text-muted-foreground break-all">{link}</p>}
                         <div className="flex items-center gap-3 justify-end sm:ml-auto">
                             <button
                                 type="button"

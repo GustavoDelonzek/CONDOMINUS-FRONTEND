@@ -255,10 +255,10 @@ export function ResidentFormDrawer({
                                         ))}
                                     </select>
                                     {unitsError && (
-                                        <p className="text-[11px] text-destructive">Não foi possível carregar as unidades.</p>
+                                        <p className="text-caption text-destructive">Não foi possível carregar as unidades.</p>
                                     )}
                                     {!unitsError && units.length === 0 && (
-                                        <p className="text-[11px] text-muted-foreground">
+                                        <p className="text-caption text-muted-foreground">
                                             Nenhuma unidade cadastrada. Cadastre as unidades antes dos moradores.
                                         </p>
                                     )}
@@ -327,9 +327,9 @@ function Field({
             </label>
             {children}
             {error ? (
-                <p className="text-[11px] text-destructive">{error}</p>
+                <p className="text-caption text-destructive">{error}</p>
             ) : (
-                hint && <p className="text-[11px] text-muted-foreground">{hint}</p>
+                hint && <p className="text-caption text-muted-foreground">{hint}</p>
             )}
         </div>
     );

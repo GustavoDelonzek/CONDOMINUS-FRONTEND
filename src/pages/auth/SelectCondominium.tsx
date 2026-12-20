@@ -53,7 +53,7 @@ export function SelectCondominium() {
       <div className="w-full max-w-md flex flex-col items-center gap-6">
         <div className="w-full">
           <div className="flex flex-col items-center mb-8">
-            <h1 className="text-2xl font-bold text-foreground text-center">
+            <h1 className="text-h1 text-foreground text-center">
               {showAdminOption ? 'Como deseja entrar?' : 'Selecione seu condomínio'}
             </h1>
             <p className="text-sm text-muted-foreground mt-1 text-center">
@@ -63,7 +63,7 @@ export function SelectCondominium() {
             </p>
           </div>
 
-          <div className="bg-card border border-border rounded-2xl shadow-sm p-6 md:p-8 flex flex-col gap-3">
+          <div className="bg-card border border-border rounded-xl shadow-sm p-6 md:p-8 flex flex-col gap-3">
             <div className="flex flex-col gap-3 max-h-80 overflow-y-auto custom-scrollbar pr-1 -mr-1">
               {showAdminOption && (
                 <button
@@ -80,7 +80,7 @@ export function SelectCondominium() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-sm text-foreground truncate">Painel Administrativo</p>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mt-0.5">
+                    <p className="text-overline text-muted-foreground mt-0.5">
                       {ROLE_LABELS.super_admin}
                     </p>
                   </div>
@@ -116,7 +116,7 @@ export function SelectCondominium() {
                           {m.unit.floor ? ` — ${m.unit.floor}º andar` : ''}
                         </p>
                       )}
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mt-0.5">
+                      <p className="text-overline text-muted-foreground mt-0.5">
                         {ROLE_LABELS[m.role]}
                       </p>
                     </div>
@@ -140,7 +140,7 @@ export function SelectCondominium() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-sm text-foreground truncate">{m.condominiumName}</p>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mt-0.5">
+                    <p className="text-overline text-muted-foreground mt-0.5">
                       {ROLE_LABELS[m.role]}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
@@ -215,12 +215,12 @@ function WhatsAppOnlyAccess({ memberships, onLogout }: { memberships: Membership
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md flex flex-col items-center gap-6">
-        <div className="w-full bg-card border border-border rounded-2xl shadow-sm p-6 md:p-8 flex flex-col items-center gap-4 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-brand/10 text-brand flex items-center justify-center">
+        <div className="w-full bg-card border border-border rounded-xl shadow-sm p-6 md:p-8 flex flex-col items-center gap-4 text-center">
+          <div className="w-14 h-14 rounded-xl bg-brand/10 text-brand flex items-center justify-center">
             <MessageCircle size={28} />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-foreground">Seu acesso é pelo WhatsApp do condomínio</h1>
+            <h1 className="text-h1 text-foreground">Seu acesso é pelo WhatsApp do condomínio</h1>
             <p className="text-sm text-muted-foreground mt-2">
               O painel é usado só pelo síndico. Para registrar ocorrências e falar com o síndico, mande uma mensagem
               para o WhatsApp do condomínio.
@@ -233,7 +233,7 @@ function WhatsAppOnlyAccess({ memberships, onLogout }: { memberships: Membership
                 className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-4 py-3 text-left"
               >
                 <span className="font-semibold text-sm text-foreground truncate">{m.condominiumName}</span>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
+                <span className="text-overline text-muted-foreground shrink-0">
                   {ROLE_LABELS[m.role]}
                 </span>
               </li>

@@ -115,7 +115,7 @@ const selectClass =
 function StatusBadge({ status }: { status: OccurrenceStatus }) {
     return (
         <span
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${STATUS_STYLES[status]}`}
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-overline border ${STATUS_STYLES[status]}`}
         >
             <span className="w-1.5 h-1.5 rounded-full bg-current" />
             {STATUS_LABELS[status]}
@@ -125,7 +125,7 @@ function StatusBadge({ status }: { status: OccurrenceStatus }) {
 
 function PriorityBadge({ priority }: { priority: OccurrencePriority }) {
     return (
-        <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${PRIORITY_STYLES[priority]}`}>
+        <span className={`inline-block px-2 py-0.5 rounded text-overline ${PRIORITY_STYLES[priority]}`}>
             {PRIORITY_LABELS[priority]}
         </span>
     );
@@ -133,12 +133,12 @@ function PriorityBadge({ priority }: { priority: OccurrencePriority }) {
 
 function InfoCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
     return (
-        <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 flex items-center gap-5 shadow-sm">
+        <div className="bg-background border-2 border-slate-100 rounded-xl p-6 flex items-center gap-5 shadow-sm">
             <div className="w-12 h-12 rounded-full bg-brand/5 text-brand flex items-center justify-center shrink-0">
                 {icon}
             </div>
             <div>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mb-1">{label}</p>
+                <p className="text-overline text-muted-foreground mb-1">{label}</p>
                 <p className="text-base font-bold text-foreground">{value}</p>
             </div>
         </div>
@@ -253,7 +253,7 @@ function TimelineItem({
                         {isInternal && <Lock size={12} className="text-amber-500 shrink-0" />}
                         {title}
                     </h4>
-                    <span className="text-[10px] font-medium text-muted-foreground whitespace-nowrap">
+                    <span className="text-caption font-medium text-muted-foreground whitespace-nowrap">
                         {formatDateTime(event.created_at)}
                     </span>
                 </div>
@@ -288,7 +288,7 @@ function RequesterPhone({
         <div className="flex items-start gap-3 text-sm">
             <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
             <div className="min-w-0">
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">Telefone</p>
+                <p className="text-overline text-muted-foreground mb-0.5">Telefone</p>
                 <div className="flex items-center gap-1 flex-wrap">
                     <p className="font-medium text-foreground">{shown ?? masked}</p>
                     {canReveal && (
@@ -716,13 +716,13 @@ export function TicketsInbox() {
         <div className="flex flex-col lg:flex-row h-full bg-background overflow-hidden relative">
             <div
                 className={`
-        w-full lg:w-[320px] xl:w-[380px] flex flex-col bg-card border-r border-border shrink-0 z-10 shadow-[2px_0_8px_rgba(0,0,0,0.02)]
+        w-full lg:w-[320px] xl:w-[380px] flex flex-col bg-card border-r border-border shrink-0 z-10
         ${selectedId ? 'hidden lg:flex' : 'flex'}
       `}
             >
                 <div className="p-4 md:p-6 border-b border-border">
                     <div className="flex items-center justify-between mb-6">
-                        <h2 className="text-xl font-bold text-foreground">Ocorrências</h2>
+                        <h1 className="text-h1 text-foreground">Ocorrências</h1>
                         <div className="relative" ref={filterRef}>
                             <button
                                 onClick={() => setFilterPanelOpen((v) => !v)}
@@ -951,7 +951,7 @@ export function TicketsInbox() {
                                     </span>
 
                                     <span className="flex items-center justify-between mt-2">
-                                        <span className="inline-flex items-center gap-1 bg-accent px-2 py-1 rounded text-[10px] font-bold text-muted-foreground uppercase">
+                                        <span className="inline-flex items-center gap-1 bg-accent px-2 py-1 rounded text-overline text-muted-foreground">
                                             {occ.category_label}
                                         </span>
                                         <span className="text-xs font-semibold text-muted-foreground tracking-wide">
@@ -993,9 +993,9 @@ export function TicketsInbox() {
                                             <StatusBadge status={selected.status} />
                                             <PriorityBadge priority={selected.priority} />
                                         </div>
-                                        <h1 className="text-3xl font-black text-foreground mb-2 tracking-tight">
+                                        <h2 className="text-h2 text-foreground mb-2">
                                             {occurrenceHeading(selected)}
-                                        </h1>
+                                        </h2>
                                         <span
                                             className={`flex items-center gap-1 text-xs ${isOverdue(selected, now) ? 'text-red-500 font-bold' : 'text-muted-foreground'}`}
                                         >
@@ -1022,13 +1022,13 @@ export function TicketsInbox() {
                                 {/* Notebooks (lg to 2xl): the requester column is hidden, so its data sits under the title. */}
                                 <section
                                     aria-label="Solicitante e prazos"
-                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-2xl px-6 py-4 shadow-sm"
+                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-xl px-6 py-4 shadow-sm"
                                 >
                                     <div className="min-w-0">
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">Solicitante</p>
+                                        <p className="text-overline text-muted-foreground mb-0.5">Solicitante</p>
                                         <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                         {(selected.unit || !selected.unit_id) && (
-                                            <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                            <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-overline">
                                                 {unitLabel(selected)}
                                             </span>
                                         )}
@@ -1046,7 +1046,7 @@ export function TicketsInbox() {
                                         <div className="flex items-start gap-3 text-sm min-w-0">
                                             <Mail size={16} className="text-muted-foreground mt-0.5 shrink-0" />
                                             <div className="min-w-0">
-                                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                                <p className="text-overline text-muted-foreground mb-0.5">
                                                     Email
                                                 </p>
                                                 <p className="font-medium text-foreground break-all">{selected.user.email}</p>
@@ -1054,7 +1054,7 @@ export function TicketsInbox() {
                                         </div>
                                     )}
                                     <div className="text-xs space-y-1">
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Prazos</p>
+                                        <p className="text-overline text-muted-foreground">Prazos</p>
                                         <p className="text-muted-foreground">
                                             Primeira resposta:{' '}
                                             <span className="font-medium text-foreground">
@@ -1081,8 +1081,8 @@ export function TicketsInbox() {
                                     <InfoCard icon={<MapPin size={22} strokeWidth={1.5} />} label={selected.unit_id ? 'Unidade' : 'Origem'} value={unitLabel(selected)} />
                                 </div>
 
-                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
-                                    <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-3">
+                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
+                                    <h3 className="text-overline text-muted-foreground mb-3">
                                         Detalhes da Ocorrência
                                     </h3>
                                     <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
@@ -1090,7 +1090,7 @@ export function TicketsInbox() {
                                     </p>
                                 </section>
 
-                                <section aria-label="Responder" className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
+                                <section aria-label="Responder" className="mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
                                     <div role="group" aria-label="Tipo de mensagem" className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
                                         <button
                                             type="button"
@@ -1169,11 +1169,11 @@ export function TicketsInbox() {
                                 </section>
 
                                 {/* The requester column is only on wide screens: here the contact stays reachable. */}
-                                <section className="lg:hidden mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm space-y-3">
-                                    <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Solicitante</h3>
+                                <section className="lg:hidden mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm space-y-3">
+                                    <h3 className="text-overline text-muted-foreground">Solicitante</h3>
                                     <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                     {(selected.unit || !selected.unit_id) && (
-                                        <span className="inline-block px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                        <span className="inline-block px-2 py-0.5 bg-brand/10 text-brand rounded text-overline">
                                             {unitLabel(selected)}
                                         </span>
                                     )}
@@ -1189,8 +1189,8 @@ export function TicketsInbox() {
                                 </section>
 
                                 {selected.occurrence_media.length > 0 && activeCondoId && (
-                                    <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
-                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-4">
+                                    <section className="mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
+                                        <h3 className="text-overline text-muted-foreground mb-4">
                                             Evidências Anexadas
                                         </h3>
                                         {/* Keyed by occurrence: switching drops the previous files and their object URLs. */}
@@ -1204,9 +1204,9 @@ export function TicketsInbox() {
                                     </section>
                                 )}
 
-                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
+                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
                                     <div className="flex items-center justify-between mb-6">
-                                        <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                        <h3 className="text-overline text-muted-foreground">
                                             Histórico
                                         </h3>
                                         <button
@@ -1238,7 +1238,7 @@ export function TicketsInbox() {
                         ) : (
                             <div className="h-full flex flex-col items-center justify-center text-center p-12 opacity-50">
                                 <FileText size={48} className="mb-4 text-muted-foreground" />
-                                <h3 className="text-lg font-bold">Selecione uma Ocorrência</h3>
+                                <h2 className="text-h2">Selecione uma Ocorrência</h2>
                                 <p className="text-sm">Escolha uma ocorrência na lista para visualizar os detalhes.</p>
                             </div>
                         )}
@@ -1247,9 +1247,9 @@ export function TicketsInbox() {
             </div>
 
             {selected && (
-                <div className="w-[300px] bg-card border-l border-border p-6 shrink-0 overflow-y-auto custom-scrollbar shadow-[0_0_8px_rgba(0,0,0,0.02)] hidden 2xl:block">
+                <div className="w-[300px] bg-card border-l border-border p-6 shrink-0 overflow-y-auto custom-scrollbar hidden 2xl:block">
                     <div className="space-y-6">
-                        <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Solicitante</h3>
+                        <h3 className="text-overline text-muted-foreground mb-2">Solicitante</h3>
 
                         <div className="flex items-center gap-3">
                             <InitialsAvatar
@@ -1260,7 +1260,7 @@ export function TicketsInbox() {
                             <div>
                                 <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                 {(selected.unit || !selected.unit_id) && (
-                                    <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                    <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-overline">
                                         {unitLabel(selected)}
                                     </span>
                                 )}
@@ -1283,7 +1283,7 @@ export function TicketsInbox() {
                                 <div className="flex items-start gap-3 text-sm">
                                     <Mail size={16} className="text-muted-foreground mt-0.5 shrink-0" />
                                     <div>
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                        <p className="text-overline text-muted-foreground mb-0.5">
                                             Email
                                         </p>
                                         <p className="font-medium text-foreground truncate w-40">{selected.user.email}</p>
@@ -1293,7 +1293,7 @@ export function TicketsInbox() {
                         </div>
 
                         <div className="space-y-2 border-t border-border pt-4 text-xs">
-                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Prazos</p>
+                            <p className="text-overline text-muted-foreground">Prazos</p>
                             <p className="text-muted-foreground">
                                 Primeira resposta:{' '}
                                 <span className="font-medium text-foreground">
@@ -1385,7 +1385,7 @@ export function TicketsInbox() {
 
                     {needsReason && (
                         <div className="flex flex-col gap-4 bg-accent/50 border border-border rounded-lg p-4">
-                            <p className="text-[11px] text-muted-foreground">
+                            <p className="text-caption text-muted-foreground">
                                 Fechar direto pede um motivo. Ele fica só no histórico do painel; o morador não vê.
                             </p>
                             <div className="flex flex-col gap-1.5">
@@ -1449,7 +1449,7 @@ export function TicketsInbox() {
                             placeholder="Ex.: O encanador vem amanhã às 9h."
                             className="w-full h-28 p-3 bg-input-background border border-border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors placeholder:text-muted-foreground"
                         ></textarea>
-                        <p className="text-[11px] text-muted-foreground">Entra no histórico como resposta ao morador.</p>
+                        <p className="text-caption text-muted-foreground">Entra no histórico como resposta ao morador.</p>
                     </div>
 
                     <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">

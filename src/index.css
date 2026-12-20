@@ -1,60 +1,108 @@
 @import "tailwindcss";
 
 :root {
-  --font-size: 16px;
-  --background: #F9FBFD;
-  --foreground: oklch(0.145 0 0);
-  --card: #F9FBFD;
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: #030213;
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.95 0.0058 264.53);
-  --secondary-foreground: #030213;
-  --muted: #ececf0;
-  --muted-foreground: #717182;
-  --accent: #e9ebef;
-  --accent-foreground: #030213;
-  --destructive: #EF4444;
-  --destructive-foreground: #ffffff;
-  --success: #10B981;
-  --success-foreground: #ffffff;
-  --warning: #F59E0B;
-  --warning-foreground: #ffffff;
-  --info: #3B82F6;
-  --info-foreground: #ffffff;
-  --border: rgba(0, 0, 0, 0.1);
-  --input: transparent;
-  --input-background: #f3f3f5;
-  --switch-background: #cbced4;
-  --font-weight-medium: 500;
-  --font-weight-normal: 400;
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: #030213;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-  /* Brand & sidebar active state */
-  --brand: #3157F2;
-  --sidebar-active-bg: #EEF2FF;
-  --sidebar-active-fg: #3157F2;
-  --sidebar-icon: #64748B;
+  /* Tokens do design system (docs/design-system.md §3–§7). Valores fixos: não use hex fora daqui. */
+
+  /* §3.1 Superfícies e texto */
+  --background: #F5F7FA;
+  --card: #FFFFFF;
+  --card-foreground: var(--foreground);
+  --muted: #F1F4F8;
+  --accent: #EEF2FF;
+  --foreground: #0F172A;
+  --muted-foreground: #5B677A;
+  --border: #E2E8F0;
+  --input: #8792A2;
+  --ring: var(--primary);
+
+  /* §3.2 Marca. --brand é apelido de --primary (bg-brand, text-brand). */
+  --primary: #3157F2;
+  --primary-foreground: #FFFFFF;
+  --primary-soft: #EEF2FF;
+  --brand: var(--primary);
+
+  /* §3.3 Semânticas: solid (fundo com texto branco), soft (fundo de badge),
+     soft-foreground (texto da badge) e accent (ponto, ícone, borda). */
+  --success: #047857;
+  --success-soft: #ECFDF5;
+  --success-soft-foreground: #047857;
+  --success-accent: #10B981;
+  --warning: #B45309;
+  --warning-soft: #FFFBEB;
+  --warning-soft-foreground: #B45309;
+  --warning-accent: #F59E0B;
+  --danger: #DC2626;
+  --danger-soft: #FEF2F2;
+  --danger-soft-foreground: #B91C1C;
+  --danger-accent: #EF4444;
+  --info: #2563EB;
+  --info-soft: #EFF6FF;
+  --info-soft-foreground: #1D4ED8;
+  --info-accent: #3B82F6;
+  --neutral: #475569;
+  --neutral-soft: #F1F5F9;
+  --neutral-soft-foreground: #334155;
+  --neutral-accent: #94A3B8;
+  --brand-soft: var(--primary-soft);
+  --brand-soft-foreground: #2742C7;
+  --brand-accent: var(--primary);
+
+  /* Apelidos de compatibilidade: --destructive é --danger; *-foreground é o texto sobre solid. */
+  --destructive: var(--danger);
+  --destructive-foreground: #FFFFFF;
+  --success-foreground: #FFFFFF;
+  --warning-foreground: #FFFFFF;
+  --info-foreground: #FFFFFF;
+
+  /* §3.5 Gráficos: série principal em --primary; categorias na paleta Okabe-Ito
+     (segura para daltonismo). */
+  --chart-1: var(--primary);
+  --chart-2: #E69F00;
+  --chart-3: #009E73;
+  --chart-4: #CC79A7;
+  --chart-5: #56B4E9;
+
+  /* Dívida da #38 (campos): fundo dos inputs atuais. O FormField novo usa --card e --input. */
+  --input-background: #F3F3F5;
+
+  /* Navegação lateral: apontam para os tokens acima. */
+  --sidebar: var(--card);
+  --sidebar-accent: var(--accent);
+  --sidebar-border: var(--border);
+  --sidebar-active-bg: var(--primary-soft);
+  --sidebar-active-fg: var(--primary);
+  --sidebar-icon: var(--muted-foreground);
 }
 
 /* Inter self-hosted via @fontsource-variable/inter (imported in main.tsx), FRONT #34. */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* §5 Escala tipográfica. body, body-sm e caption não fixam peso (400 ou 500 conforme o uso). */
+  --text-display: 1.875rem;
+  --text-display--line-height: 2.25rem;
+  --text-display--font-weight: 600;
+  --text-h1: 1.5rem;
+  --text-h1--line-height: 2rem;
+  --text-h1--font-weight: 600;
+  --text-h2: 1.25rem;
+  --text-h2--line-height: 1.75rem;
+  --text-h2--font-weight: 600;
+  --text-h3: 1rem;
+  --text-h3--line-height: 1.5rem;
+  --text-h3--font-weight: 600;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-body-sm: 0.875rem;
+  --text-body-sm--line-height: 1.25rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+
+  /* §7.1 Raio (valores fixos). */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
 }
 
 @theme inline {
@@ -62,50 +110,93 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
-  --color-info: var(--info);
-  --color-info-foreground: var(--info-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
-  --color-input-background: var(--input-background);
-  --color-switch-background: var(--switch-background);
   --color-ring: var(--ring);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-foreground: var(--brand-soft-foreground);
+  --color-brand-accent: var(--brand-accent);
+
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-foreground: var(--success-soft-foreground);
+  --color-success-accent: var(--success-accent);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
+  --color-warning-accent: var(--warning-accent);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-soft-foreground: var(--danger-soft-foreground);
+  --color-danger-accent: var(--danger-accent);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-soft: var(--info-soft);
+  --color-info-soft-foreground: var(--info-soft-foreground);
+  --color-info-accent: var(--info-accent);
+  --color-neutral: var(--neutral);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-neutral-soft-foreground: var(--neutral-soft-foreground);
+  --color-neutral-accent: var(--neutral-accent);
+
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-input-background: var(--input-background);
+
   --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-brand: var(--brand);
   --color-sidebar-active-bg: var(--sidebar-active-bg);
   --color-sidebar-active-fg: var(--sidebar-active-fg);
   --color-sidebar-icon: var(--sidebar-icon);
+}
+
+/* §5 overline: rótulo de seção em caixa alta. */
+@utility text-overline {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+
+/* §7.3 Camadas (z-index). */
+@utility z-sticky {
+  z-index: 10;
+}
+@utility z-header {
+  z-index: 20;
+}
+@utility z-dropdown {
+  z-index: 30;
+}
+@utility z-overlay {
+  z-index: 40;
+}
+@utility z-modal {
+  z-index: 50;
+}
+@utility z-popover {
+  z-index: 60;
+}
+@utility z-toast {
+  z-index: 70;
 }
 
 @layer base {
@@ -130,59 +221,46 @@
 
   /* Visible keyboard focus everywhere (FRONT #10). Mouse clicks do not show it. */
   :focus-visible {
-    outline: 2px solid var(--brand);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
 }
 
 @layer base {
+  /* Estilos padrão de heading quando a classe não define tamanho (§5). */
   :where(:not(:has([class*=' text-']), :not(:has([class^='text-'])))) {
     h1 {
-      font-size: var(--text-2xl);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
+      font-size: var(--text-h1);
+      line-height: var(--text-h1--line-height);
+      font-weight: 600;
     }
 
     h2 {
-      font-size: var(--text-xl);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
+      font-size: var(--text-h2);
+      line-height: var(--text-h2--line-height);
+      font-weight: 600;
     }
 
-    h3 {
-      font-size: var(--text-lg);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
+    h3,
     h4 {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
+      font-size: var(--text-h3);
+      line-height: var(--text-h3--line-height);
+      font-weight: 600;
     }
 
-    label {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-medium);
-      line-height: 1.5;
-    }
-
+    label,
     button {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-medium);
+      font-size: var(--text-body);
+      font-weight: 500;
       line-height: 1.5;
     }
 
     input {
-      font-size: var(--text-base);
-      font-weight: var(--font-weight-normal);
+      font-size: var(--text-body);
+      font-weight: 400;
       line-height: 1.5;
     }
   }
-}
-
-html {
-  font-size: var(--font-size);
 }
 
 .custom-scrollbar {

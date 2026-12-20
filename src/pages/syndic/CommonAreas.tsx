@@ -107,7 +107,7 @@ export function CommonAreas() {
     return (
         <div className="flex flex-col gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
             <div>
-                <h1 className="text-2xl font-bold text-foreground">Áreas Comuns</h1>
+                <h1 className="text-h1 text-foreground">Áreas Comuns</h1>
                 <p className="text-muted-foreground mt-0.5 text-sm">Gerencie as áreas comuns e as regras de reserva deste condomínio.</p>
             </div>
 
@@ -152,12 +152,12 @@ export function CommonAreas() {
                                         <div className="flex items-center gap-2 flex-wrap min-h-11 sm:min-h-0 pr-24 sm:pr-0">
                                             <p className="text-sm font-semibold text-foreground truncate">{area.name}</p>
                                             {area.capacity !== null && (
-                                                <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground bg-accent px-2 py-0.5 rounded-full">
+                                                <span className="flex items-center gap-1 text-caption font-medium text-muted-foreground bg-accent px-2 py-0.5 rounded-full">
                                                     <Users size={11} /> {area.capacity}
                                                 </span>
                                             )}
                                             {!area.is_active && (
-                                                <span className="text-[11px] font-medium text-destructive bg-destructive/10 px-2 py-0.5 rounded-full">
+                                                <span className="text-caption font-medium text-destructive bg-destructive/10 px-2 py-0.5 rounded-full">
                                                     Inativa
                                                 </span>
                                             )}
@@ -169,7 +169,7 @@ export function CommonAreas() {
                                                     {summary.map((rule, i) => (
                                                         <li
                                                             key={`${i}-${rule}`}
-                                                            className="text-[11px] font-medium text-muted-foreground bg-accent px-2 py-0.5 rounded-full"
+                                                            className="text-caption font-medium text-muted-foreground bg-accent px-2 py-0.5 rounded-full"
                                                         >
                                                             {rule}
                                                         </li>

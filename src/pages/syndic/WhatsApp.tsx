@@ -67,7 +67,7 @@ const STATUS_DESCRIPTIONS: Record<ConnectionView, string> = {
 function StatusBadge({ view }: { view: ConnectionView }) {
     return (
         <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider border ${STATUS_STYLES[view]}`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-overline border ${STATUS_STYLES[view]}`}
         >
             <span className="w-1.5 h-1.5 rounded-full bg-current" />
             {STATUS_LABELS[view]}
@@ -110,10 +110,10 @@ function NewOccurrenceAlertSetting() {
 
     return (
         <>
-            <h2 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mt-8 mb-4">
+            <h2 className="text-overline text-muted-foreground mt-8 mb-4">
                 Avisos para você
             </h2>
-            <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
+            <div className="bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
                 <label className="flex items-start gap-3 cursor-pointer">
                     <input
                         type="checkbox"
@@ -289,7 +289,7 @@ function WhatsAppPage() {
         <div className="flex flex-col h-full bg-background overflow-hidden">
             <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-6 md:p-8 lg:p-12">
                 <div className="w-full">
-                    <h1 className="text-3xl font-black text-foreground mb-2 tracking-tight">WhatsApp</h1>
+                    <h1 className="text-h1 text-foreground mb-2">WhatsApp</h1>
                     <p className="text-sm text-muted-foreground mb-8">
                         Conecte o número de WhatsApp deste condomínio para o bot atender os moradores.
                     </p>
@@ -302,11 +302,11 @@ function WhatsAppPage() {
 
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                         <div className="order-2 lg:order-1 lg:col-span-2">
-                            <h2 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-4">
+                            <h2 className="text-overline text-muted-foreground mb-4">
                                 Histórico de Mensagens
                             </h2>
 
-                            <div className="bg-background border-2 border-slate-100 rounded-2xl shadow-sm divide-y divide-border/50 overflow-hidden">
+                            <div className="bg-background border-2 border-slate-100 rounded-xl shadow-sm divide-y divide-border/50 overflow-hidden">
                                 {messagesLoading ? (
                                     <p className="p-6 text-sm text-muted-foreground">Carregando...</p>
                                 ) : messages.length === 0 ? (
@@ -333,7 +333,7 @@ function WhatsAppPage() {
                                                     <p className="text-xs font-bold text-foreground">
                                                         {msg.user?.full_name ?? msg.phone_masked ?? '—'}
                                                     </p>
-                                                    <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                                                    <span className="text-caption text-muted-foreground whitespace-nowrap">
                                                         {formatDate(msg.created_at)}
                                                     </span>
                                                 </div>
@@ -348,11 +348,11 @@ function WhatsAppPage() {
                         </div>
 
                         <div className="order-1 lg:order-2 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto">
-                            <h2 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-4">
+                            <h2 className="text-overline text-muted-foreground mb-4">
                                 Conexão
                             </h2>
 
-                            <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
+                            <div className="bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
                                 {isLoading ? (
                                     <p className="text-sm text-muted-foreground text-center py-6">Carregando...</p>
                                 ) : !instance && loadError ? (
@@ -409,7 +409,7 @@ function WhatsAppPage() {
                                                 <p className="text-xs text-foreground font-semibold mb-1">
                                                     WhatsApp → Aparelhos Conectados → Conectar um aparelho
                                                 </p>
-                                                <p className="text-[11px] text-muted-foreground">
+                                                <p className="text-caption text-muted-foreground">
                                                     Aguardando pareamento... o código se renova sozinho a cada 20s, não
                                                     precisa recarregar a página.
                                                 </p>

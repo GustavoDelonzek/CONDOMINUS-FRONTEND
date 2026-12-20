@@ -225,7 +225,7 @@ export function Residents() {
         <div className="flex flex-col gap-4 md:gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-foreground">Moradores</h1>
+                    <h1 className="text-h1 text-foreground">Moradores</h1>
                     <p className="text-muted-foreground mt-0.5 text-xs md:text-sm">
                         Cadastre moradores e porteiros. É pelo telefone cadastrado que eles são atendidos no WhatsApp.
                     </p>
@@ -297,7 +297,7 @@ export function Residents() {
             {loadError && <ErrorState message={loadError} onRetry={refresh} />}
 
             <div
-                className={`bg-card border border-border rounded-2xl shadow-sm overflow-hidden flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''} ${!list && loadError ? 'hidden' : ''}`}
+                className={`bg-card border border-border rounded-xl shadow-sm overflow-hidden flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''} ${!list && loadError ? 'hidden' : ''}`}
             >
                 {!list ? (
                     !loadError && <p className="px-6 py-16 text-center text-sm text-muted-foreground">Carregando...</p>
