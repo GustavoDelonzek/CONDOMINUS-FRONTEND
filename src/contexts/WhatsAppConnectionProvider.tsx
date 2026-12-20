@@ -28,6 +28,11 @@ export function WhatsAppConnectionProvider({ children }: { children: ReactNode }
   const { activeCondoId } = useCondo();
   const [known, setKnown] = useState<Known | null>(null);
   const connectedAt = useRef<{ condominiumId: string; at: number } | null>(null);
+  const activeCondoRef = useRef(activeCondoId);
+
+  useEffect(() => {
+    activeCondoRef.current = activeCondoId;
+  }, [activeCondoId]);
 
   const reportSummary = useCallback((condominiumId: string, summary: DashboardSummary, requestedAt: number) => {
     // The WhatsApp screen has just seen it open: a summary asked before the
@@ -48,6 +53,9 @@ export function WhatsAppConnectionProvider({ children }: { children: ReactNode }
   }, []);
 
   const reportConnected = useCallback((condominiumId: string) => {
+    // A late answer about a condominium no longer active must not replace
+    // the state of the one on screen.
+    if (condominiumId !== activeCondoRef.current) return;
     connectedAt.current = { condominiumId, at: Date.now() };
     setKnown((prev) => {
       if (prev?.condominiumId === condominiumId) {

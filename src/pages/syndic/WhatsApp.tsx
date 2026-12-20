@@ -169,10 +169,12 @@ export function WhatsApp() {
 
     useEffect(() => {
         if (status !== 'connecting' || !activeCondoId) return;
+        let cancelled = false;
         const interval = setInterval(() => {
             whatsappService
                 .getInstanceStatus(activeCondoId)
                 .then((res) => {
+                    if (cancelled) return;
                     setStatus(res.status);
                     setPhoneNumber(res.phone_number_connected);
                     if (res.status === 'open') {
@@ -183,24 +185,32 @@ export function WhatsApp() {
                 })
                 .catch(() => {});
         }, 3000);
-        return () => clearInterval(interval);
+        return () => {
+            cancelled = true;
+            clearInterval(interval);
+        };
     }, [status, activeCondoId, reportConnected]);
 
     const isAwaitingScan = status === 'connecting' && !!qrCode;
 
     useEffect(() => {
         if (!isAwaitingScan || !activeCondoId) return;
+        let cancelled = false;
         const interval = setInterval(() => {
             whatsappService
                 .connectInstance(activeCondoId)
                 .then((res) => {
+                    if (cancelled) return;
                     setStatus(res.status);
                     setQrCode(res.status === 'open' ? null : res.qrcode);
                     if (res.status === 'open') reportConnected(activeCondoId);
                 })
                 .catch(() => {});
         }, 20000);
-        return () => clearInterval(interval);
+        return () => {
+            cancelled = true;
+            clearInterval(interval);
+        };
     }, [isAwaitingScan, activeCondoId, reportConnected]);
 
     async function handleConnect() {
