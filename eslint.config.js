@@ -7,10 +7,12 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import designSystem from './eslint/design-system.js'
 
 /*
- * Lint de design (docs/design-system.md §11, Fase 4; #49). Nível de todas as regras do plugin:
- * começou em 'warn' para medir a dívida e vira 'error' quando ela zera.
+ * Lint de design (docs/design-system.md §11, Fase 4; #49). Nível de todas as regras do plugin.
+ * Entrou em 'warn' com 130 avisos (linha de base) e passou a 'error' quando a dívida zerou: o
+ * `npm run lint` da CI falha em violação nova. Largura estrutural sem token vai com
+ * `eslint-disable-next-line <regra> -- motivo` na linha.
  */
-const DESIGN_LEVEL = 'warn'
+const DESIGN_LEVEL = 'error'
 
 export default defineConfig([
   globalIgnores(['dist']),

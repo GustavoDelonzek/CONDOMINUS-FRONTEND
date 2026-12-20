@@ -11,7 +11,7 @@
 Só para PRs que mexem em UI. Ver [`docs/design-system.md`](../docs/design-system.md) §1.
 
 - [ ] Só tokens: nenhum hex, valor arbitrário (`text-[…]`, `w-[…px]`, `z-[…]`) ou família crua
-      do Tailwind para estado
+      do Tailwind para estado (o `npm run lint` acusa: lint de design, §11)
 - [ ] Só componentes de `src/components/ui` (ou o componente novo foi adicionado ao catálogo, §8)
 - [ ] Espaçamento e tipografia nas escalas (§4, §5); texto com 12 px ou mais
 - [ ] Um `h1` por página; headings em ordem

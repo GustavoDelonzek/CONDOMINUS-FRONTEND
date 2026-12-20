@@ -37,3 +37,5 @@ Ao tocar num arquivo, não aumente a dívida. Se a tela inteira está sendo mexi
 - `npm run dev`: servidor de desenvolvimento em http://localhost:5173 (a API do backend
   `CONDOMINUS` sobe via docker compose).
 - `npm run lint` e `npm run build` (inclui `tsc -b`): os dois precisam passar antes do PR.
+  O `npm run lint` inclui o lint de design (`eslint/design-system.js`, §11 do documento), em
+  `error`: valor arbitrário, hex, cor crua, peso e escalas fora dos tokens não passam.

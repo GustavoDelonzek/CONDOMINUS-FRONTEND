@@ -22,7 +22,8 @@ regras.
 1. **Só tokens.** Cor, espaçamento, raio, sombra, tamanho de fonte e z-index vêm dos tokens
    (§3–§7). Não use hex em `className`, valores arbitrários (`text-[11px]`, `w-[372px]`,
    `shadow-[...]`, `z-[60]`) nem famílias cruas do Tailwind para estado (`bg-red-50`,
-   `text-amber-600`). Exceções estão listadas no §3.6.
+   `text-amber-600`). Exceções estão listadas no §3.6. O `npm run lint` acusa a violação como
+   erro (lint de design, §11, Fase 4).
 2. **Só componentes do catálogo.** Botão, campo, badge, card, modal, drawer, tabs, tabela e
    cabeçalho de página vêm de `src/components/ui` (§8). Se falta um, crie-o no catálogo; não
    resolva com `className` dentro da página.
@@ -162,7 +163,8 @@ tokens via `var(--…)`, nunca hex no JSX.
 - `BotPosterModal` (cartaz impresso): neutros fixos para impressão.
 - Cores de avatar (`lib/avatar.ts`): variedade decorativa, sem significado de estado.
 
-Toda exceção nova é registrada aqui no mesmo PR.
+Toda exceção nova é registrada aqui no mesmo PR. As três ficam no `eslint.config.js` como override
+por arquivo, que desliga só `design/no-hex-color` e `design/no-raw-color` (§11, Fase 4).
 
 ---
 
@@ -247,7 +249,8 @@ Botão, input, select e search seguem a mesma tabela, para que alinhem lado a la
 
 ### 6.3 Avatar
 
-24 px (inline), 32 px (lista), 40 px (cabeçalho de detalhe).
+24 px (inline), 32 px (lista), 40 px (cabeçalho de detalhe). O `InitialsAvatar` tem `sm` 32 px e `md`
+40 px, e o `SkeletonList` com `avatar` finge o de lista (32 px).
 
 ### 6.4 Alvo de toque
 
@@ -289,7 +292,7 @@ Fora da escala: `rounded` (sem sufixo), `rounded-2xl` e `rounded-3xl`.
 | `z-overlay` | 40 | Fundo escurecido |
 | `z-modal` | 50 | Modal e drawer |
 | `z-popover` | 60 | Popover e select dentro de modal |
-| `z-toast` | 70 | Toasts e o aviso flutuante de pendências (`PendingAlerts`) |
+| `z-toast` | 70 | Toasts, o aviso flutuante de pendências (`PendingAlerts`) e o link "Pular para o conteúdo" quando focado |
 
 Não use `z-10`…`z-50` numéricos. O header fica em `z-header` e cria o próprio contexto de
 empilhamento, então os menus dele (`z-dropdown`) se comparam só entre si; a coluna de lista
@@ -338,7 +341,8 @@ catálogo (§8.6).
 | `InfoDisclosure` | `children` (gatilho visível, ex.: `Badge`), `info` (explicação curta) | `title` como única explicação | #42 |
 | `Toaster` / `toast` (sonner) | `toast.success(título, { description, long })`, `toast.warning`, `toast.error(título, { description, onRetry })` de `@/lib/toast`; `Toaster` montado uma vez no `App` | avisos de sucesso ad hoc (Comunicados, Moradores, admin) e ações sem retorno | #48 |
 | `EmptyState` | `title`, `description`, `variant: first-use \| no-results \| all-clear`, `icon` (componente lucide), `action`, `onClearFilters`, `clearLabel`, `size: sm \| md`; ilustração em SVG com tokens, `aria-hidden` (§9.10) | ícone e frase soltos | #40, #54 |
-| `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; alinhar aos tokens | — | #40, #43 |
+| `Alert` | `tone: info \| success \| warning \| danger`, `title`, `icon` (lucide ou `false`), `action`, `variant: inline \| banner`, `live: alert \| status \| none` (§9.6) | caixas de aviso com `bg-destructive/10`, `bg-amber-50` e `-mt-4` | #49 |
+| `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; `ErrorState` é um `Alert` `danger` com "Tentar de novo" | — | #40, #43, #49 |
 
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
 telas. Variante nova se adiciona no componente, não com `className` na tela.
@@ -406,6 +410,13 @@ de 200–250 ms e saída de 150 ms; com movimento reduzido, só fade (§7.4). Pa
 um formulário receber o foco ao abrir, marque-o com `data-autofocus` (não use `autoFocus`: ele
 rouba o elemento para onde o foco volta). Para impedir o fechamento enquanto salva, ignore o
 `onOpenChange(false)` durante o `loading`.
+
+**Saída animada (#49).** O `open` é sempre controlado. Overlay que a página abre por estado
+(`{alvo && <Drawer />}`) passa por `useOverlayPresence(valor, aberto)`
+(`src/components/ui/useOverlayPresence.ts`): ele mantém o drawer montado com `open={false}` durante a
+saída de 150 ms, com o último valor (o título não troca), e desmonta em seguida para o próximo abrir
+limpo. Os drawers recebem `open` (padrão `true`). O `ConfirmDialog` congela título, mensagem e
+botão enquanto fecha, então `Excluir ${alvo?.name ?? 'bloco'}?` não volta ao texto genérico na saída.
 
 **O que não é Button:** item de lista ou de menu, opção de seleção (cards de condomínio, horários,
 dias), abas e controles segmentados (`aria-pressed`) e item de navegação. Esses usam o componente
@@ -530,6 +541,14 @@ Comunicados, para a tabela não ficar espremida ao lado do menu recolhido; `xl` 
 não cabe em 1024 px, como Moradores). Ação de
 linha é `IconButton` com o nome do item no `aria-label` ("Editar Ana Ribeiro").
 
+**Alert** (`src/components/ui/Alert.tsx`, #49). Aviso que fica na tela: fundo `soft` do tom, borda
+`accent`, ícone de 20 px e título 600 em `soft-foreground`, corpo em `foreground` (`body-sm`).
+`variant="inline"` (padrão) é a caixa `rounded-lg` no conteúdo ou no formulário (erro geral acima do
+rodapé, carga parcial, envio gradual); `variant="banner"` é a faixa de largura total do topo do layout
+(WhatsApp desconectado, §9.6). O papel ARIA vem do tom: `danger` é `alert`, os outros `status`;
+`live="none"` para aviso que já chega com a página. A cor nunca é o único sinal: ícone e texto vêm
+sempre. Página não monta caixa de aviso à mão.
+
 **Skeleton e Spinner.** `Skeleton` é um bloco `bg-muted` com `animate-pulse` (parado com
 `prefers-reduced-motion`), decorativo (`aria-hidden`); o formato vem do `className`. Quem anuncia
 o carregamento é o contêiner: `SkeletonList` (`rows`, `avatar`, `label`, `divided`) já é um
@@ -607,6 +626,9 @@ PageContainer
   traz o caminho "Início / Página" (no celular, logo e nome da página), a troca de condomínio e o
   menu do usuário, com nome, papel e iniciais lidos do usuário logado. O `h1` é sempre o do
   `PageHeader`, nunca o do header.
+- **"Pular para o conteúdo"** (#49, WCAG 2.4.1): o primeiro foco do `AppShell` é um link escondido
+  (`sr-only`) que aparece no canto superior esquerdo ao receber o foco e leva o foco à área de
+  conteúdo (`#conteudo`), sem passar pelo menu nem pelo header.
 - **Mestre-detalhe** (Ocorrências, Reservas):
   - abaixo de `lg`: uma coluna, com "voltar";
   - `lg`: lista de 320 px + detalhe;
@@ -654,7 +676,8 @@ abas mostram skeleton enquanto carregam, nunca "(0)" provisório.
 | Erro ao enviar formulário (`Sheet`, `Dialog`, compositor) | **No próprio formulário**, que continua aberto com o que foi digitado: campo com erro pelo `FormField`, erro geral acima do rodapé. Não vira toast |
 | Erro de carregamento | `ErrorState` no lugar do conteúdo |
 | Botão processando | `Button loading` (spinner + desabilitado) |
-| Alerta persistente do sistema (WhatsApp caiu) | Banner no topo, compacto no celular (uma linha + ação); **não** repetir no conteúdo |
+| Alerta persistente do sistema (WhatsApp caiu) | `Alert variant="banner"` no topo, compacto no celular (uma linha + ação); **não** repetir no conteúdo |
+| Aviso dentro da página ou do formulário (carga parcial, erro geral do formulário, condição para agir) | `Alert` `inline` no tom do §3.4 |
 
 ### 9.7 Listas e tabelas
 
@@ -819,9 +842,27 @@ Em cada uma: componentes do catálogo, padrões do §9, acessibilidade (**#42**)
 **#43**.
 
 ### Fase 4: Garantia
-- **Lint de design** (issue a criar): regra ESLint que acusa valores arbitrários (`text-[…]`,
-  `w-[…px]`, `z-[…]`, hex em `className`) e famílias cruas para estado. Começa como `warn` e
-  passa a `error` quando a Fase 3 terminar.
+- **Lint de design** (**#49**): plugin ESLint local em `eslint/design-system.js`, ligado no
+  `eslint.config.js` para `src/**`. Cada mensagem cita a seção deste documento. Regras:
+
+  | Regra | Acusa | Seção |
+  |---|---|---|
+  | `design/no-arbitrary-value` | `text-[11px]`, `w-[372px]`, `z-[60]`, `shadow-[…]`, `rounded-[…]`, `[prop:valor]` | §1.1 |
+  | `design/no-hex-color` | hex em `className`, `style`, `fill`, `stroke`, `cn`/`cva` e string que é só um hex | §1.1, §3.6 |
+  | `design/no-raw-color` | `bg-red-50`, `text-amber-600`... (famílias da paleta do Tailwind) | §1.1, §3.3 |
+  | `design/font-weight` | `font-bold`, `font-black`, `font-light`... | §5 |
+  | `design/type-scale` | `text-xs`…`text-3xl` (diz o token equivalente: `text-sm` → `text-body-sm`) | §5 |
+  | `design/z-index` | `z-10`…`z-50` | §7.3 |
+  | `design/radius-shadow` | `rounded`, `rounded-2xl`, `shadow-sm`, `shadow-lg`... | §7.1, §7.2 |
+  | `design/spacing-scale` | `p-2.5`, `gap-1.5`, `mt-7`, `pr-24`... | §4 |
+
+  As exceções do §3.6 são override por arquivo. Largura estrutural sem token leva
+  `eslint-disable-next-line <regra> -- motivo` na própria linha (hoje três: largura do menu do
+  usuário no celular, coluna de rótulo de um `dl`, folga dos botões absolutos em Áreas comuns).
+  **Linha de base (2026-12-20, em `warn`): 130 avisos** em 26 arquivos: 95 de escala tipográfica,
+  14 de espaçamento, 9 de peso, 7 de raio/sombra, 5 de valor arbitrário, 0 de hex e 0 de família
+  crua fora das exceções. Depois da correção: **0**, e as regras passaram a `error` (a CI já roda
+  `npm run lint -- --max-warnings=0`).
 - **Página de catálogo** `/dev/design-system`, só em desenvolvimento (**#50**, §8.6): todos os
   componentes e estados lado a lado. Serve de documentação viva e de material para o TCC.
 - **Checagem de acessibilidade com axe** nas páginas do síndico, com o resultado antes e depois
@@ -940,6 +981,8 @@ Fontes consultadas em 2026-12-20.
 
 ## 13. Histórico
 
+- **2026-12-20 (#49):** lint de design em `error`; `Alert` no catálogo; `useOverlayPresence` para a
+  saída animada dos overlays; "Pular para o conteúdo" no `AppShell`.
 - **2026-12-20 (v2):** reescrita normativa a partir da análise de UI/UX (Chrome + varredura do
   código) e das issues #34 a #45. Mudanças em relação à v1:
   - H1 de 32 para 24 px;
