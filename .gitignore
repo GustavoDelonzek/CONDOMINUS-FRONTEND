@@ -11,7 +11,9 @@ node_modules
 dist
 dist-ssr
 *.local
-docs
+# docs/ é local, exceto o design system (normativo, citado no CLAUDE.md)
+docs/*
+!docs/design-system.md
 
 # Editor directories and files
 .vscode/*
