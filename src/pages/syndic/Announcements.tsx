@@ -181,7 +181,8 @@ export function Announcements() {
                 actions={
                     <>
                         <Button variant="secondary" onClick={refresh} leftIcon={<RefreshCw aria-hidden="true" />}>
-                            Atualizar
+                            {/* No celular só o ícone, para a lista começar mais cedo (#43); o nome continua acessível. */}
+                            <span className="sr-only md:not-sr-only">Atualizar</span>
                         </Button>
                         <Button onClick={() => setFormOpen(true)} leftIcon={<Plus aria-hidden="true" />}>
                             Novo comunicado

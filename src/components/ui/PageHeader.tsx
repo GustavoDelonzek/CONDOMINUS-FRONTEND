@@ -4,9 +4,9 @@ import { cn } from '@/lib/utils';
 export interface PageHeaderProps {
     /** Título da página: o único `h1` dela (§1, regra 5). */
     title: ReactNode;
-    /** Uma frase de apoio abaixo do título, em `muted-foreground`. */
+    /** Uma frase de apoio abaixo do título, em `muted-foreground`. Some abaixo de `md` para a lista começar mais cedo (#43). */
     description?: ReactNode;
-    /** Ações da página (ex.: "Novo morador"). À direita no desktop; quebram abaixo do título no celular. */
+    /** Ações da página (ex.: "Novo morador"). À direita do título, também no celular; só quebram para baixo quando não cabem (#43). */
     actions?: ReactNode;
     /**
      * Linha acima do título (ex.: "Voltar" de uma página de detalhe). O caminho "Início / Página" já
@@ -26,16 +26,16 @@ export function PageHeader({ title, description, actions, breadcrumb, titleId, c
     return (
         <header
             data-slot="page-header"
-            className={cn('flex flex-col gap-4 md:flex-row md:items-start md:justify-between', className)}
+            className={cn('flex flex-wrap items-start justify-between gap-x-4 gap-y-3', className)}
         >
-            <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-w-0 flex-auto flex-col gap-1">
                 {breadcrumb}
                 <h1 id={titleId} className="text-h1 text-foreground">
                     {title}
                 </h1>
-                {description && <p className="text-body-sm text-muted-foreground">{description}</p>}
+                {description && <p className="hidden text-body-sm text-muted-foreground md:block">{description}</p>}
             </div>
-            {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+            {actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
         </header>
     );
 }

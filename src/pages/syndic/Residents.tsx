@@ -323,10 +323,12 @@ export function Residents() {
                 actions={
                     <>
                         <Button variant="secondary" onClick={() => setPosterOpen(true)} leftIcon={<QrCode aria-hidden="true" />}>
-                            Gerar cartaz do bot
+                            {/* No celular só o ícone, para a lista começar mais cedo (#43); o nome continua acessível. */}
+                            <span className="sr-only md:not-sr-only">Gerar cartaz do bot</span>
                         </Button>
                         <Button variant="secondary" onClick={() => setImportOpen(true)} leftIcon={<Upload aria-hidden="true" />}>
-                            Importar CSV
+                            {/* No celular só o ícone, para a lista começar mais cedo (#43); o nome continua acessível. */}
+                            <span className="sr-only md:not-sr-only">Importar CSV</span>
                         </Button>
                         <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
                             Novo morador

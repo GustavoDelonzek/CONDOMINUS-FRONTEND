@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/Input';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
 import { Card } from '@/components/ui/Card';
 import { PageContainer } from '@/components/ui/PageContainer';
@@ -280,6 +281,7 @@ export function Reservations() {
     const [reasonPrompt, setReasonPrompt] = useState<ReasonPrompt | null>(null);
     const [reasonText, setReasonText] = useState('');
     const [creating, setCreating] = useState(false);
+    const [approving, setApproving] = useState<BackendReservation | null>(null);
 
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
@@ -480,6 +482,12 @@ export function Reservations() {
         } finally {
             setActioningId(null);
         }
+    }
+
+    async function confirmApproval() {
+        if (!approving) return;
+        await handleAction(approving, 'confirmed');
+        setApproving(null);
     }
 
     // Made by the syndic, it is already confirmed: shown under "Todos", open in the details.
@@ -765,7 +773,7 @@ export function Reservations() {
                                                 <Button
                                                     variant="success"
                                                     size="lg"
-                                                    onClick={() => handleAction(selectedRes, 'confirmed')}
+                                                    onClick={() => setApproving(selectedRes)}
                                                     disabled={actioningId === selectedRes.id}
                                                     leftIcon={<Check aria-hidden="true" />}
                                                 >
@@ -1140,6 +1148,20 @@ export function Reservations() {
                     </DialogContent>
                 </Dialog>
             )}
+
+            <ConfirmDialog
+                open={approving !== null}
+                title={`Aprovar a reserva ${approving?.protocol ?? ''}?`}
+                message={
+                    approving
+                        ? `${approving.common_area?.name ?? 'Área removida'}, ${formatPeriod(approving.start_time, approving.end_time)}. O morador é avisado pelo WhatsApp.`
+                        : ''
+                }
+                confirmLabel="Aprovar"
+                loading={approving !== null && actioningId === approving.id}
+                onConfirm={confirmApproval}
+                onCancel={() => setApproving(null)}
+            />
         </PageContainer>
     );
 }
