@@ -537,7 +537,7 @@ export function TicketsInbox() {
         if (!activeCondoId || !selected) return;
         const note = closeReasonNote.trim();
         if (needsReason) {
-            // Same rule as the API, checked here to spare a round trip.
+            // Same rule and texts as OccurrenceService::transition in the API, checked here to spare a round trip.
             if (!closeReason) {
                 setCloseErrors({ close_reason: 'Informe o motivo do encerramento.' });
                 return;
@@ -567,6 +567,10 @@ export function TicketsInbox() {
             const fields = fieldErrors(err);
             if (fields.close_reason || fields.close_reason_note) {
                 setCloseErrors({ close_reason: fields.close_reason, close_reason_note: fields.close_reason_note });
+                if (!needsReason) {
+                    // The reason fields are not on screen: our copy of the occurrence is stale.
+                    setSaveError('A ocorrência mudou. Atualize a página e tente novamente.');
+                }
             } else {
                 setSaveError(describeApiError(err, 'Não foi possível salvar as alterações.'));
             }

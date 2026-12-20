@@ -272,7 +272,7 @@ export function WhatsApp() {
                             </div>
                         </div>
 
-                        <div className="order-1 lg:order-2 lg:sticky lg:top-0">
+                        <div className="order-1 lg:order-2 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto">
                             <h2 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-4">
                                 Conexão
                             </h2>
