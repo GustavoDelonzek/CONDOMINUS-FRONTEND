@@ -109,9 +109,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch((err) => {
         if (cancelled) return;
-        // Only a 401 (the refresh failed too) ends the session; a 429 or a
-        // server/network failure keeps it.
-        if (err instanceof ApiError && err.status === 401) {
+        // Only a 429 or a server/network failure keeps the session; a 401
+        // (the refresh failed too) or any other refusal ends it, as before.
+        const transient =
+          err instanceof ApiError && (err.status === 0 || err.status === 429 || err.status >= 500);
+        if (!transient) {
           clearSession();
           setSessionExpired(true);
           return;
