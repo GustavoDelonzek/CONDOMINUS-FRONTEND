@@ -51,7 +51,7 @@ import { Badge } from '@/components/ui/Badge';
 import { softToneClasses } from '@/components/ui/badgeVariants';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { FormField } from '@/components/ui/FormField';
+import { FieldGroup, FormField } from '@/components/ui/FormField';
 import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -709,7 +709,7 @@ export function TicketsInbox() {
                                 />
 
                                 {filterPanelOpen && (
-                                    <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
+                                    <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-md p-4 z-dropdown flex flex-col gap-4">
                                         <div className="flex items-center justify-between">
                                             <p className="text-overline text-muted-foreground">Filtros</p>
                                             <IconButton
@@ -764,7 +764,8 @@ export function TicketsInbox() {
                                             </Select>
                                         </FormField>
 
-                                        <div className="grid grid-cols-2 gap-2">
+                                        {/* Período: legenda dá o contexto de "De" e "Até"; um campo por linha, para a data caber no painel (FRONT #43). */}
+                                        <FieldGroup legend="Data de abertura">
                                             <FormField label="De">
                                                 <Input
                                                     type="date"
@@ -781,7 +782,7 @@ export function TicketsInbox() {
                                                     onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
                                                 />
                                             </FormField>
-                                        </div>
+                                        </FieldGroup>
 
                                         <FormField label="Ordenar">
                                             <Select

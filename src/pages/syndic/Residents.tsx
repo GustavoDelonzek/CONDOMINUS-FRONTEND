@@ -438,8 +438,8 @@ export function Residents() {
 
             <ConfirmDialog
                 open={!!deactivateTarget}
-                title="Desativar cadastro"
-                message={`Desativar o cadastro de "${deactivateTarget?.full_name}"? O histórico é mantido e o cadastro pode ser reativado depois.`}
+                title={`Desativar ${deactivateTarget?.full_name ?? 'cadastro'}?`}
+                message="O histórico é mantido e o cadastro pode ser reativado depois."
                 confirmLabel="Desativar"
                 danger
                 loading={!!deactivateTarget && actioningId === deactivateTarget.id}

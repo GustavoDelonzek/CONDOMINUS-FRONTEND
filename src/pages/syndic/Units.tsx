@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Plus, Pencil, Trash2, DoorOpen, Check, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Plus, Pencil, Trash2, DoorOpen } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
 import * as unitService from '../../services/unitService';
@@ -14,8 +14,9 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { naturalCompare } from '../../lib/sort';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
+import { UnitFormDrawer } from '@/components/ui/UnitFormDrawer';
+import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
-import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { Card } from '@/components/ui/Card';
 import { PageContainer } from '@/components/ui/PageContainer';
@@ -53,17 +54,8 @@ export function Units() {
     const floor = useDebouncedValue(filterFloor.trim());
     const [page, setPage] = useState(1);
 
-    const [newBlockId, setNewBlockId] = useState('');
-    const [newNumber, setNewNumber] = useState('');
-    const [newFloor, setNewFloor] = useState('');
-    const [creating, setCreating] = useState(false);
-    const [createError, setCreateError] = useState<string | null>(null);
-
-    const [editingId, setEditingId] = useState<string | null>(null);
-    const [editNumber, setEditNumber] = useState('');
-    const [editFloor, setEditFloor] = useState('');
-    const [saving, setSaving] = useState(false);
-    const [editError, setEditError] = useState<string | null>(null);
+    /** undefined: fechado; null: nova unidade. */
+    const [formTarget, setFormTarget] = useState<BackendUnit | null | undefined>(undefined);
 
     const [deleteTarget, setDeleteTarget] = useState<BackendUnit | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -158,57 +150,6 @@ export function Units() {
     const currentPage = Math.min(page, lastPage);
     const items = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
-    async function handleCreate(e: FormEvent) {
-        e.preventDefault();
-        if (!activeCondoId || !newBlockId || !newNumber.trim() || !newFloor.trim()) return;
-        setCreating(true);
-        setCreateError(null);
-        try {
-            await unitService.createUnit(activeCondoId, {
-                block_id: newBlockId,
-                number: newNumber.trim(),
-                floor: newFloor.trim(),
-            });
-            setNewNumber('');
-            setNewFloor('');
-            setRefreshToken((t) => t + 1);
-        } catch (err) {
-            setCreateError(err instanceof ApiError ? err.message : 'Não foi possível criar a unidade.');
-        } finally {
-            setCreating(false);
-        }
-    }
-
-    function startEdit(unit: BackendUnit) {
-        setEditingId(unit.id);
-        setEditNumber(unit.number);
-        setEditFloor(unit.floor ?? '');
-        setEditError(null);
-    }
-
-    function cancelEdit() {
-        setEditingId(null);
-        setEditError(null);
-    }
-
-    async function handleSaveEdit(unit: BackendUnit) {
-        if (!activeCondoId || !editNumber.trim() || !editFloor.trim()) return;
-        setSaving(true);
-        setEditError(null);
-        try {
-            await unitService.updateUnit(activeCondoId, unit.id, {
-                number: editNumber.trim(),
-                floor: editFloor.trim(),
-            });
-            setEditingId(null);
-            setRefreshToken((t) => t + 1);
-        } catch (err) {
-            setEditError(err instanceof ApiError ? err.message : 'Não foi possível salvar.');
-        } finally {
-            setSaving(false);
-        }
-    }
-
     async function handleDelete() {
         if (!activeCondoId || !deleteTarget) return;
         setDeleting(true);
@@ -218,6 +159,7 @@ export function Units() {
             setDeleteTarget(null);
             setRefreshToken((t) => t + 1);
         } catch (err) {
+            setDeleteTarget(null);
             setDeleteError(err instanceof ApiError ? err.message : 'Não foi possível excluir a unidade.');
         } finally {
             setDeleting(false);
@@ -226,93 +168,63 @@ export function Units() {
 
     return (
         <PageContainer>
-            <PageHeader title="Unidades" description="Gerencie as unidades deste condomínio." />
+            <PageHeader
+                title="Unidades"
+                description="Gerencie as unidades deste condomínio."
+                actions={
+                    <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
+                        Adicionar unidade
+                    </Button>
+                }
+            />
 
-            <Card padding="sm">
-                <form onSubmit={handleCreate} className="flex flex-col sm:flex-row flex-wrap gap-3">
+            {/* Filtros com rótulo visível e larguras iguais; no celular, número e andar lado a lado (FRONT #43). */}
+            <div role="search" aria-label="Filtrar unidades" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <FormField label="Bloco" className="col-span-2 sm:col-span-1">
                     <Select
-                        aria-label="Bloco da nova unidade"
-                        value={newBlockId}
-                        onChange={(e) => setNewBlockId(e.target.value)}
-                        className="sm:w-48 sm:shrink-0"
+                        value={filterBlockId}
+                        onChange={(e) => {
+                            setFilterBlockId(e.target.value);
+                            setPage(1);
+                        }}
                     >
-                        <option value="">Selecione o bloco</option>
+                        <option value="">Todos os blocos</option>
                         {blocks.map((b) => (
                             <option key={b.id} value={b.id}>
                                 {b.name}
                             </option>
                         ))}
                     </Select>
+                </FormField>
+                <FormField label="Número">
                     <Input
-                        aria-label="Número da nova unidade"
-                        value={newNumber}
-                        onChange={(e) => setNewNumber(e.target.value)}
-                        placeholder="Número (ex.: 101)"
-                        className="sm:flex-1 sm:min-w-36"
+                        type="search"
+                        value={filterNumber}
+                        onChange={(e) => {
+                            setFilterNumber(e.target.value);
+                            setPage(1);
+                        }}
+                        placeholder="Ex.: 101"
                     />
+                </FormField>
+                <FormField label="Andar">
                     <Input
-                        aria-label="Andar da nova unidade"
-                        value={newFloor}
-                        onChange={(e) => setNewFloor(e.target.value)}
-                        placeholder="Andar (ex.: 1)"
-                        className="sm:flex-1 sm:min-w-36"
+                        type="search"
+                        value={filterFloor}
+                        onChange={(e) => {
+                            setFilterFloor(e.target.value);
+                            setPage(1);
+                        }}
+                        placeholder="Ex.: 1"
                     />
-                    <Button
-                        type="submit"
-                        disabled={!newBlockId || !newNumber.trim() || !newFloor.trim()}
-                        loading={creating}
-                        leftIcon={<Plus aria-hidden="true" />}
-                    >
-                        {creating ? 'Criando...' : 'Adicionar unidade'}
-                    </Button>
-                </form>
-            </Card>
-            {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
-            {blocks.length === 0 && (
-                <p className="text-xs text-muted-foreground -mt-4">
-                    Nenhum bloco cadastrado ainda — crie um bloco antes de adicionar unidades.
-                </p>
-            )}
-
-            <div className="flex flex-col sm:flex-row gap-3">
-                <Select
-                    aria-label="Filtrar por bloco"
-                    value={filterBlockId}
-                    onChange={(e) => {
-                        setFilterBlockId(e.target.value);
-                        setPage(1);
-                    }}
-                    className="sm:w-48 sm:shrink-0"
-                >
-                    <option value="">Todos os blocos</option>
-                    {blocks.map((b) => (
-                        <option key={b.id} value={b.id}>
-                            {b.name}
-                        </option>
-                    ))}
-                </Select>
-                <SearchInput
-                    aria-label="Buscar por número"
-                    value={filterNumber}
-                    onChange={(e) => {
-                        setFilterNumber(e.target.value);
-                        setPage(1);
-                    }}
-                    placeholder="Buscar por número..."
-                    className="sm:flex-1"
-                />
-                <SearchInput
-                    aria-label="Buscar por andar"
-                    value={filterFloor}
-                    onChange={(e) => {
-                        setFilterFloor(e.target.value);
-                        setPage(1);
-                    }}
-                    placeholder="Buscar por andar..."
-                    className="sm:flex-1"
-                />
+                </FormField>
             </div>
 
+            {deleteError && (
+                <p role="alert" className="text-caption text-danger">
+                    {deleteError}
+                </p>
+            )}
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
             {residentsError && (
                 <p className="text-xs text-muted-foreground -mt-4">
@@ -324,79 +236,53 @@ export function Units() {
                 {isLoading ? (
                     <SkeletonList label="Carregando unidades..." />
                 ) : items.length === 0 ? (
-                    <EmptyState icon={<DoorOpen size={24} />} message="Nenhuma unidade encontrada." />
+                    <EmptyState
+                        icon={<DoorOpen size={24} />}
+                        message={
+                            filterBlockId || number || floor
+                                ? 'Nenhuma unidade encontrada com esses filtros.'
+                                : 'Nenhuma unidade cadastrada ainda.'
+                        }
+                        action={
+                            !filterBlockId && !number && !floor && blocks.length > 0 ? (
+                                <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
+                                    Adicionar unidade
+                                </Button>
+                            ) : undefined
+                        }
+                    />
                 ) : (
                     <div className="divide-y divide-border">
                         {items.map((unit) => {
-                            const isEditing = editingId === unit.id;
+                            const label = `Unidade ${unit.number}`;
                             return (
-                                <div key={unit.id} className="flex items-center gap-3 px-6 py-4">
-                                    {isEditing ? (
-                                        <>
-                                            <Input
-                                                aria-label={`Número da unidade ${unit.number}`}
-                                                value={editNumber}
-                                                onChange={(e) => setEditNumber(e.target.value)}
-                                                autoFocus
-                                                invalid={!editNumber.trim()}
-                                                className="w-28"
-                                            />
-                                            <Input
-                                                aria-label={`Andar da unidade ${unit.number}`}
-                                                value={editFloor}
-                                                onChange={(e) => setEditFloor(e.target.value)}
-                                                invalid={!editFloor.trim()}
-                                                className="w-28"
-                                            />
-                                            <span className="flex-1 text-xs text-muted-foreground truncate">
-                                                {blockName(unit.block_id)}
-                                            </span>
-                                            {editError && <p className="text-xs text-destructive shrink-0">{editError}</p>}
-                                            <IconButton
-                                                variant="success"
-                                                onClick={() => handleSaveEdit(unit)}
-                                                disabled={!editNumber.trim() || !editFloor.trim()}
-                                                loading={saving}
-                                                title="Salvar"
-                                                aria-label="Salvar"
-                                                icon={<Check className="size-5" />}
-                                            />
-                                            <IconButton
-                                                onClick={cancelEdit}
-                                                disabled={saving}
-                                                title="Cancelar"
-                                                aria-label="Cancelar"
-                                                icon={<X className="size-5" />}
-                                            />
-                                        </>
-                                    ) : (
-                                        <>
-                                            <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-semibold text-foreground truncate">
-                                                    Unidade {unit.number}
-                                                    {unit.floor ? ` · ${unit.floor}º andar` : ''}
-                                                </p>
-                                                <p className="text-xs text-muted-foreground truncate">
-                                                    {blockName(unit.block_id)}
-                                                    {residentsByUnit &&
-                                                        ` · ${residentsLabel(residentsByUnit.get(unit.id) ?? [])}`}
-                                                </p>
-                                            </div>
-                                            <IconButton
-                                                onClick={() => startEdit(unit)}
-                                                title="Editar"
-                                                aria-label="Editar"
-                                                icon={<Pencil />}
-                                            />
-                                            <IconButton
-                                                variant="danger"
-                                                onClick={() => setDeleteTarget(unit)}
-                                                title="Excluir"
-                                                aria-label="Excluir"
-                                                icon={<Trash2 />}
-                                            />
-                                        </>
-                                    )}
+                                <div key={unit.id} className="flex items-center gap-3 px-4 py-4 sm:px-6">
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-sm font-semibold text-foreground truncate">
+                                            {label}
+                                            {unit.floor ? ` · ${unit.floor}º andar` : ''}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground truncate">
+                                            {blockName(unit.block_id)}
+                                            {residentsByUnit && ` · ${residentsLabel(residentsByUnit.get(unit.id) ?? [])}`}
+                                        </p>
+                                    </div>
+                                    <IconButton
+                                        onClick={() => setFormTarget(unit)}
+                                        title="Editar"
+                                        aria-label={`Editar ${label} (${blockName(unit.block_id)})`}
+                                        icon={<Pencil />}
+                                    />
+                                    <IconButton
+                                        variant="danger"
+                                        onClick={() => {
+                                            setDeleteError(null);
+                                            setDeleteTarget(unit);
+                                        }}
+                                        title="Excluir"
+                                        aria-label={`Excluir ${label} (${blockName(unit.block_id)})`}
+                                        icon={<Trash2 />}
+                                    />
                                 </div>
                             );
                         })}
@@ -406,20 +292,34 @@ export function Units() {
                 <Pagination page={currentPage} lastPage={lastPage} total={sorted.length} onChange={setPage} />
             </Card>
 
+            {activeCondoId && formTarget !== undefined && (
+                <UnitFormDrawer
+                    key={formTarget?.id ?? 'new'}
+                    condominiumId={activeCondoId}
+                    unit={formTarget}
+                    blocks={blocks}
+                    onClose={() => setFormTarget(undefined)}
+                    onSaved={() => {
+                        setFormTarget(undefined);
+                        setRefreshToken((t) => t + 1);
+                    }}
+                />
+            )}
+
             <ConfirmDialog
                 open={!!deleteTarget}
-                title="Excluir unidade"
-                message={`Tem certeza que deseja excluir a unidade "${deleteTarget?.number}"? Essa ação não pode ser desfeita.`}
+                title={
+                    deleteTarget
+                        ? `Excluir a unidade ${deleteTarget.number} (${blockName(deleteTarget.block_id)})?`
+                        : 'Excluir unidade?'
+                }
+                message="A unidade é apagada e essa ação não pode ser desfeita."
                 confirmLabel="Excluir"
                 danger
                 loading={deleting}
                 onConfirm={handleDelete}
-                onCancel={() => {
-                    setDeleteTarget(null);
-                    setDeleteError(null);
-                }}
+                onCancel={() => setDeleteTarget(null)}
             />
-            {deleteError && <p className="text-xs text-destructive text-right">{deleteError}</p>}
         </PageContainer>
     );
 }

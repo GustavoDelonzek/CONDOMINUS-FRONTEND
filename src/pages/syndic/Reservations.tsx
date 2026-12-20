@@ -21,7 +21,7 @@ import { ErrorState } from '../../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { borderToneClasses, softToneClasses } from '@/components/ui/badgeVariants';
 import { Button } from '@/components/ui/Button';
-import { FormField } from '@/components/ui/FormField';
+import { FieldGroup, FormField } from '@/components/ui/FormField';
 import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -562,7 +562,7 @@ export function Reservations() {
                                         />
 
                                         {filterPanelOpen && (
-                                            <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
+                                            <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-md p-4 z-dropdown flex flex-col gap-4">
                                                 <div className="flex items-center justify-between">
                                                     <p className="text-overline text-muted-foreground">
                                                         Filtros
@@ -605,7 +605,8 @@ export function Reservations() {
                                                     </Select>
                                                 </FormField>
 
-                                                <div className="grid grid-cols-2 gap-2">
+                                                {/* Período: legenda dá o contexto de "De" e "Até"; um campo por linha, para a data caber no painel (FRONT #43). */}
+                                                <FieldGroup legend="Data da reserva">
                                                     <FormField label="De">
                                                         <Input
                                                             type="date"
@@ -622,7 +623,7 @@ export function Reservations() {
                                                             onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
                                                         />
                                                     </FormField>
-                                                </div>
+                                                </FieldGroup>
 
                                                 {hasExtraFilters && (
                                                     <Button variant="ghost" size="sm" className="self-start" onClick={clearFilters}>

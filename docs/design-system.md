@@ -325,7 +325,7 @@ projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (deci
 | `Skeleton`, `SkeletonList`, `Spinner` | `className`; `rows`, `avatar`, `label`; `size`, `label` | 20 "Carregando..." | #40 |
 | `Tabs` / `SegmentedControl` | Tabs (WAI-ARIA) para trocar de conteúdo; Segmented (`aria-pressed`) para filtro | `SegmentedTabs` misto | #42 |
 | `Toast` (sonner) | `toast.success/error` | nenhum retorno hoje | a criar |
-| `EmptyState`, `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; alinhar aos tokens | — | #40 |
+| `EmptyState`, `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; alinhar aos tokens. `EmptyState` aceita `action` (ex.: "Adicionar bloco") | — | #40, #43 |
 
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
 telas. Variante nova se adiciona no componente, não com `className` na tela.
@@ -537,6 +537,9 @@ PageContainer
 
 - Botão "Novo …" ou "Adicionar …" no `PageHeader` abre um `Sheet` (`md` por padrão). Nada de
   formulário inline no topo da lista.
+  Hoje: Moradores, Reservas e Comunicados (`md`); Blocos, Unidades e Áreas comuns (`sm`, um ou três
+  campos). O mesmo `Sheet` serve para editar; edição inline na linha não é usada. Área comum nova
+  abre em seguida o `Sheet` de edição, onde ficam capacidade e regras de reserva.
 - Rodapé de `Sheet` e `Dialog`: secundário à esquerda e primário à direita; no celular, primário
   em largura total, empilhado acima.
 - Depois de salvar: o `Sheet` fecha, aparece um toast de sucesso e o item novo fica destacado na
