@@ -416,7 +416,8 @@ function WhatsAppPage() {
                                                     precisa recarregar a página.
                                                 </p>
                                                 <Button
-                                                    variant="link"
+                                                    variant="ghost"
+                                                    size="sm"
                                                     className="mt-4"
                                                     onClick={handleConnect}
                                                     loading={isConnecting}

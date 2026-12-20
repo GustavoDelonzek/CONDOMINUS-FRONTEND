@@ -129,7 +129,8 @@ function MediaThumb({
                     <AlertTriangle size={14} /> {state.message}
                 </span>
                 <Button
-                    variant="link"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => {
                         setState({ status: 'loading' });
                         setAttempt((n) => n + 1);
