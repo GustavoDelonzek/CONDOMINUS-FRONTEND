@@ -115,8 +115,9 @@ export function CommonAreas() {
                     <SkeletonList label="Carregando áreas comuns..." />
                 ) : items.length === 0 ? (
                     <EmptyState
-                        icon={<MapPin size={24} />}
-                        message="Nenhuma área comum cadastrada ainda."
+                        icon={MapPin}
+                        title="Nenhuma área comum cadastrada"
+                        description="Cadastre salão de festas, churrasqueira e outros espaços para os moradores reservarem pelo WhatsApp."
                         action={
                             <Button onClick={() => setCreateOpen(true)} leftIcon={<Plus aria-hidden="true" />}>
                                 Adicionar área comum

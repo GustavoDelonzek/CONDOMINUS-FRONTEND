@@ -146,11 +146,32 @@ export function Condominiums() {
                         columns={columns}
                         getKey={(condo) => condo.id}
                         empty={
-                            <EmptyState
-                                icon={<Building2 size={24} />}
-                                message={search ? 'Nenhum condomínio encontrado para essa busca.' : 'Nenhum condomínio cadastrado ainda.'}
-                                action={!search && newButton}
-                            />
+                            search ? (
+                                <EmptyState
+                                    variant="no-results"
+                                    title="Nenhum condomínio encontrado"
+                                    description={`Nenhum condomínio tem “${search}” no nome.`}
+                                    onClearFilters={() => setSearchText('')}
+                                    clearLabel="Limpar busca"
+                                />
+                            ) : (
+                                <EmptyState
+                                    icon={Building2}
+                                    title="Nenhum condomínio cadastrado"
+                                    description={
+                                        canCreate
+                                            ? 'Cadastre o primeiro condomínio atendido pela empresa para começar a gerenciá-lo aqui.'
+                                            : 'Os condomínios da empresa aparecem aqui quando forem cadastrados.'
+                                    }
+                                    action={
+                                        canCreate && (
+                                            <Button onClick={() => setDrawerOpen(true)} leftIcon={<Plus aria-hidden="true" />}>
+                                                Cadastrar condomínio
+                                            </Button>
+                                        )
+                                    }
+                                />
+                            )
                         }
                     />
                     {list && (

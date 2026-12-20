@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
-import { ChevronRight, Megaphone, Plus, RefreshCw } from 'lucide-react';
+import { ChevronRight, Megaphone, Plus, RefreshCw, Users } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import * as announcementService from '../../services/announcementService';
 import type { AnnouncementListMeta, AnnouncementRecipient, BackendAnnouncement } from '../../services/announcementService';
@@ -202,8 +202,14 @@ export function Announcements() {
                         breakpoint="lg"
                         empty={
                             <EmptyState
-                                icon={<Megaphone size={24} />}
-                                message="Nenhum comunicado enviado ainda. Use “Novo comunicado” para avisar os moradores pelo WhatsApp."
+                                icon={Megaphone}
+                                title="Nenhum comunicado enviado"
+                                description="Avise todos os moradores, ou só os de um bloco, de uma vez pelo WhatsApp: obras, assembleias, falta de água."
+                                action={
+                                    <Button onClick={() => setFormOpen(true)} leftIcon={<Plus aria-hidden="true" />}>
+                                        Escrever comunicado
+                                    </Button>
+                                }
                             />
                         }
                     />
@@ -383,7 +389,12 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                             <div className="flex flex-col gap-2">
                                 <h3 className="text-sm font-semibold text-foreground">Destinatários</h3>
                                 {recipients.length === 0 ? (
-                                    <EmptyState className="py-8" message="Nenhum destinatário." />
+                                    <EmptyState
+                                        size="sm"
+                                        icon={Users}
+                                        title="Nenhum destinatário"
+                                        description="Nenhum morador do público escolhido podia receber este comunicado pelo WhatsApp."
+                                    />
                                 ) : (
                                     <Card
                                         flat

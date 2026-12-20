@@ -17,6 +17,7 @@ import { softToneClasses } from '@/components/ui/badgeVariants';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Switch';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton, SkeletonList } from '@/components/ui/Skeleton';
@@ -282,10 +283,11 @@ function WhatsAppPage() {
                         {messagesLoading ? (
                             <SkeletonList avatar label="Carregando mensagens..." />
                         ) : messages.length === 0 ? (
-                            <div className="p-10 text-center">
-                                <MessageCircle size={32} className="mx-auto mb-3 text-muted-foreground opacity-50" />
-                                <p className="text-sm text-muted-foreground">Nenhuma mensagem registrada ainda.</p>
-                            </div>
+                            <EmptyState
+                                icon={MessageCircle}
+                                title="Nenhuma mensagem ainda"
+                                description="As conversas do bot com os moradores aparecem aqui. Para começar, conecte o número do condomínio nesta página e divulgue-o aos moradores."
+                            />
                         ) : (
                             messages.map((msg) => (
                                 <div key={msg.id} className="p-4 flex items-start gap-3">

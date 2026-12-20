@@ -337,7 +337,8 @@ catálogo (§8.6).
 | `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (`count` `null` enquanto carrega; sem `count`, só o rótulo). Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. Os toggles avulsos (período do Relatório, "Sem resposta", resposta/nota interna, dia e horário da reserva) usam o mesmo `aria-pressed`. A alternância "Lista \| Calendário" das Reservas (#53) usa o mesmo componente, sem contador: troca a visualização dos mesmos dados, como um botão de alternância. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo** | `SegmentedTabs` misto | #42, #53 |
 | `InfoDisclosure` | `children` (gatilho visível, ex.: `Badge`), `info` (explicação curta) | `title` como única explicação | #42 |
 | `Toaster` / `toast` (sonner) | `toast.success(título, { description, long })`, `toast.warning`, `toast.error(título, { description, onRetry })` de `@/lib/toast`; `Toaster` montado uma vez no `App` | avisos de sucesso ad hoc (Comunicados, Moradores, admin) e ações sem retorno | #48 |
-| `EmptyState`, `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; alinhar aos tokens. `EmptyState` aceita `action` (ex.: "Adicionar bloco") | — | #40, #43 |
+| `EmptyState` | `title`, `description`, `variant: first-use \| no-results \| all-clear`, `icon` (componente lucide), `action`, `onClearFilters`, `clearLabel`, `size: sm \| md`; ilustração em SVG com tokens, `aria-hidden` (§9.10) | ícone e frase soltos | #40, #54 |
+| `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; alinhar aos tokens | — | #40, #43 |
 
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
 telas. Variante nova se adiciona no componente, não com `className` na tela.
@@ -734,6 +735,41 @@ fica na URL (`?visao=calendario`).
 - Sem biblioteca de calendário: a grade é uma `<table>` com os tokens daqui, e o custo de uma lib
   (bundle, tema, acessibilidade própria) não compensava para períodos fixos.
 
+### 9.10 Estados vazios
+
+`src/components/ui/EmptyState.tsx` (#54; referências: Atlassian e Material, "empty states"). Toda
+lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
+
+- **Peças:** ilustração leve, título curto (`h3`; `body-sm` 600 no `size="sm"`), **uma** frase de
+  orientação (`body-sm` `muted-foreground`, até `max-w-sm`) e a ação principal quando houver.
+- **Ilustração:** SVG em linha, sem imagem externa: disco no tom da variante, órbita tracejada,
+  pontos decorativos, um "prato" `--card` com o ícone da lista (40 px no `md`, 32 px no `sm`, traço
+  1,5, §6.2) e um selo da variante. Só tokens (`fill-primary-soft`, `stroke-success-accent`...),
+  decorativa (`aria-hidden`); o texto informa. Título e orientação ficam num `role="status"`.
+- **Variantes:**
+
+| Variante | Quando | Tom e selo | Ação |
+|---|---|---|---|
+| `first-use` (padrão) | Ainda não existe nada (ou nada nesta aba). Ensina o que aparece ali | Marca, selo "+" | A de criar ("Adicionar bloco", "Escrever comunicado", "Registrar reserva"), `primary`. Se falta um pré-requisito, leva a ele ("Cadastre um bloco primeiro" → "Adicionar bloco") |
+| `no-results` | A busca ou o filtro não achou nada, mas existem itens | Neutro, selo lupa | "Limpar filtros" (`secondary`, `onClearFilters`), que limpa busca e filtros; "Limpar busca" quando só há busca |
+| `all-clear` | Nada pendente: nenhuma ocorrência aberta, nenhuma reserva para decidir, "Tudo em dia" no Início | Success, selo de visto | Nenhuma: o tom é positivo, não há o que fazer |
+
+- **Tamanho:** `md` (padrão) na área de uma lista; `sm` na coluna do mestre-detalhe (Ocorrências,
+  Reservas), em painel e em trecho de detalhe (destinatários de um comunicado).
+- **"Limpar filtros" aqui é `secondary`, não `ghost`** (§8.1): no vazio é a única ação e precisa
+  ser vista.
+- **Texto** (§1.12): título sem ponto final ("Nenhum bloco cadastrado"); a orientação diz o que vai
+  aparecer ali e como começar. Nas listas que se enchem pelo WhatsApp (Ocorrências, Reservas,
+  histórico do bot) ela explica que os moradores usam o WhatsApp.
+- **Onde está (inventário, #54):** Início (`all-clear`); Ocorrências por aba (aberta e sem
+  resposta: `all-clear`; andamento, resolvidas, encerradas e "Todas": `first-use`; com busca ou
+  filtro: `no-results`); Reservas (pendentes: `all-clear`; "Todos": `first-use` com "Registrar
+  reserva"; sem área comum: leva ao cadastro; com busca ou filtro: `no-results`) e calendário sem
+  área; Moradores (sem cadastro, com "Cadastrar morador" e "Importar CSV"; aba de inativos; busca);
+  Unidades (sem bloco, sem unidade, filtros); Blocos; Áreas comuns; Comunicados e destinatários;
+  WhatsApp (histórico); Relatório (período sem ocorrência: `no-results`); admin, Condomínios
+  (sem cadastro e busca); seleção de condomínio sem vínculo.
+
 ---
 
 ## 10. Decisões
@@ -797,7 +833,7 @@ Em cada uma: componentes do catálogo, padrões do §9, acessibilidade (**#42**)
 - Ocorrências como conversa, com indicador de prazo de resposta (referências: Front, Intercom).
   **#52** (§9.8).
 - Visão de calendário semanal das reservas por área (referência: Cal.com). **#53** (§9.9).
-- Empty states com ilustração leve e ação.
+- Empty states com ilustração leve, orientação e ação, em três variantes. **#54** (§9.10).
 
 ### Medida de sucesso
 - Lint de design sem avisos.

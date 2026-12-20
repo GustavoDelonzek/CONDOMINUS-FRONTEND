@@ -216,8 +216,9 @@ export function DataListCatalog() {
                         label="Ocorrências vazias"
                         empty={
                             <EmptyState
-                                icon={<Ticket size={32} strokeWidth={1.5} />}
-                                message="Nenhuma ocorrência por aqui."
+                                icon={Ticket}
+                                title="Nenhuma ocorrência registrada"
+                                description="As ocorrências que os moradores abrirem aparecem aqui."
                                 action={
                                     <Button leftIcon={<Plus />} onClick={() => toast.success('Ação do estado vazio (exemplo)')}>
                                         Registrar ocorrência
@@ -267,22 +268,47 @@ export function FeedbackCatalog() {
         <CatalogItem
             id="empty-error"
             title="EmptyState e ErrorState"
-            description="Vazio com ação; erro de carregamento com Tentar de novo no lugar do conteúdo."
-            doc={{ anchor: '96-retorno-ao-usuário', section: '§9.6' }}
+            description="Vazio com ilustração, orientação e ação, em três variantes; erro de carregamento com Tentar de novo no lugar do conteúdo."
+            doc={{ anchor: '910-estados-vazios', section: '§9.10' }}
         >
-            <Example title="EmptyState" className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <Card flat padding="none">
-                    <EmptyState message="Nenhum bloco cadastrado." icon={<Layers size={32} strokeWidth={1.5} />} />
-                </Card>
+            <Example title="EmptyState: primeiro uso, sem resultado e tudo resolvido" className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3">
                 <Card flat padding="none">
                     <EmptyState
-                        message="Nenhum bloco cadastrado."
-                        icon={<Layers size={32} strokeWidth={1.5} />}
+                        icon={Layers}
+                        title="Nenhum bloco cadastrado"
+                        description="Blocos agrupam as unidades. Comece por eles e depois cadastre as unidades."
                         action={
                             <Button leftIcon={<Plus />} onClick={() => toast.success('Ação do estado vazio (exemplo)')}>
                                 Adicionar bloco
                             </Button>
                         }
+                    />
+                </Card>
+                <Card flat padding="none">
+                    <EmptyState
+                        variant="no-results"
+                        title="Nenhum morador encontrado"
+                        description="Nenhum morador ativo tem nome, unidade ou bloco com “Zé”."
+                        onClearFilters={() => toast.success('Filtros limpos (exemplo)')}
+                        clearLabel="Limpar busca"
+                    />
+                </Card>
+                <Card flat padding="none">
+                    <EmptyState
+                        variant="all-clear"
+                        title="Nenhuma ocorrência aberta"
+                        description="Tudo em dia. As novas ocorrências aparecem aqui."
+                    />
+                </Card>
+            </Example>
+            <Example title="EmptyState size=&quot;sm&quot; (coluna de lista, painel)" className="block">
+                <Card flat padding="none" className="max-w-sm">
+                    <EmptyState
+                        size="sm"
+                        variant="no-results"
+                        title="Nenhuma reserva encontrada"
+                        description="Nenhuma reserva desta aba combina com a busca e os filtros escolhidos."
+                        onClearFilters={() => toast.success('Filtros limpos (exemplo)')}
                     />
                 </Card>
             </Example>

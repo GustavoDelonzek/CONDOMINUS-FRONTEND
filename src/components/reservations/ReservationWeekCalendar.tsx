@@ -157,11 +157,15 @@ export function ReservationWeekCalendar({
         return (
             <Card padding="none">
                 <EmptyState
-                    icon={<CalendarDays className="size-8" strokeWidth={1.5} />}
-                    message="Nenhuma área comum cadastrada. Cadastre uma para ver o calendário."
+                    icon={CalendarDays}
+                    title="Nenhuma área comum cadastrada"
+                    description="O calendário mostra a semana de cada área comum. Cadastre uma, como o salão de festas, para ver os horários."
                     action={
-                        <Button variant="secondary" asChild>
-                            <Link to="/syndic/common-areas">Cadastrar área comum</Link>
+                        <Button asChild>
+                            <Link to="/syndic/common-areas">
+                                <Plus aria-hidden="true" />
+                                Cadastrar área comum
+                            </Link>
                         </Button>
                     }
                 />

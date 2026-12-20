@@ -285,7 +285,12 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
 
             {opened.total === 0 ? (
                 <Card padding="none">
-                    <EmptyState icon={<BarChart3 size={24} />} message="Nenhuma ocorrência registrada no período." />
+                    <EmptyState
+                        variant="no-results"
+                        icon={BarChart3}
+                        title="Nenhuma ocorrência no período"
+                        description="Os gráficos por categoria, status e prioridade aparecem quando há ocorrências registradas. Escolha um período maior acima."
+                    />
                 </Card>
             ) : (
                 <div className="grid grid-cols-1 gap-4">

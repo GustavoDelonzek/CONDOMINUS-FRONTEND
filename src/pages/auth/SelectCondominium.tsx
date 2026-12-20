@@ -13,6 +13,7 @@ import {
   whatsAppOnlyMemberships,
 } from '../../lib/roles';
 import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { cardVariants } from '@/components/ui/cardVariants';
 import { cn } from '@/lib/utils';
 
@@ -154,9 +155,12 @@ export function SelectCondominium() {
               ))}
 
               {!showAdminOption && memberships.length === 0 && (
-                <div className="text-center py-8 text-sm text-muted-foreground">
-                  Nenhum condomínio vinculado a este usuário.
-                </div>
+                <EmptyState
+                  size="sm"
+                  icon={Building2}
+                  title="Nenhum condomínio vinculado"
+                  description="Seu usuário ainda não tem acesso a nenhum condomínio. Peça à administradora do condomínio para liberar o acesso ao painel."
+                />
               )}
             </div>
 

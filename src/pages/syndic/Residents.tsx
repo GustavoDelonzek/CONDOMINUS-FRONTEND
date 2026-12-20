@@ -39,6 +39,9 @@ const PER_PAGE = 15;
 
 type Tab = ResidentStatus | 'all';
 
+/** Trecho da frase do vazio de busca, conforme a aba. */
+const TAB_EMPTY_SCOPE: Record<Tab, string> = { active: 'ativo ', inactive: 'inativo ', all: '' };
+
 function unitLabel(resident: BackendResident) {
     if (!resident.unit) return null;
     return {
@@ -371,10 +374,41 @@ export function Residents() {
                         getKey={(resident) => resident.id}
                         breakpoint="xl"
                         empty={
-                            <EmptyState
-                                icon={<Users size={24} />}
-                                message={search ? 'Nenhum morador encontrado para essa busca.' : 'Nenhum morador nesta lista.'}
-                            />
+                            search ? (
+                                <EmptyState
+                                    variant="no-results"
+                                    title="Nenhum morador encontrado"
+                                    description={`Nenhum morador ${TAB_EMPTY_SCOPE[activeTab]}tem nome, unidade ou bloco com “${search}”.`}
+                                    onClearFilters={() => setSearchText('')}
+                                    clearLabel="Limpar busca"
+                                />
+                            ) : activeTab === 'inactive' ? (
+                                <EmptyState
+                                    icon={UserX}
+                                    title="Nenhum morador inativo"
+                                    description="Quem você desativar aparece aqui e pode ser reativado quando voltar ao condomínio."
+                                />
+                            ) : (
+                                <EmptyState
+                                    icon={Users}
+                                    title={activeTab === 'active' && counts && counts.inactive > 0 ? 'Nenhum morador ativo' : 'Nenhum morador cadastrado'}
+                                    description="Cadastre um por um ou importe uma planilha CSV. É pelo telefone cadastrado que o bot reconhece o morador no WhatsApp."
+                                    action={
+                                        <>
+                                            <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
+                                                Cadastrar morador
+                                            </Button>
+                                            <Button
+                                                variant="secondary"
+                                                onClick={() => setImportOpen(true)}
+                                                leftIcon={<Upload aria-hidden="true" />}
+                                            >
+                                                Importar CSV
+                                            </Button>
+                                        </>
+                                    }
+                                />
+                            )
                         }
                     />
 

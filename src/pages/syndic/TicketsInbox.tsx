@@ -15,8 +15,12 @@ import {
     Eye,
     EyeOff,
     ChevronLeft,
+    Archive,
+    CheckCircle2,
+    Hourglass,
+    Inbox,
 } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
 import { usePendingCounts } from '../../contexts/DashboardSummaryContext';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
@@ -168,6 +172,89 @@ function RequesterPhone({
                 )}
             </div>
         </div>
+    );
+}
+
+/**
+ * Vazio da lista de ocorrências (FRONT #54): com busca ou filtro, "nenhum resultado" com
+ * "Limpar filtros"; sem nada aberto ou sem resposta pendente, "tudo resolvido"; nas outras abas,
+ * o que aparece ali. Como as ocorrências chegam pelo WhatsApp, a ação de "Todas" leva ao bot.
+ */
+function InboxEmptyState({
+    tab,
+    unansweredOnly,
+    filtered,
+    onClearFilters,
+}: {
+    tab: InboxTab;
+    unansweredOnly: boolean;
+    filtered: boolean;
+    onClearFilters: () => void;
+}) {
+    if (filtered) {
+        return (
+            <EmptyState
+                size="sm"
+                variant="no-results"
+                title="Nenhuma ocorrência encontrada"
+                description="Nenhuma ocorrência desta aba combina com a busca e os filtros escolhidos."
+                onClearFilters={onClearFilters}
+            />
+        );
+    }
+    if (tab === 'open') {
+        return unansweredOnly ? (
+            <EmptyState
+                size="sm"
+                variant="all-clear"
+                title="Todas as abertas foram respondidas"
+                description="Nenhum morador espera a primeira resposta. As novas ocorrências aparecem aqui."
+            />
+        ) : (
+            <EmptyState
+                size="sm"
+                variant="all-clear"
+                title="Nenhuma ocorrência aberta"
+                description="Tudo em dia. Quando um morador registrar uma ocorrência pelo WhatsApp, ela aparece aqui."
+            />
+        );
+    }
+    if (tab === 'in_progress') {
+        return (
+            <EmptyState
+                size="sm"
+                icon={Hourglass}
+                title="Nenhuma ocorrência em andamento"
+                description="Ao mudar o status de uma ocorrência aberta para em andamento, ela passa para esta aba."
+            />
+        );
+    }
+    if (tab === 'resolved' || tab === 'closed') {
+        return (
+            <EmptyState
+                size="sm"
+                icon={tab === 'resolved' ? CheckCircle2 : Archive}
+                title={tab === 'resolved' ? 'Nenhuma ocorrência resolvida' : 'Nenhuma ocorrência encerrada'}
+                description={
+                    tab === 'resolved'
+                        ? 'As ocorrências que você marcar como resolvidas ficam aqui.'
+                        : 'As ocorrências encerradas, com o motivo do encerramento, ficam aqui.'
+                }
+            />
+        );
+    }
+    return (
+        <EmptyState
+            size="sm"
+            icon={Inbox}
+            title="Nenhuma ocorrência registrada"
+            description="Os moradores registram ocorrências pelo WhatsApp do condomínio. Confira se o número do bot está conectado."
+            action={
+                <Button asChild variant="secondary">
+                    <Link to="/syndic/whatsapp">Ver o WhatsApp do condomínio</Link>
+                </Button>
+            }
+        />
     );
 }
 
@@ -800,13 +887,14 @@ export function TicketsInbox() {
                     {loadError && !list ? null : !list ? (
                         <SkeletonList label="Carregando ocorrências..." />
                     ) : items.length === 0 ? (
-                        <EmptyState
-                            className="py-12"
-                            message={
-                                unansweredOnly && !search && !hasExtraFilters
-                                    ? 'Nenhuma ocorrência aberta sem resposta.'
-                                    : 'Nenhuma ocorrência encontrada.'
-                            }
+                        <InboxEmptyState
+                            tab={activeTab}
+                            unansweredOnly={unansweredOnly}
+                            filtered={!!search || hasExtraFilters}
+                            onClearFilters={() => {
+                                clearFilters();
+                                setSearchText('');
+                            }}
                         />
                     ) : (
                         items.map((occ) => {

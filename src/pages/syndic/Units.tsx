@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, DoorOpen } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, Pencil, Trash2, DoorOpen, Layers } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
 import * as unitService from '../../services/unitService';
@@ -40,6 +41,8 @@ function residentsLabel(names: string[]) {
 export function Units() {
     const { activeCondoId } = useCondo();
     const [blocks, setBlocks] = useState<BackendBlock[]>([]);
+    /** Blocks answered for this condominium: null while loading, false when the request failed. */
+    const [blocksLoaded, setBlocksLoaded] = useState<{ condoId: string; ok: boolean } | null>(null);
     const [units, setUnits] = useState<BackendUnit[]>([]);
     /** Active residents' names per unit; null while loading or on error. */
     const [residentsByUnit, setResidentsByUnit] = useState<Map<string, string[]> | null>(null);
@@ -54,6 +57,17 @@ export function Units() {
     const number = useDebouncedValue(filterNumber.trim());
     const floor = useDebouncedValue(filterFloor.trim());
     const [page, setPage] = useState(1);
+    const blocksState = blocksLoaded?.condoId === activeCondoId ? blocksLoaded : null;
+    // Only says "cadastre um bloco primeiro" when the API answered that there is none.
+    const noBlocks = !!blocksState?.ok && blocks.length === 0;
+    const hasFilters = !!filterBlockId || !!filterNumber.trim() || !!filterFloor.trim();
+
+    function clearFilters() {
+        setFilterBlockId('');
+        setFilterNumber('');
+        setFilterFloor('');
+        setPage(1);
+    }
 
     /** undefined: fechado; null: nova unidade. */
     const [formTarget, setFormTarget] = useState<BackendUnit | null | undefined>(undefined);
@@ -67,10 +81,14 @@ export function Units() {
         blockService
             .listBlocks(activeCondoId, 100)
             .then((result) => {
-                if (!cancelled) setBlocks([...result.items].sort((a, b) => naturalCompare(a.name, b.name)));
+                if (cancelled) return;
+                setBlocks([...result.items].sort((a, b) => naturalCompare(a.name, b.name)));
+                setBlocksLoaded({ condoId: activeCondoId, ok: true });
             })
             .catch(() => {
-                if (!cancelled) setBlocks([]);
+                if (cancelled) return;
+                setBlocks([]);
+                setBlocksLoaded({ condoId: activeCondoId, ok: false });
             });
         return () => {
             cancelled = true;
@@ -228,24 +246,42 @@ export function Units() {
             )}
 
             <Card padding="none">
-                {isLoading ? (
+                {isLoading || !blocksState ? (
                     <SkeletonList label="Carregando unidades..." />
                 ) : items.length === 0 ? (
-                    <EmptyState
-                        icon={<DoorOpen size={24} />}
-                        message={
-                            filterBlockId || number || floor
-                                ? 'Nenhuma unidade encontrada com esses filtros.'
-                                : 'Nenhuma unidade cadastrada ainda.'
-                        }
-                        action={
-                            !filterBlockId && !number && !floor && blocks.length > 0 ? (
+                    hasFilters ? (
+                        <EmptyState
+                            variant="no-results"
+                            title="Nenhuma unidade encontrada"
+                            description="Nenhuma unidade combina com os filtros de bloco, número e andar escolhidos."
+                            onClearFilters={clearFilters}
+                        />
+                    ) : noBlocks ? (
+                        <EmptyState
+                            icon={Layers}
+                            title="Cadastre um bloco primeiro"
+                            description="Toda unidade pertence a um bloco. Crie os blocos do condomínio e volte para cadastrar as unidades."
+                            action={
+                                <Button asChild>
+                                    <Link to="/syndic/blocks">
+                                        <Plus aria-hidden="true" />
+                                        Adicionar bloco
+                                    </Link>
+                                </Button>
+                            }
+                        />
+                    ) : (
+                        <EmptyState
+                            icon={DoorOpen}
+                            title="Nenhuma unidade cadastrada"
+                            description="Cadastre os apartamentos ou casas de cada bloco. Depois, vincule os moradores a eles."
+                            action={
                                 <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
                                     Adicionar unidade
                                 </Button>
-                            ) : undefined
-                        }
-                    />
+                            }
+                        />
+                    )
                 ) : (
                     <div className="divide-y divide-border">
                         {items.map((unit) => {

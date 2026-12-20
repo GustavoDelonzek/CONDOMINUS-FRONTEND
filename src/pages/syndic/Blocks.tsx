@@ -126,8 +126,9 @@ export function Blocks() {
                     <SkeletonList label="Carregando blocos..." />
                 ) : items.length === 0 ? (
                     <EmptyState
-                        icon={<Layers size={24} />}
-                        message="Nenhum bloco cadastrado ainda."
+                        icon={Layers}
+                        title="Nenhum bloco cadastrado"
+                        description="Blocos agrupam as unidades (torres, prédios ou alas). Comece por eles e depois cadastre as unidades."
                         action={
                             <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
                                 Adicionar bloco

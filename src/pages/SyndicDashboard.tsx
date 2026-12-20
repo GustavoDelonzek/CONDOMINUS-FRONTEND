@@ -5,7 +5,6 @@ import {
     AlertTriangle,
     Bot,
     Calendar,
-    CheckCircle2,
     ChevronRight,
     Clock,
     RefreshCw,
@@ -26,6 +25,7 @@ import { ErrorState } from '../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -198,11 +198,12 @@ function Attention({
             </h2>
 
             {nothingPending ? (
-                <div className="flex flex-col items-center text-center gap-2 py-8">
-                    <CheckCircle2 size={40} strokeWidth={1.5} aria-hidden="true" className="text-success" />
-                    <p className="text-h3 text-foreground">Tudo em dia</p>
-                    <p className="text-sm text-muted-foreground">Nenhuma ocorrência sem resposta e nenhuma reserva para decidir.</p>
-                </div>
+                <EmptyState
+                    variant="all-clear"
+                    className="py-8"
+                    title="Tudo em dia"
+                    description="Nenhuma ocorrência sem resposta e nenhuma reserva para decidir. O que precisar de você aparece aqui."
+                />
             ) : (
                 <>
                     {whatsappDown && !bannerShown && <WhatsAppAlert whatsapp={whatsapp} now={now} />}

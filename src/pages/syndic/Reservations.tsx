@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Plus, ChevronLeft } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Plus, ChevronLeft, MapPin } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError, isRetryable } from '../../lib/apiErrors';
 import { toast } from '../../lib/toast';
@@ -839,7 +839,52 @@ export function Reservations() {
                                 {!list && !loadError ? (
                                     <SkeletonList label="Carregando reservas..." />
                                 ) : items.length === 0 ? (
-                                    <EmptyState className="py-12" message="Nenhuma reserva encontrada." />
+                                    !!search || hasExtraFilters ? (
+                                        <EmptyState
+                                            size="sm"
+                                            variant="no-results"
+                                            title="Nenhuma reserva encontrada"
+                                            description="Nenhuma reserva desta aba combina com a busca e os filtros escolhidos."
+                                            onClearFilters={() => {
+                                                clearFilters();
+                                                setSearchText('');
+                                            }}
+                                        />
+                                    ) : commonAreas?.length === 0 ? (
+                                        <EmptyState
+                                            size="sm"
+                                            icon={MapPin}
+                                            title="Cadastre uma área comum primeiro"
+                                            description="As reservas são de áreas comuns, como o salão de festas. Cadastre uma para os moradores poderem reservar."
+                                            action={
+                                                <Button asChild>
+                                                    <Link to="/syndic/common-areas">
+                                                        <Plus aria-hidden="true" />
+                                                        Cadastrar área comum
+                                                    </Link>
+                                                </Button>
+                                            }
+                                        />
+                                    ) : activeTab === 'pending' ? (
+                                        <EmptyState
+                                            size="sm"
+                                            variant="all-clear"
+                                            title="Nenhuma reserva para decidir"
+                                            description="Tudo em dia. Os pedidos que os moradores fizerem pelo WhatsApp aparecem aqui para aprovar ou recusar."
+                                        />
+                                    ) : (
+                                        <EmptyState
+                                            size="sm"
+                                            icon={CalendarIcon}
+                                            title="Nenhuma reserva ainda"
+                                            description="Os moradores pedem reservas das áreas comuns pelo WhatsApp. Você também pode registrar uma aqui."
+                                            action={
+                                                <Button onClick={() => openNewReservation()} leftIcon={<Plus aria-hidden="true" />}>
+                                                    Registrar reserva
+                                                </Button>
+                                            }
+                                        />
+                                    )
                                 ) : (
                                     items.map((res) => (
                                         <button
