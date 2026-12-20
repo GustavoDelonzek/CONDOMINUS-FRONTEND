@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
     AlertCircle,
@@ -15,17 +15,11 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useCondo } from '../contexts/CondoContext';
 import { isWhatsAppDropped, useWhatsAppConnection } from '../contexts/WhatsAppConnectionContext';
-import { describeApiError } from '../lib/apiErrors';
+import { useDashboardSummary } from '../contexts/DashboardSummaryContext';
 import { formatAge, formatDateTime, formatDuration, toLocalDateString } from '../lib/format';
 import { useNow } from '../hooks/useDebouncedValue';
-import * as dashboardService from '../services/dashboardService';
 import type { DashboardSummary, DashboardWhatsApp, PendingOccurrence, PendingReservation } from '../services/dashboardService';
 import { CATEGORY_LABELS } from '../services/occurrenceService';
-
-/** Shared with the WhatsApp banner poll so the API cache serves both. */
-const PERIOD_DAYS = dashboardService.SUMMARY_PERIOD_DAYS;
-/** Items per list in "Precisa da sua atenção". */
-const PENDING_LIMIT = dashboardService.SUMMARY_PENDING_LIMIT;
 
 const WHATSAPP_ALERTS: Record<string, { title: string; text: string }> = {
     not_configured: {
@@ -305,43 +299,12 @@ function Kpis({ summary }: { summary: DashboardSummary }) {
 
 export function SyndicDashboard() {
     const { user } = useAuth();
-    const { activeCondoId, activeMembership } = useCondo();
-    const { whatsapp: liveWhatsApp, reportSummary } = useWhatsAppConnection();
+    const { activeMembership } = useCondo();
+    const { whatsapp: liveWhatsApp } = useWhatsAppConnection();
+    // The panel's single summary poller (FRONT #20): coming back to the home
+    // shows the last summary at once instead of asking again.
+    const { summary: shown, error, isRefreshing: isFetching, refresh } = useDashboardSummary();
     const now = useNow();
-    const [refreshToken, setRefreshToken] = useState(0);
-    const [summary, setSummary] = useState<{ key: string; data: DashboardSummary } | null>(null);
-    const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null);
-
-    const requestKey = `${activeCondoId}|${refreshToken}`;
-
-    useEffect(() => {
-        if (!activeCondoId) return;
-        let cancelled = false;
-        const condominiumId = activeCondoId;
-        const key = `${condominiumId}|${refreshToken}`;
-        const requestedAt = Date.now();
-        dashboardService
-            .getDashboardSummary(condominiumId, PERIOD_DAYS, PENDING_LIMIT)
-            .then((data) => {
-                if (cancelled) return;
-                setSummary({ key, data });
-                reportSummary(condominiumId, data, requestedAt);
-            })
-            .catch((err) => {
-                if (cancelled) return;
-                setLoadError({ key, message: describeApiError(err, 'Não foi possível carregar o resumo do condomínio.') });
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [activeCondoId, refreshToken, reportSummary]);
-
-    // Data of another condominium never stays on screen; a refresh of the
-    // same one keeps the previous numbers until the new ones arrive.
-    const condoPrefix = `${activeCondoId}|`;
-    const shown = summary?.key.startsWith(condoPrefix) ? summary.data : null;
-    const error = loadError?.key === requestKey ? loadError.message : null;
-    const isFetching = summary?.key !== requestKey && !error;
 
     const firstName = user?.name?.split(' ')[0];
 
@@ -355,7 +318,7 @@ export function SyndicDashboard() {
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
                     {shown && <span>Atualizado às {formatTime(shown.generated_at)}</span>}
                     <button
-                        onClick={() => setRefreshToken((t) => t + 1)}
+                        onClick={refresh}
                         disabled={isFetching}
                         className="flex items-center gap-1.5 font-semibold text-brand bg-brand/10 hover:bg-brand/20 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-60 cursor-pointer"
                     >
@@ -369,7 +332,7 @@ export function SyndicDashboard() {
                 <div className="flex items-start gap-3 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
                     <p className="flex-1">{error}</p>
                     <button
-                        onClick={() => setRefreshToken((t) => t + 1)}
+                        onClick={refresh}
                         className="shrink-0 font-semibold underline cursor-pointer"
                     >
                         Tentar de novo

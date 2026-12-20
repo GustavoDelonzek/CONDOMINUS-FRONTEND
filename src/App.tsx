@@ -20,6 +20,7 @@ import { Reservations } from './pages/syndic/Reservations';
 import { WhatsApp } from './pages/syndic/WhatsApp';
 import { WhatsAppDisconnectedBanner } from './components/layout/WhatsAppDisconnectedBanner';
 import { WhatsAppConnectionProvider } from './contexts/WhatsAppConnectionProvider';
+import { DashboardSummaryProvider } from './contexts/DashboardSummaryProvider';
 import { Login } from './pages/auth/Login';
 import { SelectCondominium } from './pages/auth/SelectCondominium';
 import { RequireAuth, RequireAdminAccess, RequireSyndicAccess } from './routes/guards';
@@ -181,7 +182,9 @@ function App() {
         element={
           <RequireSyndicAccess>
             <WhatsAppConnectionProvider>
-              <SyndicLayout />
+              <DashboardSummaryProvider>
+                <SyndicLayout />
+              </DashboardSummaryProvider>
             </WhatsAppConnectionProvider>
           </RequireSyndicAccess>
         }

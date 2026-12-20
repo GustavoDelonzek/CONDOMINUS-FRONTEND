@@ -170,7 +170,9 @@ export function WhatsApp() {
     useEffect(() => {
         if (status !== 'connecting' || !activeCondoId) return;
         let cancelled = false;
+        // Only this screen polls the instance; paused while the tab is hidden (FRONT #20).
         const interval = setInterval(() => {
+            if (document.visibilityState === 'hidden') return;
             whatsappService
                 .getInstanceStatus(activeCondoId)
                 .then((res) => {

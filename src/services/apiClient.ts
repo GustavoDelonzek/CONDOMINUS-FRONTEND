@@ -42,6 +42,54 @@ export class ApiError extends Error {
   }
 }
 
+/** Neutral message of a request still refused by the rate limit after the retries. */
+export const RATE_LIMIT_MESSAGE = 'Muitas requisições, tente em instantes.';
+
+const NETWORK_ERROR_MESSAGE = 'Não foi possível conectar ao servidor.';
+
+/** Retries of a 429 before giving up with RATE_LIMIT_MESSAGE. */
+const MAX_RATE_LIMIT_RETRIES = 2;
+/** A longer Retry-After (e.g. the login limit) is not waited for: the user sees the message at once. */
+const MAX_RATE_LIMIT_WAIT_MS = 10_000;
+
+/** Wait before repeating a 429: the Retry-After the API sent, or 1 s, 2 s... */
+function rateLimitWaitMs(response: Response, attempt: number): number {
+  // Only readable cross-origin if the API exposes it (CORS); otherwise the backoff applies.
+  const header = response.headers.get('Retry-After');
+  if (header) {
+    const seconds = Number(header);
+    if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+    const date = Date.parse(header);
+    if (!Number.isNaN(date)) return Math.max(0, date - Date.now());
+  }
+  return 1000 * 2 ** attempt;
+}
+
+/**
+ * fetch that repeats a 429 (Too Many Requests) a few times. The rate limit
+ * refuses the request before it runs, so repeating is safe for any method.
+ * Network failures become an ApiError with status 0.
+ */
+async function fetchRetryingRateLimit(url: string, init: RequestInit): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    let response: Response;
+    try {
+      response = await fetch(url, init);
+    } catch {
+      throw new ApiError(0, NETWORK_ERROR_MESSAGE);
+    }
+    if (response.status !== 429 || attempt >= MAX_RATE_LIMIT_RETRIES) return response;
+    const wait = rateLimitWaitMs(response, attempt);
+    if (wait > MAX_RATE_LIMIT_WAIT_MS) return response;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+}
+
+/** Error of a refresh that did not say the session is over (429, 5xx, network). */
+function isTransientStatus(status: number): boolean {
+  return status === 0 || status === 429 || status >= 500;
+}
+
 // Paths that must not trigger a refresh on 401: a wrong password is not an
 // expired session, and a failed refresh or logout must not refresh again.
 const NO_REFRESH_PATHS = new Set(['/v1/login', '/v1/refresh', '/v1/logout']);
@@ -85,26 +133,39 @@ function adoptToken(token: string) {
   tokenRefreshedHandler?.(token);
 }
 
-async function callRefresh(expiredToken: string): Promise<string | null> {
+/**
+ * New token, null when the API refused the refresh (the session is over), or
+ * an ApiError when the refresh could not be done now (429, 5xx, network):
+ * that is not an expired session and must not log out.
+ */
+async function callRefresh(expiredToken: string): Promise<string | null | ApiError> {
+  let response: Response;
   try {
-    const response = await fetch(`${BASE_URL}/v1/refresh`, {
+    response = await fetchRetryingRateLimit(`${BASE_URL}/v1/refresh`, {
       method: 'POST',
       headers: { Accept: 'application/json', Authorization: `Bearer ${expiredToken}` },
     });
-    if (response.ok) {
-      const data = await response.json().catch(() => null);
-      if (typeof data?.token === 'string') return data.token;
-    }
-  } catch {
-    // Network failure: handled below like a refused refresh.
+  } catch (err) {
+    return err instanceof ApiError ? err : new ApiError(0, NETWORK_ERROR_MESSAGE);
+  }
+  if (response.ok) {
+    const data = await response.json().catch(() => null);
+    if (typeof data?.token === 'string') return data.token;
+    return null;
+  }
+  if (response.status === 429) return new ApiError(429, RATE_LIMIT_MESSAGE);
+  if (isTransientStatus(response.status)) {
+    return new ApiError(response.status, 'O servidor não respondeu. Tente novamente em instantes.');
   }
   return null;
 }
 
 /**
  * New token to retry a request that got a 401 with `failedToken`, or null when
- * the session is over. Single-flight: the backend accepts each token for one
- * refresh only (no grace period), so concurrent 401s share the same call.
+ * the session is over. Rejects with an ApiError when the refresh could not be
+ * done now (429, 5xx, network): the session stays. Single-flight: the backend
+ * accepts each token for one refresh only (no grace period), so concurrent
+ * 401s share the same call.
  */
 function renewToken(failedToken: string): Promise<string | null> {
   // Another request (or another tab) already swapped the token: just retry.
@@ -118,17 +179,20 @@ function renewToken(failedToken: string): Promise<string | null> {
 
   if (!refreshInFlight) {
     refreshInFlight = callRefresh(failedToken)
-      .then((token) => {
-        if (token) {
-          adoptToken(token);
-          return token;
+      .then((result) => {
+        if (typeof result === 'string') {
+          adoptToken(result);
+          return result;
         }
         // A refused refresh may mean another tab refreshed this same token
         // first; its new token is in localStorage.
         const next = storedToken();
-        if (!next || next === failedToken || !isSameUser(next, failedToken)) return null;
-        adoptToken(next);
-        return next;
+        if (next && next !== failedToken && isSameUser(next, failedToken)) {
+          adoptToken(next);
+          return next;
+        }
+        if (result instanceof ApiError) throw result;
+        return null;
       })
       .finally(() => {
         refreshInFlight = null;
@@ -139,27 +203,31 @@ function renewToken(failedToken: string): Promise<string | null> {
 
 /**
  * fetch with the JWT; on the first 401 renews the token once and repeats the
- * request. A second 401 (or a failed refresh) is returned to the caller, which
- * logs out as before.
+ * request. A second 401 (or a refused refresh) is returned to the caller,
+ * which logs out as before. A refresh that could not be done now (429, 5xx,
+ * network) throws its ApiError instead: never a logout. A 429 is repeated
+ * with backoff before it reaches the caller.
  */
 async function fetchWithAuth(path: string, token: string | null, init: (token: string | null) => RequestInit): Promise<Response> {
-  let response: Response;
-  try {
-    response = await fetch(`${BASE_URL}${path}`, init(token));
-  } catch {
-    throw new ApiError(0, 'Não foi possível conectar ao servidor.');
-  }
+  const response = await fetchRetryingRateLimit(`${BASE_URL}${path}`, init(token));
 
   if (response.status !== 401 || !token || NO_REFRESH_PATHS.has(path)) return response;
 
   const newToken = await renewToken(token);
   if (!newToken) return response;
 
-  try {
-    return await fetch(`${BASE_URL}${path}`, init(newToken));
-  } catch {
-    throw new ApiError(0, 'Não foi possível conectar ao servidor.');
-  }
+  return fetchRetryingRateLimit(`${BASE_URL}${path}`, init(newToken));
+}
+
+/** Only a 401 for a request sent with a token (after the refresh failed) ends the session. */
+function isSessionOver(status: number, token: string | null): boolean {
+  return status === 401 && !!token;
+}
+
+/** Message of a failed response: 429 gets the neutral one, never "sessão expirou". */
+function errorMessage(status: number, data: { message?: unknown } | null, path: string): string {
+  if (status === 429) return RATE_LIMIT_MESSAGE;
+  return typeof data?.message === 'string' ? data.message : `Erro ${status} ao chamar ${path}`;
 }
 
 interface RequestOptions {
@@ -192,10 +260,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    if (response.status === 401) {
+    if (isSessionOver(response.status, effectiveToken)) {
       unauthorizedHandler?.();
     }
-    const message = typeof data?.message === 'string' ? data.message : `Erro ${response.status} ao chamar ${path}`;
+    const message = errorMessage(response.status, data, path);
     const code = typeof data?.code === 'string' ? data.code : undefined;
     throw new ApiError(response.status, message, data?.errors, code);
   }
@@ -223,17 +291,17 @@ export async function apiRequestBlob(path: string, options: Pick<RequestOptions,
   }));
 
   if (!response.ok) {
-    if (response.status === 401) {
+    if (isSessionOver(response.status, effectiveToken)) {
       unauthorizedHandler?.();
     }
     const data = await response.json().catch(() => null);
-    const message = typeof data?.message === 'string' ? data.message : `Erro ${response.status} ao chamar ${path}`;
+    const message = errorMessage(response.status, data, path);
     throw new ApiError(response.status, message, data?.errors);
   }
 
   try {
     return await response.blob();
   } catch {
-    throw new ApiError(0, 'Não foi possível conectar ao servidor.');
+    throw new ApiError(0, NETWORK_ERROR_MESSAGE);
   }
 }

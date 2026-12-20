@@ -1,15 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WhatsAppConnectionContext } from './WhatsAppConnectionContext';
 import { useCondo } from './CondoContext';
-import * as dashboardService from '../services/dashboardService';
 import type { DashboardSummary, DashboardWhatsApp } from '../services/dashboardService';
 
-/**
- * How often the syndic's panel asks the summary again while the tab is
- * visible. Same period and limit as the home (SUMMARY_PERIOD_DAYS and
- * SUMMARY_PENDING_LIMIT), so the API cache serves both.
- */
-const POLL_MS = 60_000;
 /** The API caches the summary for up to 60 s (CONDOMINUS#32). */
 const SUMMARY_CACHE_MS = 60_000;
 
@@ -21,8 +14,8 @@ interface Known {
 
 /**
  * Keeps the WhatsApp state of the active condominium for the whole syndic
- * panel (CONDOMINUS#47), from the same summary the home uses: asked again
- * every minute and when the tab comes back, no websocket.
+ * panel (CONDOMINUS#47), from the summary that DashboardSummaryProvider
+ * polls (FRONT #20) and the WhatsApp screen's own checks.
  */
 export function WhatsAppConnectionProvider({ children }: { children: ReactNode }) {
   const { activeCondoId } = useCondo();
@@ -71,41 +64,6 @@ export function WhatsAppConnectionProvider({ children }: { children: ReactNode }
       };
     });
   }, []);
-
-  useEffect(() => {
-    if (!activeCondoId) return;
-    const condominiumId = activeCondoId;
-    let cancelled = false;
-
-    function poll() {
-      if (document.visibilityState === 'hidden') return;
-      const requestedAt = Date.now();
-      dashboardService
-        .getDashboardSummary(
-          condominiumId,
-          dashboardService.SUMMARY_PERIOD_DAYS,
-          dashboardService.SUMMARY_PENDING_LIMIT
-        )
-        .then((summary) => {
-          if (!cancelled) reportSummary(condominiumId, summary, requestedAt);
-        })
-        // The banner is a hint: a failed poll keeps the last state.
-        .catch(() => {});
-    }
-
-    function onVisibilityChange() {
-      if (document.visibilityState === 'visible') poll();
-    }
-
-    poll();
-    const timer = setInterval(poll, POLL_MS);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
-  }, [activeCondoId, reportSummary]);
 
   const whatsapp = known && known.condominiumId === activeCondoId ? known.whatsapp : null;
 
