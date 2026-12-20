@@ -200,7 +200,18 @@ function WhatsAppAlert({ whatsapp, now }: { whatsapp: DashboardWhatsApp; now: nu
     );
 }
 
-function Attention({ summary, whatsapp, now }: { summary: DashboardSummary; whatsapp: DashboardWhatsApp; now: number }) {
+function Attention({
+    summary,
+    whatsapp,
+    bannerShown,
+    now,
+}: {
+    summary: DashboardSummary;
+    whatsapp: DashboardWhatsApp;
+    /** The panel's banner already says the WhatsApp went down: not twice on the home (FRONT #43). */
+    bannerShown: boolean;
+    now: number;
+}) {
     const { occurrences, reservations } = summary.pending;
     const whatsappDown = !whatsapp.connected;
     const nothingPending = occurrences.total === 0 && reservations.total === 0 && !whatsappDown;
@@ -217,7 +228,7 @@ function Attention({ summary, whatsapp, now }: { summary: DashboardSummary; what
                 </div>
             ) : (
                 <>
-                    {whatsappDown && <WhatsAppAlert whatsapp={whatsapp} now={now} />}
+                    {whatsappDown && !bannerShown && <WhatsAppAlert whatsapp={whatsapp} now={now} />}
 
                     {occurrences.total > 0 && (
                         <PendingGroup
@@ -343,7 +354,12 @@ export function SyndicDashboard() {
                 <div className={`flex flex-col gap-6 transition-opacity ${isFetching ? 'opacity-60' : ''}`}>
                     {/* The WhatsApp state follows the panel's polling: the alert
                         goes away by itself on reconnect (CONDOMINUS#47). */}
-                    <Attention summary={shown} whatsapp={liveWhatsApp ?? shown.whatsapp} now={now} />
+                    <Attention
+                        summary={shown}
+                        whatsapp={liveWhatsApp ?? shown.whatsapp}
+                        bannerShown={isWhatsAppDropped(liveWhatsApp)}
+                        now={now}
+                    />
                     <Kpis summary={shown} />
                 </div>
             )}
