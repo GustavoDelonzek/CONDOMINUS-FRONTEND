@@ -19,6 +19,7 @@ import { TicketsInbox } from './pages/syndic/TicketsInbox';
 import { Reservations } from './pages/syndic/Reservations';
 import { WhatsApp } from './pages/syndic/WhatsApp';
 import { WhatsAppDisconnectedBanner } from './components/layout/WhatsAppDisconnectedBanner';
+import { PendingAlerts } from './components/layout/PendingAlerts';
 import { WhatsAppConnectionProvider } from './contexts/WhatsAppConnectionProvider';
 import { DashboardSummaryProvider } from './contexts/DashboardSummaryProvider';
 import { Login } from './pages/auth/Login';
@@ -131,6 +132,7 @@ function SyndicLayout() {
           </Routes>
         </div>
       </main>
+      <PendingAlerts />
     </div>
   );
 }

@@ -20,3 +20,23 @@ export function useDashboardSummary() {
   if (!ctx) throw new Error('useDashboardSummary deve ser usado dentro de <DashboardSummaryProvider>');
   return ctx;
 }
+
+export interface PendingCounts {
+  /** Open occurrences with no reply yet. */
+  occurrences: number;
+  /** Reservations waiting for the syndic's decision. */
+  reservations: number;
+}
+
+/**
+ * Pending items of the active condominium for the menu badges, the tab title
+ * and the "something new" notice (FRONT #24); null until the first summary.
+ */
+export function usePendingCounts(): PendingCounts | null {
+  const { summary } = useDashboardSummary();
+  if (!summary) return null;
+  return {
+    occurrences: summary.pending.occurrences.total,
+    reservations: summary.pending.reservations.total,
+  };
+}
