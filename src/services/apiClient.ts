@@ -78,3 +78,41 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   return data as T;
 }
+
+/**
+ * GET of a file behind the API's auth (JWT and X-Condo-Id), e.g. the photo of
+ * an occurrence (CONDOMINUS#11). An <img src> cannot send the token, so the
+ * file comes as a Blob for URL.createObjectURL.
+ */
+export async function apiRequestBlob(path: string, options: Pick<RequestOptions, 'token' | 'condoId'> = {}): Promise<Blob> {
+  const { token, condoId } = options;
+  const effectiveToken = token ?? authToken;
+  const effectiveCondoId = condoId !== undefined ? condoId : activeCondoId;
+
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      headers: {
+        ...(effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {}),
+        ...(effectiveCondoId ? { 'X-Condo-Id': effectiveCondoId } : {}),
+      },
+    });
+  } catch {
+    throw new ApiError(0, 'Não foi possível conectar ao servidor.');
+  }
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      unauthorizedHandler?.();
+    }
+    const data = await response.json().catch(() => null);
+    const message = typeof data?.message === 'string' ? data.message : `Erro ${response.status} ao chamar ${path}`;
+    throw new ApiError(response.status, message, data?.errors);
+  }
+
+  try {
+    return await response.blob();
+  } catch {
+    throw new ApiError(0, 'Não foi possível conectar ao servidor.');
+  }
+}

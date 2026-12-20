@@ -1,4 +1,4 @@
-import { apiRequest } from './apiClient';
+import { apiRequest, apiRequestBlob } from './apiClient';
 
 export type OccurrenceStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
 export type OccurrencePriority = 'low' | 'medium' | 'high';
@@ -15,8 +15,11 @@ export type OccurrenceSort = 'newest' | 'oldest';
 
 export interface OccurrenceMedia {
   id: string;
+  /** Authenticated route (CONDOMINUS#11): load it with fetchOccurrenceMedia, not as <img src>. */
   media_url: string;
   media_type: 'image' | 'video' | 'document' | 'audio';
+  /** Type of the stored file (e.g. "image/jpeg"); null for older rows. */
+  mime_type: string | null;
   uploaded_at: string | null;
 }
 
@@ -173,4 +176,13 @@ export async function createOccurrenceEvent(condominiumId: string, id: string, p
     condoId: condominiumId,
   });
   return response.data;
+}
+
+/**
+ * The file of an attachment, through the authenticated route. The path is
+ * built from the ids (not media_url, an absolute URL of the API's own host)
+ * so it follows VITE_API_URL like every other call.
+ */
+export async function fetchOccurrenceMedia(condominiumId: string, occurrenceId: string, mediaId: string) {
+  return apiRequestBlob(`/v1/occurrences/${occurrenceId}/media/${mediaId}`, { condoId: condominiumId });
 }

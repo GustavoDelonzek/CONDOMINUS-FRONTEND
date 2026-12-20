@@ -5,9 +5,6 @@ import {
     Phone,
     Mail,
     Clock,
-    Image as ImageIcon,
-    Video,
-    Music,
     FileText,
     X,
     Tag,
@@ -36,6 +33,7 @@ import { useDebouncedValue, useNow } from '../../hooks/useDebouncedValue';
 import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
+import { OccurrenceMediaGallery } from '../../components/ui/OccurrenceMediaGallery';
 
 const PER_PAGE = 20;
 
@@ -143,13 +141,6 @@ function InfoCard({ icon, label, value }: { icon: React.ReactNode; label: string
             </div>
         </div>
     );
-}
-
-function MediaIcon({ type }: { type: BackendOccurrence['occurrence_media'][number]['media_type'] }) {
-    if (type === 'video') return <Video size={24} />;
-    if (type === 'audio') return <Music size={24} />;
-    if (type === 'document') return <FileText size={24} />;
-    return <ImageIcon size={24} />;
 }
 
 function unitLabel(occ: BackendOccurrence) {
@@ -809,36 +800,19 @@ export function TicketsInbox() {
                                     </p>
                                 </section>
 
-                                {/* TODO(FRONT #11): media_url becomes an authenticated route (JWT + X-Condo-Id); fetch it through apiRequest as a blob and use URL.createObjectURL, or these images and links will get 401. */}
-                                {selected.occurrence_media.length > 0 && (
+                                {selected.occurrence_media.length > 0 && activeCondoId && (
                                     <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
                                         <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-4">
                                             Evidências Anexadas
                                         </h3>
-                                        <div className="flex gap-4 overflow-x-auto pb-2">
-                                            {selected.occurrence_media.map((media) =>
-                                                media.media_type === 'image' ? (
-                                                    <img
-                                                        key={media.id}
-                                                        src={media.media_url}
-                                                        alt="Evidência anexada"
-                                                        className="w-48 h-32 object-cover rounded-lg border border-border shrink-0"
-                                                    />
-                                                ) : (
-                                                    <a
-                                                        key={media.id}
-                                                        href={media.media_url}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                        className="w-48 h-32 bg-accent rounded-lg border border-border flex items-center justify-center text-muted-foreground shrink-0"
-                                                    >
-                                                        <span className="flex flex-col items-center gap-2 opacity-70">
-                                                            <MediaIcon type={media.media_type} /> {media.media_type}
-                                                        </span>
-                                                    </a>
-                                                ),
-                                            )}
-                                        </div>
+                                        {/* Keyed by occurrence: switching drops the previous files and their object URLs. */}
+                                        <OccurrenceMediaGallery
+                                            key={selected.id}
+                                            condominiumId={activeCondoId}
+                                            occurrenceId={selected.id}
+                                            protocol={selected.protocol}
+                                            media={selected.occurrence_media}
+                                        />
                                     </section>
                                 )}
 
