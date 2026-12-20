@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Search, Plus } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
@@ -12,11 +12,16 @@ import * as unitService from '../../services/unitService';
 import type { BackendCommonArea, BookingRules } from '../../services/commonAreaService';
 import { formatDate, formatDateTime, toLocalDateString } from '../../lib/format';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { lazyModal } from '../../lib/lazyModal';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
-import { ReservationFormDrawer } from '../../components/ui/ReservationFormDrawer';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+
+// Loaded on open: it brings react-hook-form and zod, kept out of the main bundle.
+const ReservationFormDrawer = lazyModal(() =>
+    import('../../components/ui/ReservationFormDrawer').then((m) => m.ReservationFormDrawer),
+);
 
 const STATUS_LABELS: Record<ReservationStatus, string> = {
     pending: 'Aguardando Aprovação',
@@ -1040,11 +1045,13 @@ export function Reservations() {
             </div>
 
             {creating && activeCondoId && (
-                <ReservationFormDrawer
-                    condominiumId={activeCondoId}
-                    onClose={() => setCreating(false)}
-                    onCreated={handleCreated}
-                />
+                <Suspense fallback={null}>
+                    <ReservationFormDrawer
+                        condominiumId={activeCondoId}
+                        onClose={() => setCreating(false)}
+                        onCreated={handleCreated}
+                    />
+                </Suspense>
             )}
 
             {reasonPrompt && (
