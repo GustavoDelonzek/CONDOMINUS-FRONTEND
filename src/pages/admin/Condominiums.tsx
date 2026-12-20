@@ -11,7 +11,7 @@ import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { SearchInput } from '@/components/ui/SearchInput';
-import { AddCondominiumDrawer, type CondominiumFormData } from '@/components/ui/AddCondominiumDrawer';
+import { AddCondominiumDrawer, type CondominiumFormData } from '@/components/admin/AddCondominiumDrawer';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { colorFor, initialsFor } from '../../lib/avatar';

@@ -5,7 +5,7 @@ import type { BackendMembership, BackendUser } from '../services/authService';
 import { ApiError, setAuthToken, setTokenRefreshedHandler, setUnauthorizedHandler } from '../services/apiClient';
 import { TOKEN_STORAGE_KEY, ACTIVE_CONDO_STORAGE_KEY } from '../lib/storageKeys';
 import { describeApiError } from '../lib/apiErrors';
-import { SessionLoadError } from '../components/ui/SessionLoadError';
+import { SessionLoadError } from '../components/app/SessionLoadError';
 
 function mapUser(raw: BackendUser): AuthUser {
   const initials =

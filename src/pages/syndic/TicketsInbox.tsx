@@ -46,7 +46,7 @@ import { useDebouncedValue, useNow } from '../../hooks/useDebouncedValue';
 import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
-import { OccurrenceMediaGallery } from '../../components/ui/OccurrenceMediaGallery';
+import { OccurrenceMediaGallery } from '../../components/tickets/OccurrenceMediaGallery';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';

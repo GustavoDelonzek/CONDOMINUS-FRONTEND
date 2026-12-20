@@ -11,7 +11,7 @@ import type { BackendMessageLog, WhatsAppInstanceStatusResponse } from '../../se
 import { formatDate, formatDateTime } from '../../lib/format';
 import { toast } from '../../lib/toast';
 import { WHATSAPP_CONNECTION, type WhatsAppConnectionView } from '../../lib/status';
-import { WhatsAppText } from '../../components/ui/WhatsAppPreview';
+import { WhatsAppText } from '../../components/whatsapp/WhatsAppPreview';
 import { Badge } from '@/components/ui/Badge';
 import { softToneClasses } from '@/components/ui/badgeVariants';
 import { Button } from '@/components/ui/Button';

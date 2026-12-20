@@ -1,4 +1,4 @@
-import { ConfirmDialog } from './ConfirmDialog';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 /** Shown when a lazy chunk fails to load (network, or a deploy removed it). */
 export function ChunkLoadFailed({ onClose }: { onClose: () => void }) {

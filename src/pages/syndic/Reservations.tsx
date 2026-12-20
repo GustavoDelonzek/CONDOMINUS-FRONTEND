@@ -39,7 +39,7 @@ import { StatCard } from '@/components/ui/StatCard';
 
 // Loaded on open: it brings react-hook-form and zod, kept out of the main bundle.
 const ReservationFormDrawer = lazyModal(() =>
-    import('../../components/ui/ReservationFormDrawer').then((m) => m.ReservationFormDrawer),
+    import('../../components/reservations/ReservationFormDrawer').then((m) => m.ReservationFormDrawer),
 );
 
 /** Availability bar (FRONT #39): the selected reservation is brand, solid with white text (5,6:1). */

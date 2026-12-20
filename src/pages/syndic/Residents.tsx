@@ -15,8 +15,8 @@ import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
-import type { UnitOption } from '../../components/ui/ResidentFormDrawer';
-import { ResidentImportModal } from '../../components/ui/ResidentImportModal';
+import type { UnitOption } from '../../components/residents/ResidentFormDrawer';
+import { ResidentImportModal } from '../../components/residents/ResidentImportModal';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
@@ -31,9 +31,9 @@ import { PageHeader } from '@/components/ui/PageHeader';
 
 // Loaded on open: they bring libphonenumber-js and qrcode, kept out of the main bundle.
 const ResidentFormDrawer = lazyModal(() =>
-    import('../../components/ui/ResidentFormDrawer').then((m) => m.ResidentFormDrawer),
+    import('../../components/residents/ResidentFormDrawer').then((m) => m.ResidentFormDrawer),
 );
-const BotPosterModal = lazyModal(() => import('../../components/ui/BotPosterModal').then((m) => m.BotPosterModal));
+const BotPosterModal = lazyModal(() => import('../../components/whatsapp/BotPosterModal').then((m) => m.BotPosterModal));
 
 const PER_PAGE = 15;
 

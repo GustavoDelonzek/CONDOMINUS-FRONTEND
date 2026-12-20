@@ -17,7 +17,7 @@ import {
 import { Pagination } from '../../components/ui/Pagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
-import { WhatsAppPreview } from '../../components/ui/WhatsAppPreview';
+import { WhatsAppPreview } from '../../components/whatsapp/WhatsAppPreview';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
@@ -30,7 +30,7 @@ import { SkeletonList } from '@/components/ui/Skeleton';
 
 // Loaded on open: it brings react-hook-form and zod, kept out of the main bundle.
 const AnnouncementFormDrawer = lazyModal(() =>
-    import('../../components/ui/AnnouncementFormDrawer').then((m) => m.AnnouncementFormDrawer),
+    import('../../components/announcements/AnnouncementFormDrawer').then((m) => m.AnnouncementFormDrawer),
 );
 
 const PER_PAGE = 15;

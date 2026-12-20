@@ -19,7 +19,7 @@ import {
     type AnnouncementFormInput,
     type AnnouncementFormOutput,
 } from '../../lib/schemas';
-import { WhatsAppPreview } from './WhatsAppPreview';
+import { WhatsAppPreview } from '@/components/whatsapp/WhatsAppPreview';
 import { Button } from '@/components/ui/Button';
 import { Form, FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
