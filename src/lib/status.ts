@@ -39,12 +39,20 @@ export const OCCURRENCE_PRIORITY: Record<OccurrencePriority, StatusInfo> = {
     high: { label: 'Alta', tone: 'danger' },
 };
 
-/** Ponto de cada evento na linha do tempo da ocorrência; os demais eventos usam `brand`. */
+/** Tom dos eventos da conversa da ocorrência que não são balão (aviso enviado ou que falhou, nota). */
 export const OCCURRENCE_EVENT_TONE: Partial<Record<OccurrenceEventType, Tone>> = {
     internal_note: 'warning',
     notification_sent: 'success',
     notification_failed: 'danger',
-    resident_info: 'info',
+};
+
+/** Prazo da primeira resposta (`lib/responseDeadline.ts`): a urgência sobe de `neutral` para `danger`. */
+export type OccurrenceResponseDeadlineState = 'on_time' | 'due_soon' | 'overdue';
+
+export const OCCURRENCE_RESPONSE_DEADLINE: Record<OccurrenceResponseDeadlineState, StatusInfo> = {
+    on_time: { label: 'No prazo', tone: 'neutral' },
+    due_soon: { label: 'Prazo perto do fim', tone: 'warning' },
+    overdue: { label: 'Prazo estourado', tone: 'danger' },
 };
 
 // Reservas

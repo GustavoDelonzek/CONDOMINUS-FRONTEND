@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
     Filter,
     Phone,
@@ -12,7 +12,6 @@ import {
     RefreshCw,
     Lock,
     Send,
-    AlertTriangle,
     Eye,
     EyeOff,
     ChevronLeft,
@@ -30,7 +29,6 @@ import { findResidentPhone } from '../../services/residentService';
 import { CATEGORY_LABELS } from '../../services/occurrenceService';
 import type {
     BackendOccurrence,
-    CloseReasonOption,
     OccurrenceCloseReason,
     OccurrenceCategory,
     OccurrenceEvent,
@@ -40,17 +38,19 @@ import type {
     OccurrencePriority,
 } from '../../services/occurrenceService';
 import { formatAge, formatDate, formatDateTime } from '../../lib/format';
-import { OCCURRENCE_EVENT_TONE, OCCURRENCE_PRIORITY, OCCURRENCE_STATUS, statusLabel } from '../../lib/status';
+import { OCCURRENCE_PRIORITY, OCCURRENCE_STATUS } from '../../lib/status';
+import { isAwaitingFirstResponse, responseDeadline } from '../../lib/responseDeadline';
 import { initialsFor, colorFor } from '../../lib/avatar';
 import { useDebouncedValue, useNow } from '../../hooks/useDebouncedValue';
 import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
 import { OccurrenceMediaGallery } from '../../components/tickets/OccurrenceMediaGallery';
+import { OccurrenceConversation } from '../../components/tickets/OccurrenceConversation';
+import { ResponseDeadlineBadge } from '../../components/tickets/ResponseDeadlineBadge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
-import { softToneClasses } from '@/components/ui/badgeVariants';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { FieldGroup, FormField } from '@/components/ui/FormField';
@@ -68,27 +68,9 @@ import { StatCard } from '@/components/ui/StatCard';
 
 const PER_PAGE = 20;
 
-/**
- * Hours an open occurrence may wait for the first answer before the inbox
- * highlights it (pesquisa-2, §4). Fixed for now: the API does not expose a
- * per-condominium limit yet.
- */
-const FIRST_RESPONSE_LIMIT_HOURS = 48;
-
 const STATUS_OPTIONS: OccurrenceStatus[] = ['open', 'in_progress', 'resolved', 'closed'];
 const PRIORITY_OPTIONS: OccurrencePriority[] = ['low', 'medium', 'high'];
 const CATEGORY_OPTIONS = Object.keys(CATEGORY_LABELS) as OccurrenceCategory[];
-
-const CHANNEL_LABELS: Record<string, string> = {
-    whatsapp: 'WhatsApp',
-    panel: 'painel',
-};
-
-const NOTIFICATION_FAILURE_REASONS: Record<string, string> = {
-    no_recipient: 'morador sem telefone cadastrado',
-    no_instance: 'condomínio sem WhatsApp conectado',
-    send_failed: 'o WhatsApp não aceitou a mensagem',
-};
 
 type InboxTab = 'open' | 'in_progress' | 'resolved' | 'closed' | 'all';
 type ComposerMode = 'public_reply' | 'internal_note';
@@ -131,101 +113,6 @@ function unitLabel(occ: BackendOccurrence) {
 
 function occurrenceHeading(occ: BackendOccurrence) {
     return occ.title ?? occ.category_label;
-}
-
-/** Still waiting for the first answer past the limit. */
-function isOverdue(occ: BackendOccurrence, now: number) {
-    if (occ.first_response_at || (occ.status !== 'open' && occ.status !== 'in_progress')) return false;
-    return now - new Date(occ.created_at).getTime() > FIRST_RESPONSE_LIMIT_HOURS * 3_600_000;
-}
-
-/** "Motivo: Duplicada — Duplicada da OC-12", from a direct close's payload (CONDOMINUS#74). */
-function closeReasonText(payload: OccurrenceEvent['payload'], reasons: CloseReasonOption[]) {
-    if (typeof payload.reason !== 'string') return null;
-    const label = reasons.find((r) => r.value === payload.reason)?.label ?? payload.reason;
-    const note = typeof payload.reason_note === 'string' && payload.reason_note.trim() ? payload.reason_note.trim() : null;
-    return `Motivo: ${label}${note ? ` — ${note}` : ''}`;
-}
-
-function describeEvent(
-    event: OccurrenceEvent,
-    occ: BackendOccurrence,
-    reasons: CloseReasonOption[],
-): { title: string; detail: string | null } {
-    const who = event.actor?.full_name;
-    switch (event.type) {
-        case 'created': {
-            const channel = typeof event.payload.channel === 'string' ? event.payload.channel : null;
-            const via = channel ? ` via ${CHANNEL_LABELS[channel] ?? channel}` : '';
-            return {
-                title: 'Ocorrência registrada',
-                detail: `Registrada${via} por ${who ?? occ.user?.full_name ?? 'morador'}.`,
-            };
-        }
-        case 'status_changed': {
-            const lines = [closeReasonText(event.payload, reasons), who ? `Por ${who}.` : null].filter(Boolean);
-            return {
-                title: `Status: ${statusLabel(OCCURRENCE_STATUS, event.payload.from)} → ${statusLabel(OCCURRENCE_STATUS, event.payload.to)}${event.payload.reopened ? ' (reaberta)' : ''}`,
-                detail: lines.length ? lines.join('\n') : null,
-            };
-        }
-        case 'public_reply':
-            return { title: `Resposta ao morador${who ? ` · ${who}` : ''}`, detail: event.body };
-        case 'internal_note':
-            return { title: `Nota interna${who ? ` · ${who}` : ''}`, detail: event.body };
-        case 'resident_info':
-            return { title: 'Informação do morador', detail: event.body };
-        case 'attachment_added':
-            return { title: 'Anexo adicionado', detail: event.body };
-        case 'notification_sent':
-            return { title: 'Morador notificado via WhatsApp', detail: null };
-        case 'notification_failed': {
-            const reason = typeof event.payload.reason === 'string' ? event.payload.reason : '';
-            return {
-                title: 'Falha ao notificar o morador',
-                detail: NOTIFICATION_FAILURE_REASONS[reason] ?? (typeof event.payload.error === 'string' ? event.payload.error : null),
-            };
-        }
-        default:
-            return { title: event.type, detail: event.body };
-    }
-}
-
-function TimelineItem({
-    event,
-    occurrence,
-    reasons,
-}: {
-    event: OccurrenceEvent;
-    occurrence: BackendOccurrence;
-    reasons: CloseReasonOption[];
-}) {
-    const { title, detail } = describeEvent(event, occurrence, reasons);
-    const isInternal = event.visibility === 'internal';
-
-    return (
-        <li className="flex items-start gap-4">
-            <div
-                className={`flex items-center justify-center w-6 h-6 rounded-full shrink-0 mt-0.5 ${softToneClasses[OCCURRENCE_EVENT_TONE[event.type] ?? 'brand']}`}
-            >
-                <div className="w-2 h-2 rounded-full bg-current" />
-            </div>
-            <div
-                className={`flex-1 min-w-0 ${isInternal ? 'bg-warning-soft border border-warning-accent/40 rounded-lg px-3 py-2' : ''}`}
-            >
-                <div className="flex justify-between items-start gap-4">
-                    <h4 className="font-semibold text-sm text-foreground flex items-center gap-1.5">
-                        {isInternal && <Lock size={12} className="text-warning-soft-foreground shrink-0" aria-hidden="true" />}
-                        {title}
-                    </h4>
-                    <span className="text-caption font-medium text-muted-foreground whitespace-nowrap">
-                        {formatDateTime(event.created_at)}
-                    </span>
-                </div>
-                {detail && <p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap break-words">{detail}</p>}
-            </div>
-        </li>
-    );
 }
 
 /** The full number, fetched only when the syndic asks for it (FRONT #28). */
@@ -367,6 +254,7 @@ export function TicketsInbox() {
     const [isSending, setIsSending] = useState(false);
     const [sendError, setSendError] = useState<string | null>(null);
     const [phoneReveal, setPhoneReveal] = useState<PhoneReveal | null>(null);
+    const composerRef = useRef<HTMLTextAreaElement>(null);
 
     const [statusDrawerOpen, setStatusDrawerOpen] = useState(false);
     const [pendingStatus, setPendingStatus] = useState<OccurrenceStatus>('open');
@@ -529,6 +417,38 @@ export function TicketsInbox() {
     const canSend = !!composerText.trim();
     const currentPhoneReveal = phoneReveal?.id === selectedId ? phoneReveal : null;
     const canRevealPhone = !!selected?.user;
+    const selectedDeadline = selected ? responseDeadline(selected, now) : null;
+
+    /**
+     * Atalhos de uma tecla (FRONT #52), só com o foco dentro da área deles (WCAG 2.1.4): j/k
+     * passam para a próxima ou a anterior na lista (lado a lado, abrindo-a no detalhe) e r, no
+     * detalhe, leva ao campo de resposta. Nunca valem dentro de campo de texto.
+     */
+    function isPlainKey(event: KeyboardEvent<HTMLElement>) {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+        const target = event.target as HTMLElement;
+        return !target.closest('input, textarea, select, [contenteditable="true"]');
+    }
+
+    function handleListKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+        if (!isPlainKey(event) || (event.key !== 'j' && event.key !== 'k')) return;
+        const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-list-item-id]')];
+        if (buttons.length === 0) return;
+        const current = buttons.indexOf((event.target as HTMLElement).closest('[data-list-item-id]') as HTMLButtonElement);
+        const next = current === -1 ? 0 : Math.min(buttons.length - 1, Math.max(0, current + (event.key === 'j' ? 1 : -1)));
+        event.preventDefault();
+        buttons[next].focus();
+        if (isSplitView()) {
+            const occ = items.find((o) => o.id === buttons[next].dataset.listItemId);
+            if (occ) setSelected(occ);
+        }
+    }
+
+    function handleDetailKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+        if (!isPlainKey(event) || event.key !== 'r' || !composerRef.current) return;
+        event.preventDefault();
+        composerRef.current.focus();
+    }
 
     function changeFilter<T>(setter: (value: T) => void) {
         return (value: T) => {
@@ -866,7 +786,10 @@ export function TicketsInbox() {
                     />
                 </div>
 
-                <div className={`flex-1 overflow-y-auto custom-scrollbar transition-opacity ${isFetching && list ? 'opacity-60' : ''}`}>
+                <div
+                    onKeyDown={handleListKeyDown}
+                    className={`flex-1 overflow-y-auto custom-scrollbar transition-opacity ${isFetching && list ? 'opacity-60' : ''}`}
+                >
                     {loadError && (
                         <ErrorState
                             className="m-4 md:m-6"
@@ -887,7 +810,8 @@ export function TicketsInbox() {
                         />
                     ) : (
                         items.map((occ) => {
-                            const overdue = isOverdue(occ, now);
+                            const deadline = responseDeadline(occ, now);
+                            const unanswered = isAwaitingFirstResponse(occ);
                             return (
                                 <button
                                     key={occ.id}
@@ -898,40 +822,46 @@ export function TicketsInbox() {
                                         detailFocus.toDetail();
                                     }}
                                     aria-current={selectedId === occ.id ? 'true' : undefined}
+                                    aria-keyshortcuts="j k"
                                     className={`block w-full text-left p-4 md:p-5 border-b border-border cursor-pointer transition-colors relative focus-visible:-outline-offset-2
-                ${selectedId === occ.id ? 'bg-brand/5 border-l-4 border-l-brand' : 'hover:bg-accent/50 border-l-4 border-l-transparent'}
+                ${selectedId === occ.id ? 'bg-primary-soft border-l-4 border-l-brand' : 'hover:bg-accent border-l-4 border-l-transparent'}
               `}
                                 >
-                                    <span className="flex justify-between items-start mb-2">
-                                        <span className="flex items-center gap-1.5 flex-wrap">
-                                            <span className="text-xs font-semibold text-foreground">{occ.protocol}</span>
+                                    <span className="flex justify-between items-start gap-2 mb-2">
+                                        <span className="flex items-center gap-1 flex-wrap">
+                                            <span className="text-caption font-semibold text-foreground">{occ.protocol}</span>
                                             <StatusBadge status={occ.status} />
                                             <PriorityBadge priority={occ.priority} />
                                         </span>
                                         <span
-                                            title={
-                                                overdue
-                                                    ? `Sem resposta há mais de ${FIRST_RESPONSE_LIMIT_HOURS} h`
-                                                    : `Registrada em ${formatDateTime(occ.created_at)}`
-                                            }
-                                            className={`inline-flex items-center gap-1 text-xs font-medium shrink-0 ml-2 ${overdue ? 'text-danger-soft-foreground font-semibold' : 'text-muted-foreground'}`}
+                                            title={`Registrada em ${formatDateTime(occ.created_at)}`}
+                                            className="text-caption text-muted-foreground shrink-0"
                                         >
-                                            {overdue && <AlertTriangle size={12} aria-hidden="true" />}
-                                            {overdue && (
-                                                <span className="sr-only">
-                                                    Sem resposta há mais de {FIRST_RESPONSE_LIMIT_HOURS} h:{' '}
-                                                </span>
-                                            )}
                                             {formatAge(occ.created_at, now)}
                                         </span>
                                     </span>
-                                    <span className="font-semibold text-sm text-foreground mb-1 leading-tight line-clamp-2">
-                                        {occurrenceHeading(occ)}
+                                    {/* Sem resposta: negrito e ponto, como mensagem não lida (Front, Intercom). */}
+                                    <span
+                                        className={`flex items-start gap-2 text-body-sm text-foreground leading-tight ${unanswered ? 'font-semibold' : 'font-normal'}`}
+                                    >
+                                        {unanswered && (
+                                            <>
+                                                <span aria-hidden="true" className="mt-1 size-2 shrink-0 rounded-full bg-brand" />
+                                                <span className="sr-only">Sem resposta: </span>
+                                            </>
+                                        )}
+                                        <span className="line-clamp-2">{occurrenceHeading(occ)}</span>
                                     </span>
 
-                                    <span className="flex items-center justify-between mt-2">
+                                    {deadline && (
+                                        <span className="flex mt-2">
+                                            <ResponseDeadlineBadge deadline={deadline} />
+                                        </span>
+                                    )}
+
+                                    <span className="flex items-center justify-between gap-2 mt-2">
                                         <Badge tone="neutral">{occ.category_label}</Badge>
-                                        <span className="text-xs font-semibold text-muted-foreground tracking-wide">
+                                        <span className="text-caption font-medium text-muted-foreground">
                                             {unitLabel(occ)}
                                         </span>
                                     </span>
@@ -947,6 +877,7 @@ export function TicketsInbox() {
             </div>
 
             <div
+                onKeyDown={handleDetailKeyDown}
                 className={`
         flex-1 flex flex-col bg-card min-w-0 border-r border-border relative
         ${!selectedId ? 'hidden lg:flex' : 'flex'}
@@ -981,13 +912,13 @@ export function TicketsInbox() {
                                         <h2 ref={detailFocus.headingRef} tabIndex={-1} className="text-h2 text-foreground mb-2">
                                             {occurrenceHeading(selected)}
                                         </h2>
-                                        <span
-                                            className={`flex items-center gap-1 text-xs ${isOverdue(selected, now) ? 'text-danger-soft-foreground font-semibold' : 'text-muted-foreground'}`}
-                                        >
-                                            <Clock size={12} aria-hidden="true" /> Registrada em {formatDateTime(selected.created_at)} (
-                                            {formatAge(selected.created_at, now)})
-                                            {isOverdue(selected, now) && ' · sem resposta'}
-                                        </span>
+                                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                                            <span className="flex items-center gap-1 text-caption text-muted-foreground">
+                                                <Clock size={12} aria-hidden="true" /> Registrada em {formatDateTime(selected.created_at)} (
+                                                {formatAge(selected.created_at, now)})
+                                            </span>
+                                            {selectedDeadline && <ResponseDeadlineBadge deadline={selectedDeadline} />}
+                                        </div>
                                     </div>
 
                                     <Button
@@ -1047,6 +978,14 @@ export function TicketsInbox() {
                                                 {selected.first_response_at ? formatDateTime(selected.first_response_at) : 'pendente'}
                                             </span>
                                         </p>
+                                        {selectedDeadline && (
+                                            <p className="text-muted-foreground">
+                                                Responder até:{' '}
+                                                <span className="font-medium text-foreground">
+                                                    {formatDateTime(selectedDeadline.dueAt.toISOString())}
+                                                </span>
+                                            </p>
+                                        )}
                                         {selected.resolved_at && (
                                             <p className="text-muted-foreground">
                                                 Resolvida em:{' '}
@@ -1078,84 +1017,6 @@ export function TicketsInbox() {
                                         value={unitLabel(selected)}
                                     />
                                 </div>
-
-                                <Card as="section" flat className="mb-8">
-                                    <h3 className="text-overline text-muted-foreground mb-3">
-                                        Detalhes da ocorrência
-                                    </h3>
-                                    <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
-                                        {selected.description ?? 'Sem descrição.'}
-                                    </p>
-                                </Card>
-
-                                <Card as="section" flat aria-label="Responder" className="mb-8">
-                                    <div role="group" aria-label="Tipo de mensagem" className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
-                                        <button
-                                            type="button"
-                                            onClick={() => setComposerMode('public_reply')}
-                                            disabled={isClosed}
-                                            aria-pressed={effectiveMode === 'public_reply'}
-                                            title={isClosed ? 'Ocorrência encerrada: não aceita novas respostas' : undefined}
-                                            className={`min-h-11 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                                                effectiveMode === 'public_reply' ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                                            }`}
-                                        >
-                                            Responder
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setComposerMode('internal_note')}
-                                            aria-pressed={effectiveMode === 'internal_note'}
-                                            className={`min-h-11 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                                                effectiveMode === 'internal_note' ? 'bg-card text-warning-soft-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                                            }`}
-                                        >
-                                            Nota interna
-                                        </button>
-                                    </div>
-
-                                    <Textarea
-                                        aria-label={effectiveMode === 'public_reply' ? 'Resposta ao morador' : 'Nota interna'}
-                                        value={composerText}
-                                        onChange={(e) => setComposerText(e.target.value)}
-                                        maxLength={5000}
-                                        placeholder={
-                                            effectiveMode === 'public_reply'
-                                                ? 'Escreva uma resposta para o morador...'
-                                                : 'Anotação visível só para a administração...'
-                                        }
-                                        className={`h-28 resize-none ${effectiveMode === 'internal_note' ? 'bg-warning-soft' : ''}`}
-                                    />
-
-                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3">
-                                        {effectiveMode === 'public_reply' ? (
-                                            <Checkbox
-                                                checked={notifyOnReply}
-                                                onCheckedChange={(checked) => setNotifyOnReply(checked === true)}
-                                                label="Notificar morador via WhatsApp"
-                                                description={hasPhone ? undefined : 'Morador sem telefone cadastrado.'}
-                                            />
-                                        ) : (
-                                            <p className="flex items-center gap-1.5 text-xs text-warning-soft-foreground">
-                                                <Lock size={12} /> O morador não vê notas internas.
-                                            </p>
-                                        )}
-                                        <Button
-                                            onClick={handleSend}
-                                            disabled={!canSend}
-                                            loading={isSending}
-                                            leftIcon={<Send aria-hidden="true" />}
-                                        >
-                                            {isSending
-                                                ? 'Enviando...'
-                                                : effectiveMode === 'internal_note'
-                                                  ? 'Salvar nota'
-                                                  : 'Enviar resposta'}
-                                        </Button>
-                                    </div>
-
-                                    {sendError && <p className="text-xs text-destructive mt-2">{sendError}</p>}
-                                </Card>
 
                                 {/* The requester column is only on wide screens: here the contact stays reachable. */}
                                 <Card as="section" flat className="lg:hidden mb-8 space-y-3">
@@ -1193,32 +1054,97 @@ export function TicketsInbox() {
                                     </Card>
                                 )}
 
-                                <Card as="section" flat className="mb-8">
-                                    <div className="flex items-center justify-between mb-6">
-                                        <h3 className="text-overline text-muted-foreground">
-                                            Histórico
+                                <Card as="section" flat aria-labelledby="occurrence-conversation-title" className="mb-8">
+                                    <div className="flex items-center justify-between gap-4 mb-6">
+                                        <h3 id="occurrence-conversation-title" className="text-overline text-muted-foreground">
+                                            Conversa
                                         </h3>
                                         <IconButton
                                             onClick={() => setEventsToken((t) => t + 1)}
-                                            title="Atualizar histórico"
-                                            aria-label="Atualizar histórico"
+                                            title="Atualizar conversa"
+                                            aria-label="Atualizar conversa"
                                             icon={<RefreshCw />}
                                         />
                                     </div>
 
-                                    {timelineError ? (
-                                        <p className="text-xs text-destructive">{timelineError}</p>
-                                    ) : !timeline ? (
-                                        <SkeletonList rows={3} divided={false} label="Carregando histórico..." className="-mx-4 md:-mx-6" />
-                                    ) : timeline.length === 0 ? (
-                                        <p className="text-xs text-muted-foreground italic">Sem eventos registrados.</p>
-                                    ) : (
-                                        <ol className="space-y-5">
-                                            {timeline.map((event) => (
-                                                <TimelineItem key={event.id} event={event} occurrence={selected} reasons={closeReasons} />
-                                            ))}
-                                        </ol>
-                                    )}
+                                    <OccurrenceConversation
+                                        occurrence={selected}
+                                        events={timeline}
+                                        error={timelineError}
+                                        reasons={closeReasons}
+                                        onRetry={() => setEventsToken((t) => t + 1)}
+                                    />
+
+                                    <section aria-label="Responder" className="mt-6 border-t border-border pt-6">
+                                        <div role="group" aria-label="Tipo de mensagem" className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
+                                            <button
+                                                type="button"
+                                                onClick={() => setComposerMode('public_reply')}
+                                                disabled={isClosed}
+                                                aria-pressed={effectiveMode === 'public_reply'}
+                                                title={isClosed ? 'Ocorrência encerrada: não aceita novas respostas' : undefined}
+                                                className={`min-h-11 px-4 py-2 rounded-lg text-caption font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                                    effectiveMode === 'public_reply' ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                                                }`}
+                                            >
+                                                Responder
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setComposerMode('internal_note')}
+                                                aria-pressed={effectiveMode === 'internal_note'}
+                                                className={`min-h-11 px-4 py-2 rounded-lg text-caption font-semibold transition-colors cursor-pointer ${
+                                                    effectiveMode === 'internal_note' ? 'bg-card text-warning-soft-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                                                }`}
+                                            >
+                                                Nota interna
+                                            </button>
+                                        </div>
+
+                                        <Textarea
+                                            ref={composerRef}
+                                            aria-keyshortcuts="r"
+                                            aria-label={effectiveMode === 'public_reply' ? 'Resposta ao morador' : 'Nota interna'}
+                                            value={composerText}
+                                            onChange={(e) => setComposerText(e.target.value)}
+                                            maxLength={5000}
+                                            placeholder={
+                                                effectiveMode === 'public_reply'
+                                                    ? 'Escreva uma resposta para o morador...'
+                                                    : 'Anotação visível só para a administração...'
+                                            }
+                                            className={`h-28 resize-none ${effectiveMode === 'internal_note' ? 'bg-warning-soft' : ''}`}
+                                        />
+
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3">
+                                            {effectiveMode === 'public_reply' ? (
+                                                <Checkbox
+                                                    checked={notifyOnReply}
+                                                    onCheckedChange={(checked) => setNotifyOnReply(checked === true)}
+                                                    label="Notificar morador via WhatsApp"
+                                                    description={hasPhone ? undefined : 'Morador sem telefone cadastrado.'}
+                                                />
+                                            ) : (
+                                                <p className="flex items-center gap-1 text-caption text-warning-soft-foreground">
+                                                    <Lock size={12} aria-hidden="true" /> O morador não vê notas internas.
+                                                </p>
+                                            )}
+                                            <Button
+                                                onClick={handleSend}
+                                                disabled={!canSend}
+                                                loading={isSending}
+                                                leftIcon={<Send aria-hidden="true" />}
+                                            >
+                                                {isSending
+                                                    ? 'Enviando...'
+                                                    : effectiveMode === 'internal_note'
+                                                      ? 'Salvar nota'
+                                                      : 'Enviar resposta'}
+                                            </Button>
+                                        </div>
+
+                                        {sendError && <p role="alert" className="text-caption text-destructive mt-2">{sendError}</p>}
+                                    </section>
                                 </Card>
 
                             </>
@@ -1287,6 +1213,14 @@ export function TicketsInbox() {
                                     {selected.first_response_at ? formatDateTime(selected.first_response_at) : 'pendente'}
                                 </span>
                             </p>
+                            {selectedDeadline && (
+                                <p className="text-muted-foreground">
+                                    Responder até:{' '}
+                                    <span className="font-medium text-foreground">
+                                        {formatDateTime(selectedDeadline.dueAt.toISOString())}
+                                    </span>
+                                </p>
+                            )}
                             {selected.resolved_at && (
                                 <p className="text-muted-foreground">
                                     Resolvida em:{' '}

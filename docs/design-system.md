@@ -139,12 +139,12 @@ os rótulos e os tons dali; nenhuma página guarda mapa próprio. Tabela tom →
 
 | Tom | Onde aparece hoje |
 |---|---|
-| brand | Reserva selecionada na barra de disponibilidade (`solid`); unidade do solicitante; contadores; eventos comuns da linha do tempo |
+| brand | Reserva selecionada na barra de disponibilidade (`solid`); unidade do solicitante; contadores; resposta ao morador na conversa da ocorrência (`primary-soft`); ponto de ocorrência sem resposta na lista |
 | danger | Ocorrência de prioridade alta; reserva recusada; horário ocupado na barra (confirmada ou bloqueada); WhatsApp desconectado; comunicado que falhou; falha ao notificar o morador; prazo de resposta estourado |
-| warning | Ocorrência aberta; prioridade média; reserva aguardando aprovação; horário que pode entrar em conflito na barra; WhatsApp conectando ou não confirmado; morador que contestou a unidade; nota interna |
+| warning | Prazo de resposta nas últimas 12 h; ocorrência aberta; prioridade média; reserva aguardando aprovação; horário que pode entrar em conflito na barra; WhatsApp conectando ou não confirmado; morador que contestou a unidade; nota interna |
 | success | Ocorrência resolvida; reserva confirmada; WhatsApp conectado; morador ativo; comunicado enviado; morador notificado |
-| info | Ocorrência em andamento; comunicado na fila; informação pedida ao morador |
-| neutral | Ocorrência encerrada; prioridade baixa; reserva cancelada, concluída, expirada ou bloqueada; morador inativo; vínculo (proprietário, inquilino, dependente, porteiro); categoria; área comum inativa; comunicado com pedido de saída |
+| info | Ocorrência em andamento; comunicado na fila |
+| neutral | Prazo de resposta em dia; ocorrência encerrada; prioridade baixa; reserva cancelada, concluída, expirada ou bloqueada; morador inativo; vínculo (proprietário, inquilino, dependente, porteiro); categoria; área comum inativa; comunicado com pedido de saída |
 
 Na lista, o status vai em `soft` com `dot` e a prioridade em `outline`, para não confundir os dois
 quando aparecem lado a lado.
@@ -666,6 +666,35 @@ abas mostram skeleton enquanto carregam, nunca "(0)" provisório.
 Histórico do WhatsApp e linha do tempo da ocorrência em **balões** (morador à esquerda,
 síndico/bot à direita), com o markdown do WhatsApp renderizado (`*negrito*`, `_itálico_`).
 
+**Conversa da ocorrência** (`src/components/tickets/OccurrenceConversation.tsx`, #52; referências:
+Front, Intercom, Help Scout):
+
+- **Morador** (descrição de abertura, informação nova, anexo): à esquerda, fundo `--muted`.
+- **Resposta ao morador:** à direita, fundo `--primary-soft`.
+- **Nota interna:** à direita, fundo `warning-soft` com borda tracejada `warning-accent` e o rótulo
+  "Nota interna" com cadeado. Nota do sistema sai como "Sistema".
+- **Mudança de status e registro:** divisória discreta no meio (linha `--border` e texto `caption`
+  `muted-foreground`), com o motivo do encerramento quando houver.
+- **Aviso pelo WhatsApp:** embaixo da mensagem ou da mudança que ele levou ao morador
+  (`payload.events`), com ícone e texto ("Morador avisado pelo WhatsApp", "Não foi enviado pelo
+  WhatsApp: motivo") em `success` ou `danger`.
+- O lado não é o único sinal: cada balão traz nome e hora, e o leitor de tela ouve o papel
+  ("Morador", "Resposta ao morador", "Nota interna"). A lista é um `<ol aria-label="Conversa">`, e o
+  campo de resposta fica logo abaixo, no mesmo card.
+
+**Prazo de resposta na lista** (`src/lib/responseDeadline.ts`, `ResponseDeadlineBadge`, #52). A API
+não tem prazo configurável: o padrão fixo é de **48 h** para a primeira resposta, contado do
+registro, para ocorrência aberta ou em andamento sem resposta. Tom pela urgência, sempre com ícone
+e texto: `neutral` "Responder em 30 h" (relógio), `warning` nas últimas 12 h (despertador) e
+`danger` "Atrasada há 2 h" (alerta). O mapa estado → `{ label, tone }` fica em
+`OCCURRENCE_RESPONSE_DEADLINE` (`lib/status.ts`). Ocorrência sem resposta tem o título em 600 e um
+ponto da marca antes dele (padrão de não lido), com "Sem resposta" para o leitor de tela. Prazo por
+condomínio é trabalho futuro.
+
+**Atalhos** (só com o foco na área deles, nunca dentro de campo de texto, WCAG 2.1.4): `j`/`k`
+passam para a próxima ou a anterior na lista (lado a lado, abrindo-a no detalhe) e `r`, no detalhe,
+leva ao campo de resposta. Os itens e o campo declaram `aria-keyshortcuts`.
+
 ---
 
 ## 10. Decisões
@@ -727,6 +756,7 @@ Em cada uma: componentes do catálogo, padrões do §9, acessibilidade (**#42**)
 - KPIs com variação contra o período anterior e sparkline (referência: Stripe). **#51**: Dashboard e
   Relatório (§8.4).
 - Ocorrências como conversa, com indicador de prazo de resposta (referências: Front, Intercom).
+  **#52** (§9.8).
 - Visão de calendário semanal das reservas por área (referência: Cal.com).
 - Empty states com ilustração leve e ação.
 
