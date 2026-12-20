@@ -40,12 +40,12 @@ export interface DataListProps<T> {
      * Largura a partir da qual vira tabela. `md` (padrão) serve a até 5 colunas; com mais, `lg`
      * evita a tabela espremida ao lado do menu recolhido.
      */
-    breakpoint?: 'md' | 'lg';
+    breakpoint?: 'md' | 'lg' | 'xl';
     className?: string;
 }
 
-const tableShown = { md: 'hidden md:table', lg: 'hidden lg:table' } as const;
-const listShown = { md: 'md:hidden', lg: 'lg:hidden' } as const;
+const tableShown = { md: 'hidden md:table', lg: 'hidden lg:table', xl: 'hidden xl:table' } as const;
+const listShown = { md: 'md:hidden', lg: 'lg:hidden', xl: 'xl:hidden' } as const;
 
 /**
  * Lista de registros responsiva (docs/design-system.md §8 e §9.7): tabela a partir de `md`

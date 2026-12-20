@@ -325,7 +325,7 @@ projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (deci
 | `Badge` | `tone: neutral \| brand \| success \| warning \| danger \| info`, `variant: soft \| solid \| outline`, `size: sm (12 px) \| md (14 px)`, `dot`, `asChild`; raio `rounded-sm`, sem caixa alta | 4 formatos | #39 |
 | `PageContainer`, `PageHeader` | `width: full \| reading`, `fill`; `title`, `description`, `actions`, `breadcrumb`, `titleId` | 5 estilos de título | #40 |
 | `Card`, `CardHeader`, `StatCard` | `padding: none \| sm \| md \| lg`, `flat`, `as`; `label`, `value`, `icon`, `tone`, `detail`, `delta`, `loading`, `size: sm \| md`, `to` | 3 receitas, `MetricCard` | #40 |
-| `DataList` | `columns` (`header`, `cell`, `mobile`, `align`), `items`, `getKey`, `label`, `loading`, `empty`, `breakpoint: md \| lg` | tabelas com scroll horizontal | #40 |
+| `DataList` | `columns` (`header`, `cell`, `mobile`, `align`), `items`, `getKey`, `label`, `loading`, `empty`, `breakpoint: md \| lg \| xl` | tabelas com scroll horizontal | #40 |
 | `Skeleton`, `SkeletonList`, `Spinner` | `className`; `rows`, `avatar`, `label`; `size`, `label` | 20 "Carregando..." | #40 |
 | `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (`count` `null` enquanto carrega). Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. Os toggles avulsos (período do Relatório, "Sem resposta", resposta/nota interna, dia e horário da reserva) usam o mesmo `aria-pressed`. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo**, o que nenhuma tela faz hoje | `SegmentedTabs` misto | #42 |
 | `InfoDisclosure` | `children` (gatilho visível, ex.: `Badge`), `info` (explicação curta) | `title` como única explicação | #42 |
@@ -501,7 +501,8 @@ cards abaixo dele, com as colunas declaradas uma vez. Nunca scroll horizontal. V
 Props da lista: `items` (`null` enquanto a primeira carga não chegou: mostra skeleton), `getKey`,
 `label` (vira `<caption>` da tabela e `aria-label` da lista), `loading`, `loadingRows`, `empty`
 (normalmente um `EmptyState`) e `breakpoint` (`md` padrão; `lg` com mais de 5 colunas, como
-Moradores e Comunicados, para a tabela não ficar espremida ao lado do menu recolhido). Ação de
+Comunicados, para a tabela não ficar espremida ao lado do menu recolhido; `xl` quando a tabela
+não cabe em 1024 px, como Moradores). Ação de
 linha é `IconButton` com o nome do item no `aria-label` ("Editar Ana Ribeiro").
 
 **Skeleton e Spinner.** `Skeleton` é um bloco `bg-muted` com `animate-pulse` (parado com

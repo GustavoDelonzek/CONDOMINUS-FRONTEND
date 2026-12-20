@@ -388,7 +388,7 @@ export function Residents() {
                         items={list ? items : null}
                         columns={columns}
                         getKey={(resident) => resident.id}
-                        breakpoint="lg"
+                        breakpoint="xl"
                         empty={
                             <EmptyState
                                 icon={<Users size={24} />}
