@@ -299,7 +299,17 @@ export function Reservations() {
     // later fetches must not open one (on small screens it hides the list).
     const autoSelectedCondoRef = useRef<string | null>(null);
 
-    const [list, setList] = useState<{ key: string; items: BackendReservation[]; meta: ReservationListMeta } | null>(null);
+    /**
+     * `view` holds the tab and filters the list was fetched with: the empty state follows the
+     * list on screen, not the inputs, so "Limpar filtros" never flashes a false "nothing here"
+     * while the new page loads (DS-19 review).
+     */
+    const [list, setList] = useState<{
+        key: string;
+        view: { filtered: boolean; pending: boolean };
+        items: BackendReservation[];
+        meta: ReservationListMeta;
+    } | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     // null while they load: the calendar waits for them; the area filter shows none.
     const [commonAreas, setCommonAreas] = useState<BackendCommonArea[] | null>(null);
@@ -401,12 +411,14 @@ export function Reservations() {
         }),
         [activeTab, filterStatus, filterCommonArea, filterDateFrom, filterDateTo, search, page],
     );
+    const hasExtraFilters = !!filterStatus || !!filterCommonArea || !!filterDateFrom || !!filterDateTo;
     const listKey = `${activeCondoId}|${refreshToken}|${JSON.stringify(params)}`;
 
     useEffect(() => {
         if (!activeCondoId) return;
         let cancelled = false;
         const key = `${activeCondoId}|${refreshToken}|${JSON.stringify(params)}`;
+        const view = { filtered: !!params.search || hasExtraFilters, pending: activeTab === 'pending' };
         reservationService
             .listReservations(activeCondoId, params)
             .then((result) => {
@@ -416,7 +428,7 @@ export function Reservations() {
                     setPage(result.meta.last_page);
                     return;
                 }
-                setList({ key, ...result });
+                setList({ key, view, ...result });
                 setLoadError(null);
                 const firstLoad = autoSelectedCondoRef.current !== activeCondoId;
                 autoSelectedCondoRef.current = activeCondoId;
@@ -438,7 +450,7 @@ export function Reservations() {
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId, params, refreshToken, linkedId]);
+    }, [activeCondoId, params, refreshToken, linkedId, activeTab, hasExtraFilters]);
 
     // The day of the selected reservation in its area, asked to the API (it may
     // not be on the current page). A day holds few reservations. It keeps what
@@ -493,7 +505,8 @@ export function Reservations() {
     // null while the first page loads: the tabs show "–", never a provisional "(0)" (§9.5).
     const totalCount = counts ? STATUS_OPTIONS.reduce((sum, s) => sum + (counts[s] ?? 0), 0) : null;
     const isFetching = list?.key !== listKey && !loadError;
-    const hasExtraFilters = !!filterStatus || !!filterCommonArea || !!filterDateFrom || !!filterDateTo;
+    // Empty-state variant of the list on screen (falls back to the inputs only when nothing loaded).
+    const emptyView = list?.view ?? { filtered: !!search || hasExtraFilters, pending: activeTab === 'pending' };
 
     const dayItems = dayList?.key === dayKey ? dayList.items : [];
     const dayFailed = dayList?.key === dayKey && dayList.failed;
@@ -839,7 +852,7 @@ export function Reservations() {
                                 {!list && !loadError ? (
                                     <SkeletonList label="Carregando reservas..." />
                                 ) : items.length === 0 ? (
-                                    !!search || hasExtraFilters ? (
+                                    emptyView.filtered ? (
                                         <EmptyState
                                             size="sm"
                                             variant="no-results"
@@ -865,7 +878,7 @@ export function Reservations() {
                                                 </Button>
                                             }
                                         />
-                                    ) : activeTab === 'pending' ? (
+                                    ) : emptyView.pending ? (
                                         <EmptyState
                                             size="sm"
                                             variant="all-clear"

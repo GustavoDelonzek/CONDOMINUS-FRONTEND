@@ -65,16 +65,18 @@ const VARIANTS: Record<
 /**
  * Ilustração leve do estado vazio: disco no tom da variante, órbita tracejada, pontos decorativos,
  * um "prato" branco com o ícone (40 px, traço 1,5, §6.2) e um selo que diz a variante (mais,
- * lupa ou visto). SVG em linha, só com tokens, decorativa (`aria-hidden`): quem informa é o texto.
+ * lupa ou visto; o "mais" só quando há ação de criar). SVG em linha, só com tokens, decorativa (`aria-hidden`): quem informa é o texto.
  */
 function EmptyStateIllustration({
     variant,
     icon,
     size,
+    badge,
 }: {
     variant: EmptyStateVariant;
     icon?: LucideIcon;
     size: 'sm' | 'md';
+    badge: boolean;
 }) {
     const tone = VARIANTS[variant];
     const Icon = icon ?? tone.icon;
@@ -101,15 +103,17 @@ function EmptyStateIllustration({
             <span className={cn('absolute inset-0 flex items-center justify-center', tone.iconTone)}>
                 <Icon className={size === 'md' ? 'size-10' : 'size-8'} strokeWidth={1.5} />
             </span>
-            <span
-                className={cn(
-                    'absolute flex size-6 items-center justify-center rounded-full ring-2 ring-card',
-                    size === 'md' ? 'bottom-3 right-3' : 'bottom-2 right-2',
-                    tone.badgeTone,
-                )}
-            >
-                <BadgeIcon size={14} strokeWidth={2.5} />
-            </span>
+            {badge && (
+                <span
+                    className={cn(
+                        'absolute flex size-6 items-center justify-center rounded-full ring-2 ring-card',
+                        size === 'md' ? 'bottom-3 right-3' : 'bottom-2 right-2',
+                        tone.badgeTone,
+                    )}
+                >
+                    <BadgeIcon size={14} strokeWidth={2.5} />
+                </span>
+            )}
         </div>
     );
 }
@@ -143,7 +147,8 @@ export function EmptyState({
                 className,
             )}
         >
-            <EmptyStateIllustration variant={variant} icon={icon} size={size} />
+            {/* O "+" de first-use promete uma ação: sem `action`, a ilustração fica sem selo. */}
+            <EmptyStateIllustration variant={variant} icon={icon} size={size} badge={variant !== 'first-use' || !!action} />
             <div role="status" className="flex max-w-sm flex-col items-center gap-1">
                 <p className={cn('text-foreground', size === 'md' ? 'text-h3' : 'text-body-sm font-semibold')}>{title}</p>
                 {description && <p className="text-body-sm text-muted-foreground">{description}</p>}

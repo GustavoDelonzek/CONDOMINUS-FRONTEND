@@ -180,17 +180,14 @@ function RequesterPhone({
  * "Limpar filtros"; sem nada aberto ou sem resposta pendente, "tudo resolvido"; nas outras abas,
  * o que aparece ali. Como as ocorrências chegam pelo WhatsApp, a ação de "Todas" leva ao bot.
  */
+type InboxEmptyView = { tab: InboxTab; unansweredOnly: boolean; filtered: boolean };
+
 function InboxEmptyState({
     tab,
     unansweredOnly,
     filtered,
     onClearFilters,
-}: {
-    tab: InboxTab;
-    unansweredOnly: boolean;
-    filtered: boolean;
-    onClearFilters: () => void;
-}) {
+}: InboxEmptyView & { onClearFilters: () => void }) {
     if (filtered) {
         return (
             <EmptyState
@@ -323,7 +320,17 @@ export function TicketsInbox() {
     // screens the list would be hidden behind a detail the user did not pick.
     const autoSelectedCondoRef = useRef<string | null>(null);
 
-    const [list, setList] = useState<{ key: string; items: BackendOccurrence[]; meta: OccurrenceListMeta } | null>(null);
+    /**
+     * `view` holds the tab and filters the list was fetched with: the empty state follows the
+     * list on screen, not the inputs, so "Limpar filtros" never flashes a false "nothing here"
+     * while the new page loads (DS-19 review).
+     */
+    const [list, setList] = useState<{
+        key: string;
+        view: InboxEmptyView;
+        items: BackendOccurrence[];
+        meta: OccurrenceListMeta;
+    } | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
 
     // The selected occurrence is kept apart from the page: it stays open when a
@@ -396,12 +403,15 @@ export function TicketsInbox() {
         [activeTab, filterStatus, filterPriority, filterCategory, filterDateFrom, filterDateTo, search, sort, page],
     );
     const unansweredOnly = activeTab === 'open' && onlyUnanswered;
+    const hasExtraFilters =
+        !!filterStatus || !!filterPriority || !!filterCategory || !!filterDateFrom || !!filterDateTo;
     const listKey = `${activeCondoId}|${refreshToken}|${unansweredOnly}|${JSON.stringify(params)}`;
 
     useEffect(() => {
         if (!activeCondoId) return;
         let cancelled = false;
         const key = `${activeCondoId}|${refreshToken}|${unansweredOnly}|${JSON.stringify(params)}`;
+        const view: InboxEmptyView = { tab: activeTab, unansweredOnly, filtered: !!params.search || hasExtraFilters };
         const request = unansweredOnly
             ? occurrenceService.listUnansweredOccurrences(activeCondoId, params)
             : occurrenceService.listOccurrences(activeCondoId, params);
@@ -413,7 +423,7 @@ export function TicketsInbox() {
                     setPage(result.meta.last_page);
                     return;
                 }
-                setList({ key, ...result });
+                setList({ key, view, ...result });
                 setLoadError(null);
                 const firstLoad = autoSelectedCondoRef.current !== activeCondoId;
                 autoSelectedCondoRef.current = activeCondoId;
@@ -435,7 +445,7 @@ export function TicketsInbox() {
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId, params, refreshToken, linkedId, unansweredOnly]);
+    }, [activeCondoId, params, refreshToken, linkedId, unansweredOnly, activeTab, hasExtraFilters]);
 
     const selectedId = selected?.id ?? null;
     // Read after an await: a reply must not touch the box of an occurrence
@@ -487,8 +497,6 @@ export function TicketsInbox() {
     const counts = meta?.counts;
     // null while the first page loads: the tabs show "–", never a provisional "(0)" (§9.5).
     const totalCount = counts ? STATUS_OPTIONS.reduce((sum, s) => sum + (counts[s] ?? 0), 0) : null;
-    const hasExtraFilters =
-        !!filterStatus || !!filterPriority || !!filterCategory || !!filterDateFrom || !!filterDateTo;
 
     const isClosed = selected?.status === 'closed';
     const effectiveMode: ComposerMode = isClosed ? 'internal_note' : composerMode;
@@ -888,9 +896,7 @@ export function TicketsInbox() {
                         <SkeletonList label="Carregando ocorrências..." />
                     ) : items.length === 0 ? (
                         <InboxEmptyState
-                            tab={activeTab}
-                            unansweredOnly={unansweredOnly}
-                            filtered={!!search || hasExtraFilters}
+                            {...list.view}
                             onClearFilters={() => {
                                 clearFilters();
                                 setSearchText('');

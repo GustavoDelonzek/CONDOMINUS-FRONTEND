@@ -237,7 +237,13 @@ function Attention({
                     )}
 
                     {occurrences.total === 0 && reservations.total === 0 && (
-                        <p className="text-sm text-muted-foreground">Nenhuma ocorrência sem resposta e nenhuma reserva para decidir.</p>
+                        // Alerta do WhatsApp sem nada pendente: o vazio também é um EmptyState (§9.10).
+                        <EmptyState
+                            size="sm"
+                            variant="all-clear"
+                            title="Nada para decidir agora"
+                            description="Nenhuma ocorrência sem resposta e nenhuma reserva para decidir."
+                        />
                     )}
                 </>
             )}

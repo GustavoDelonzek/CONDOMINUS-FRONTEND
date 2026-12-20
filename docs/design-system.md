@@ -750,12 +750,15 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
 
 | Variante | Quando | Tom e selo | Ação |
 |---|---|---|---|
-| `first-use` (padrão) | Ainda não existe nada (ou nada nesta aba). Ensina o que aparece ali | Marca, selo "+" | A de criar ("Adicionar bloco", "Escrever comunicado", "Registrar reserva"), `primary`. Se falta um pré-requisito, leva a ele ("Cadastre um bloco primeiro" → "Adicionar bloco") |
+| `first-use` (padrão) | Ainda não existe nada (ou nada nesta aba). Ensina o que aparece ali | Marca, selo "+" (sem `action`, sem selo: o "+" promete uma ação) | A de criar ("Adicionar bloco", "Escrever comunicado", "Registrar reserva"), `primary`. Se falta um pré-requisito, leva a ele ("Cadastre um bloco primeiro" → "Adicionar bloco") |
 | `no-results` | A busca ou o filtro não achou nada, mas existem itens | Neutro, selo lupa | "Limpar filtros" (`secondary`, `onClearFilters`), que limpa busca e filtros; "Limpar busca" quando só há busca |
 | `all-clear` | Nada pendente: nenhuma ocorrência aberta, nenhuma reserva para decidir, "Tudo em dia" no Início | Success, selo de visto | Nenhuma: o tom é positivo, não há o que fazer |
 
 - **Tamanho:** `md` (padrão) na área de uma lista; `sm` na coluna do mestre-detalhe (Ocorrências,
   Reservas), em painel e em trecho de detalhe (destinatários de um comunicado).
+- **A variante segue a lista exibida**, não os campos: ela é decidida pela busca, filtros e aba com
+  que a lista na tela foi buscada. Logo depois de "Limpar filtros" a lista vazia antiga continua até
+  a nova chegar, e o vazio não pode trocar para um falso "nenhum cadastrado" nesse intervalo.
 - **"Limpar filtros" aqui é `secondary`, não `ghost`** (§8.1): no vazio é a única ação e precisa
   ser vista.
 - **Texto** (§1.12): título sem ponto final ("Nenhum bloco cadastrado"); a orientação diz o que vai

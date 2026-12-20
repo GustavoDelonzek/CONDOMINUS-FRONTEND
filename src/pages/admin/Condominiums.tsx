@@ -62,7 +62,8 @@ export function Condominiums() {
     const search = useDebouncedValue(searchText.trim());
     const [page, setPage] = useState(1);
     const [refreshToken, setRefreshToken] = useState(0);
-    const [list, setList] = useState<CondominiumList | null>(null);
+    /** `search` is the one the list was fetched with: the empty state follows the list on screen (DS-19 review). */
+    const [list, setList] = useState<(CondominiumList & { search: string }) | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -82,7 +83,7 @@ export function Condominiums() {
             .listCondominiums({ name: search || undefined, page })
             .then((result) => {
                 if (cancelled) return;
-                setList({ key, ...result });
+                setList({ key, search, ...result });
                 setLoadError(null);
             })
             .catch((err) => {
@@ -146,11 +147,11 @@ export function Condominiums() {
                         columns={columns}
                         getKey={(condo) => condo.id}
                         empty={
-                            search ? (
+                            list?.search ? (
                                 <EmptyState
                                     variant="no-results"
                                     title="Nenhum condomínio encontrado"
-                                    description={`Nenhum condomínio tem “${search}” no nome.`}
+                                    description={`Nenhum condomínio tem “${list.search}” no nome.`}
                                     onClearFilters={() => setSearchText('')}
                                     clearLabel="Limpar busca"
                                 />

@@ -44,6 +44,8 @@ export function Units() {
     /** Blocks answered for this condominium: null while loading, false when the request failed. */
     const [blocksLoaded, setBlocksLoaded] = useState<{ condoId: string; ok: boolean } | null>(null);
     const [units, setUnits] = useState<BackendUnit[]>([]);
+    /** Whether `units` was fetched with any filter: decides the empty-state variant of the list on screen. */
+    const [unitsFiltered, setUnitsFiltered] = useState(false);
     /** Active residents' names per unit; null while loading or on error. */
     const [residentsByUnit, setResidentsByUnit] = useState<Map<string, string[]> | null>(null);
     const [residentsError, setResidentsError] = useState(false);
@@ -60,7 +62,9 @@ export function Units() {
     const blocksState = blocksLoaded?.condoId === activeCondoId ? blocksLoaded : null;
     // Only says "cadastre um bloco primeiro" when the API answered that there is none.
     const noBlocks = !!blocksState?.ok && blocks.length === 0;
-    const hasFilters = !!filterBlockId || !!filterNumber.trim() || !!filterFloor.trim();
+    // Follows the filters the displayed list was fetched with, not the inputs: right after
+    // "Limpar filtros" the old (empty) list stays until the new one arrives (DS-19 review).
+    const hasFilters = unitsFiltered;
 
     function clearFilters() {
         setFilterBlockId('');
@@ -109,6 +113,7 @@ export function Units() {
             .then((result) => {
                 if (cancelled) return;
                 setUnits(result);
+                setUnitsFiltered(!!filterBlockId || !!number || !!floor);
                 setLoadError(null);
             })
             .catch((err) => {

@@ -78,7 +78,17 @@ export function Residents() {
     const [page, setPage] = useState(1);
     const [refreshToken, setRefreshToken] = useState(0);
 
-    const [list, setList] = useState<{ key: string; items: BackendResident[]; meta: ResidentListMeta } | null>(null);
+    /**
+     * `view` holds the tab and search the list was fetched with: the empty state follows the
+     * list on screen, not the inputs, so "Limpar busca" never flashes a false "nothing here"
+     * while the new page loads (DS-19 review).
+     */
+    const [list, setList] = useState<{
+        key: string;
+        view: { tab: Tab; search: string };
+        items: BackendResident[];
+        meta: ResidentListMeta;
+    } | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
 
     const [units, setUnits] = useState<UnitOption[]>([]);
@@ -153,7 +163,7 @@ export function Residents() {
                     setPage(result.meta.last_page);
                     return;
                 }
-                setList({ key, ...result });
+                setList({ key, view: { tab: params.status ?? 'all', search: params.search ?? '' }, ...result });
                 setLoadError(null);
             })
             .catch((err) => {
@@ -165,6 +175,7 @@ export function Residents() {
     }, [activeCondoId, params, refreshToken]);
 
     const isFetching = !!list && list.key !== listKey && !loadError;
+    const emptyView = list?.view ?? { tab: activeTab, search };
     const items = list?.items ?? [];
     const meta = list?.meta;
     const counts = meta?.counts;
@@ -374,15 +385,15 @@ export function Residents() {
                         getKey={(resident) => resident.id}
                         breakpoint="xl"
                         empty={
-                            search ? (
+                            emptyView.search ? (
                                 <EmptyState
                                     variant="no-results"
                                     title="Nenhum morador encontrado"
-                                    description={`Nenhum morador ${TAB_EMPTY_SCOPE[activeTab]}tem nome, unidade ou bloco com “${search}”.`}
+                                    description={`Nenhum morador ${TAB_EMPTY_SCOPE[emptyView.tab]}tem nome, unidade ou bloco com “${emptyView.search}”.`}
                                     onClearFilters={() => setSearchText('')}
                                     clearLabel="Limpar busca"
                                 />
-                            ) : activeTab === 'inactive' ? (
+                            ) : emptyView.tab === 'inactive' ? (
                                 <EmptyState
                                     icon={UserX}
                                     title="Nenhum morador inativo"
@@ -391,7 +402,7 @@ export function Residents() {
                             ) : (
                                 <EmptyState
                                     icon={Users}
-                                    title={activeTab === 'active' && counts && counts.inactive > 0 ? 'Nenhum morador ativo' : 'Nenhum morador cadastrado'}
+                                    title={emptyView.tab === 'active' && counts && counts.inactive > 0 ? 'Nenhum morador ativo' : 'Nenhum morador cadastrado'}
                                     description="Cadastre um por um ou importe uma planilha CSV. É pelo telefone cadastrado que o bot reconhece o morador no WhatsApp."
                                     action={
                                         <>
