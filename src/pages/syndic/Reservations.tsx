@@ -43,14 +43,20 @@ const STATUS_STYLES: Record<ReservationStatus, string> = {
     blocked: 'text-slate-700 border-slate-300 bg-slate-100',
 };
 
+/**
+ * Availability bar (FRONT #39): the selected reservation is brand; the others show whether the
+ * time is taken (danger), may conflict (warning) or is free again (neutral). Text passes AA.
+ */
+const SELECTED_BAR_COLORS = 'bg-brand border-brand text-white';
+
 const STATUS_BAR_COLORS: Record<ReservationStatus, string> = {
-    pending: 'bg-amber-400',
-    confirmed: 'bg-success',
-    denied: 'bg-destructive/70',
-    canceled: 'bg-muted-foreground/40',
-    completed: 'bg-muted-foreground/70',
-    expired: 'bg-orange-300',
-    blocked: 'bg-slate-600',
+    pending: 'bg-amber-100 border-amber-300 text-amber-800',
+    confirmed: 'bg-red-100 border-red-300 text-red-800',
+    blocked: 'bg-red-100 border-red-300 text-red-800',
+    denied: 'bg-accent border-border text-foreground',
+    canceled: 'bg-accent border-border text-foreground',
+    completed: 'bg-accent border-border text-foreground',
+    expired: 'bg-accent border-border text-foreground',
 };
 
 function parseHM(time: string) {
@@ -916,12 +922,11 @@ export function Reservations() {
                                                     key={res.id}
                                                     title={`${res.unit ? `${unitLabel(res.unit, unitBlocks)} · ` : ''}${formatPeriod(res.start_time, res.end_time)} · ${STATUS_LABELS[res.status]}`}
                                                     style={timelineBlockStyle(res, day, timelineRange)}
-                                                    className={`absolute top-0.5 bottom-0.5 rounded-md flex items-center justify-center px-1 transition-all
-                                                        ${STATUS_BAR_COLORS[res.status]}
-                                                        ${res.id === selectedRes.id ? 'ring-2 ring-brand z-10' : ''}
+                                                    className={`absolute top-0.5 bottom-0.5 rounded-md border flex items-center justify-center px-1 transition-all
+                                                        ${res.id === selectedRes.id ? `${SELECTED_BAR_COLORS} z-10` : STATUS_BAR_COLORS[res.status]}
                                                     `}
                                                 >
-                                                    <span className="text-[10px] font-bold text-white uppercase tracking-wider truncate">
+                                                    <span className="text-xs font-bold uppercase tracking-wide truncate">
                                                         {res.id === selectedRes.id ? 'Selecionada' : STATUS_LABELS[res.status]}
                                                     </span>
                                                 </div>
