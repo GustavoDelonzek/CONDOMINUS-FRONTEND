@@ -4,6 +4,17 @@ import { CondoSwitcher } from './CondoSwitcher';
 import { useAuth } from '../../contexts/AuthContext';
 import { hasAdminAccess } from '../../lib/roles';
 
+const MOBILE_TITLES: Record<string, string> = {
+    dashboard: 'Visão Geral',
+    residents: 'Moradores',
+    blocks: 'Blocos',
+    units: 'Unidades',
+    'common-areas': 'Áreas Comuns',
+    tickets: 'Ocorrências',
+    reservations: 'Reservas',
+    whatsapp: 'WhatsApp',
+};
+
 interface SyndicHeaderProps {
     activeItem?: string;
 }
@@ -89,8 +100,8 @@ export function SyndicHeader({
                     alt="Condominus"
                     className="w-8 h-8 object-contain"
                 />
-                <span className="font-bold text-sm text-foreground capitalize">
-                    {activeItem === 'dashboard' ? 'Visão Geral' : activeItem}
+                <span className="font-bold text-sm text-foreground">
+                    {MOBILE_TITLES[activeItem] ?? 'Página não encontrada'}
                 </span>
             </div>
 

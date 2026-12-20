@@ -4,6 +4,8 @@ import * as authService from '../services/authService';
 import type { BackendMembership, BackendUser } from '../services/authService';
 import { ApiError, setAuthToken, setTokenRefreshedHandler, setUnauthorizedHandler } from '../services/apiClient';
 import { TOKEN_STORAGE_KEY, ACTIVE_CONDO_STORAGE_KEY } from '../lib/storageKeys';
+import { describeApiError } from '../lib/apiErrors';
+import { SessionLoadError } from '../components/ui/SessionLoadError';
 
 function mapUser(raw: BackendUser): AuthUser {
   const initials =
@@ -38,6 +40,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [isLoading, setIsLoading] = useState(!!token);
   const [sessionExpired, setSessionExpired] = useState(false);
+  // /me of the saved session failed for a reason other than a 401 (429, 5xx,
+  // network): the session stays and the user tries again (FRONT #20).
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  // StrictMode runs the load effect twice in dev: both runs share one /me.
+  const meRequest = useRef<{ attempt: number; promise: Promise<BackendUser & { memberships: BackendMembership[] }> } | null>(
+    null
+  );
 
   // Latest token for the handlers registered once below.
   const tokenRef = useRef(token);
@@ -81,23 +91,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // The saved session is loaded once per page load (and on "Tentar
+  // novamente"), never per navigation.
   useEffect(() => {
-    if (!token) {
-      setIsLoading(false);
-      return;
-    }
+    const savedToken = tokenRef.current;
+    // No saved session: isLoading already starts false.
+    if (!savedToken) return;
     let cancelled = false;
-    authService
-      .me(token)
+    if (meRequest.current?.attempt !== loadAttempt) {
+      meRequest.current = { attempt: loadAttempt, promise: authService.me(savedToken) };
+    }
+    meRequest.current.promise
       .then((data) => {
         if (cancelled) return;
         setUser(mapUser(data));
         setMemberships(mapMemberships(data.memberships));
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
-        clearSession();
-        setSessionExpired(true);
+        // Only a 429 or a server/network failure keeps the session; a 401
+        // (the refresh failed too) or any other refusal ends it, as before.
+        const transient =
+          err instanceof ApiError && (err.status === 0 || err.status === 429 || err.status >= 500);
+        if (!transient) {
+          clearSession();
+          setSessionExpired(true);
+          return;
+        }
+        setLoadError(describeApiError(err, 'O servidor não respondeu. Tente novamente em instantes.'));
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -105,8 +126,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadAttempt]);
+
+  function retrySessionLoad() {
+    setLoadError(null);
+    setIsLoading(true);
+    setLoadAttempt((attempt) => attempt + 1);
+  }
 
   async function login(email: string, password: string) {
     setSessionExpired(false);
@@ -129,11 +155,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     clearSession();
     setSessionExpired(false);
+    setLoadError(null);
   }
 
   function replaceMembership(raw: BackendMembership) {
     const updated = mapMembership(raw);
     setMemberships((current) => current.map((m) => (m.id === updated.id ? updated : m)));
+  }
+
+  if (loadError) {
+    return <SessionLoadError message={loadError} onRetry={retrySessionLoad} onLogout={logout} />;
   }
 
   return (

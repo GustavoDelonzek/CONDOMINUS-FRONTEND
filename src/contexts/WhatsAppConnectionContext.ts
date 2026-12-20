@@ -4,7 +4,7 @@ import type { DashboardSummary, DashboardWhatsApp } from '../services/dashboardS
 export interface WhatsAppConnectionContextValue {
   /** Last state known for the active condominium; null until the first summary arrives. */
   whatsapp: DashboardWhatsApp | null;
-  /** A summary fetched elsewhere (the home): keeps the banner in step with it. */
+  /** A summary fetched by DashboardSummaryProvider: keeps the banner in step with it. */
   reportSummary: (condominiumId: string, summary: DashboardSummary, requestedAt: number) => void;
   /** The WhatsApp screen saw the connection open: the alert goes away at once. */
   reportConnected: (condominiumId: string) => void;

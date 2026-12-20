@@ -10,6 +10,8 @@ export function describeApiError(err: unknown, fallback: string): string {
 
     // Network failure: apiClient already writes it in Portuguese.
     if (err.status === 0) return err.message;
+    // Rate limit still hit after the retries: apiClient's neutral message.
+    if (err.status === 429) return err.message;
     if (err.status === 403) return 'Você não tem permissão para esta ação.';
     if (err.status === 404) return 'Registro não encontrado. Atualize a página e tente novamente.';
     if (err.status === 422) {

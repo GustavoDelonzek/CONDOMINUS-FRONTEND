@@ -76,8 +76,7 @@ interface DashboardSummaryResponse {
 
 /**
  * Period of the KPIs, in days (today included), and items per pending list.
- * The home and the WhatsApp banner poll both use them, so the API cache
- * serves both.
+ * Used by the panel's single summary poller (DashboardSummaryProvider).
  */
 export const SUMMARY_PERIOD_DAYS = 30;
 export const SUMMARY_PENDING_LIMIT = 5;

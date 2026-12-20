@@ -19,13 +19,16 @@ import { TicketsInbox } from './pages/syndic/TicketsInbox';
 import { Reservations } from './pages/syndic/Reservations';
 import { WhatsApp } from './pages/syndic/WhatsApp';
 import { WhatsAppDisconnectedBanner } from './components/layout/WhatsAppDisconnectedBanner';
+import { PendingAlerts } from './components/layout/PendingAlerts';
 import { WhatsAppConnectionProvider } from './contexts/WhatsAppConnectionProvider';
+import { DashboardSummaryProvider } from './contexts/DashboardSummaryProvider';
 import { Login } from './pages/auth/Login';
 import { SelectCondominium } from './pages/auth/SelectCondominium';
 import { RequireAuth, RequireAdminAccess, RequireSyndicAccess } from './routes/guards';
 import { useAuth } from './contexts/AuthContext';
 import { useCondo } from './contexts/CondoContext';
 import { FullScreenLoading } from './components/ui/FullScreenLoading';
+import { NotFoundPage } from './components/ui/NotFoundPage';
 import { ROLE_LABELS, destinationForRole, hasAdminAccess } from './lib/roles';
 
 function AdminLayout() {
@@ -77,7 +80,8 @@ function AdminLayout() {
             <Route path="documents" element={<Documents />} />
             <Route path="billing" element={<Billing />} />
             <Route path="settings" element={<Settings />} />
-            <Route path="*" element={<Navigate to="dashboard" replace />} />
+            <Route index element={<Navigate to="/admin/dashboard" replace />} />
+            <Route path="*" element={<NotFoundPage homePath="/admin/dashboard" />} />
           </Routes>
         </div>
       </main>
@@ -123,10 +127,12 @@ function SyndicLayout() {
             <Route path="tickets" element={<TicketsInbox />} />
             <Route path="reservations" element={<Reservations />} />
             <Route path="whatsapp" element={<WhatsApp />} />
-            <Route path="*" element={<Navigate to="dashboard" replace />} />
+            <Route index element={<Navigate to="/syndic/dashboard" replace />} />
+            <Route path="*" element={<NotFoundPage homePath="/syndic/dashboard" />} />
           </Routes>
         </div>
       </main>
+      <PendingAlerts />
     </div>
   );
 }
@@ -178,12 +184,15 @@ function App() {
         element={
           <RequireSyndicAccess>
             <WhatsAppConnectionProvider>
-              <SyndicLayout />
+              <DashboardSummaryProvider>
+                <SyndicLayout />
+              </DashboardSummaryProvider>
             </WhatsAppConnectionProvider>
           </RequireSyndicAccess>
         }
       />
       <Route path="/" element={<RootRedirect />} />
+      <Route path="*" element={<NotFoundPage homePath="/" fullScreen />} />
     </Routes>
   );
 }
