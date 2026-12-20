@@ -3,14 +3,16 @@ import { Fragment, type ReactNode } from 'react';
 /**
  * WhatsApp's "*bold*" and "_italic_": the marks hug the text and do not sit
  * inside a word, so "snake_case" and "2*3*4" stay as typed (as in WhatsApp).
+ * The char before the mark is captured instead of a lookbehind: Safari before
+ * 16.4 (in Vite's build target) throws on lookbehind and the whole bundle fails.
  */
-const MARKUP = /(?<![\p{L}\p{N}_*])(\*(?=[^\s*])[^*\n]*?[^\s*]\*|_(?=[^\s_])[^_\n]*?[^\s_]_)(?![\p{L}\p{N}_*])/gu;
+const MARKUP = /(^|[^\p{L}\p{N}_*])(\*(?=[^\s*])[^*\n]*?[^\s*]\*|_(?=[^\s_])[^_\n]*?[^\s_]_)(?![\p{L}\p{N}_*])/gu;
 
 /** React nodes only: the text is never parsed as HTML. */
 function renderWhatsAppMarkup(text: string): ReactNode[] {
-    // split() with one capture group: the marked parts land on the odd indexes.
+    // split() with two capture groups: [text, char before the mark, marked part, text, ...].
     return text.split(MARKUP).map((part, i) => {
-        if (i % 2 === 0) return <Fragment key={i}>{part}</Fragment>;
+        if (i % 3 !== 2) return <Fragment key={i}>{part}</Fragment>;
         const inner = renderWhatsAppMarkup(part.slice(1, -1));
         return part.startsWith('*') ? <strong key={i}>{inner}</strong> : <em key={i}>{inner}</em>;
     });
