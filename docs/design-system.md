@@ -161,8 +161,11 @@ Fora da escala: `1.5`, `2.5`, `3.5`, `7`, `9`, `11`. A altura de controles vem d
 ## 5. Tipografia
 
 **Fonte:** Inter Variable, self-hosted (`@fontsource-variable/inter`), com fallback
-`ui-sans-serif, system-ui, sans-serif`. Números em KPIs, tabelas, horários e protocolos usam
-`tabular-nums`.
+`ui-sans-serif, system-ui, sans-serif`. O pacote é importado em `src/main.tsx` e a família entra
+em `--font-sans` no `@theme` de `src/index.css`. Os `.woff2` vão no bundle (sem Google Fonts), então
+a fonte funciona offline e na impressão do Relatório e do Cartaz do bot. Não declare
+`font-family` em componente. Números em KPIs, tabelas, horários e protocolos usam
+`tabular-nums` (já aplicado a toda `<table>` no `index.css`).
 
 **Escala.** O corpo da UI é 14 px (`text-sm`), o padrão dos componentes do shadcn/ui e do
 Tailwind UI. Painéis densos ficam entre 13 e 14 px, e 14 px é o mais seguro para um público não
