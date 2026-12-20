@@ -18,6 +18,8 @@ export interface CheckboxProps extends ComponentProps<typeof CheckboxPrimitive.R
 /**
  * Caixa de seleção (`checkbox` do shadcn/ui, sobre o Radix Checkbox; docs/design-system.md §8.3).
  * Use `checked` e `onCheckedChange`. Com `label`, a linha toda tem 44 px de altura no celular (§6.4).
+ * Sem `label`, a caixa tem só 16 px: quem chama garante a área de toque de 44 px (ex.: célula ou
+ * linha clicável em volta) e o nome acessível (`aria-label`).
  */
 export function Checkbox({
     label,

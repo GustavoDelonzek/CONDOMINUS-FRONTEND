@@ -178,11 +178,11 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                 <SheetHeader title="Editar área comum" description={area?.name} closeDisabled={submitting} />
 
                 <SheetBody className="flex flex-col gap-5">
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-3 items-start gap-4">
                         <FormField label="Nome" required className="col-span-2">
                             <Input value={name} onChange={(e) => setName(e.target.value)} />
                         </FormField>
-                        <FormField label="Capacidade (pessoas)" required error={capacityError}>
+                        <FormField label="Capacidade" hint="Pessoas" required error={capacityError}>
                             <Input
                                 type="number"
                                 min={1}
@@ -205,8 +205,8 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                         {usesSlots ? (
                             <div className="flex flex-col gap-3">
                                 {rules.slots.map((slot, index) => (
-                                    <div key={index} className="flex items-end gap-2">
-                                        <FormField label="Nome" optional className="flex-1 min-w-0">
+                                    <div key={index} className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+                                        <FormField label="Nome" optional className="basis-full min-w-0 sm:basis-0 sm:flex-1">
                                             <Input
                                                 value={slot.label}
                                                 maxLength={MAX_SLOT_LABEL}
@@ -304,7 +304,7 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                             </FormField>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4 mt-4">
+                        <div className="grid grid-cols-2 items-end gap-4 mt-4">
                             <FormField label="Limite por unidade/mês" optional>
                                 <Input
                                     type="number"

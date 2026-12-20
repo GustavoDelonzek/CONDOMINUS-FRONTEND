@@ -161,7 +161,7 @@ export function Blocks() {
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="Nome do bloco (ex.: Bloco A)"
-                    className="flex-1"
+                    className="sm:flex-1"
                 />
                 <Button
                     type="submit"

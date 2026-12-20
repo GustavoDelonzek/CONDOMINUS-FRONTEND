@@ -50,7 +50,7 @@ export function Switch({ label, description, className, id, ...props }: SwitchPr
     if (!label) return control;
 
     return (
-        <div className={cn('flex items-start gap-3', className)}>
+        <div className={cn('flex min-h-11 items-start gap-3 md:min-h-0', className)}>
             {control}
             <span className="flex flex-col gap-1">
                 <Label htmlFor={switchId} className="cursor-pointer">

@@ -123,7 +123,7 @@ export function CommonAreas() {
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="Nome da área (ex.: Salão de Festas)"
-                    className="flex-1"
+                    className="sm:flex-1"
                 />
                 <Button
                     type="submit"

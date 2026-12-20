@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Bar, BarChart, CartesianGrid, LabelList, Tooltip, XAxis, YAxis } from 'recharts';
-import { BarChart3, CheckCircle2, Clock, Printer, Star, Wrench } from 'lucide-react';
+import { AlertCircle, BarChart3, CheckCircle2, Clock, Printer, Star, Wrench } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { formatDateTime, formatDuration } from '../../lib/format';
@@ -404,7 +404,12 @@ export function Reports() {
                         </FormField>
                         <Button type="submit">Aplicar</Button>
                         {customError && (
-                            <p id="report-period-error" role="alert" className="w-full text-caption text-danger">
+                            <p
+                                id="report-period-error"
+                                role="alert"
+                                className="flex w-full items-start gap-1 text-caption text-danger"
+                            >
+                                <AlertCircle aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
                                 {customError}
                             </p>
                         )}

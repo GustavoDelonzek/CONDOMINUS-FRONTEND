@@ -248,14 +248,14 @@ export function Units() {
                     value={newNumber}
                     onChange={(e) => setNewNumber(e.target.value)}
                     placeholder="Número (ex.: 101)"
-                    className="flex-1 sm:min-w-36"
+                    className="sm:flex-1 sm:min-w-36"
                 />
                 <Input
                     aria-label="Andar da nova unidade"
                     value={newFloor}
                     onChange={(e) => setNewFloor(e.target.value)}
                     placeholder="Andar (ex.: 1)"
-                    className="flex-1 sm:min-w-36"
+                    className="sm:flex-1 sm:min-w-36"
                 />
                 <Button
                     type="submit"
