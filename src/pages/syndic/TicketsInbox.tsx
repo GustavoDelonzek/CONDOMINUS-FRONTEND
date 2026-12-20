@@ -533,6 +533,7 @@ export function TicketsInbox() {
         setComposerText('');
         setNotifyOnReply(true);
         setReplyStatus('');
+        setPhoneReveal(null);
         setSendError(null);
         setSaveError(null);
         setStatusDrawerOpen(false);
@@ -1036,21 +1037,6 @@ export function TicketsInbox() {
                                     <InfoCard icon={<MapPin size={22} strokeWidth={1.5} />} label="Unidade" value={unitLabel(selected)} />
                                 </div>
 
-                                {/* The requester column is only on wide screens: here the contact stays reachable. */}
-                                <section className="lg:hidden mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm space-y-3">
-                                    <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Solicitante</h3>
-                                    <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
-                                    {selected.user?.phone_masked && (
-                                        <RequesterPhone
-                                            masked={selected.user.phone_masked}
-                                            reveal={currentPhoneReveal}
-                                            canReveal={canRevealPhone}
-                                            onReveal={() => void revealPhone()}
-                                            onHide={() => setPhoneReveal(null)}
-                                        />
-                                    )}
-                                </section>
-
                                 <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
                                     <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-3">
                                         Detalhes da Ocorrência
@@ -1157,6 +1143,21 @@ export function TicketsInbox() {
                                     </div>
 
                                     {sendError && <p className="text-xs text-destructive mt-2">{sendError}</p>}
+                                </section>
+
+                                {/* The requester column is only on wide screens: here the contact stays reachable. */}
+                                <section className="lg:hidden mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm space-y-3">
+                                    <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Solicitante</h3>
+                                    <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
+                                    {selected.user?.phone_masked && (
+                                        <RequesterPhone
+                                            masked={selected.user.phone_masked}
+                                            reveal={currentPhoneReveal}
+                                            canReveal={canRevealPhone}
+                                            onReveal={() => void revealPhone()}
+                                            onHide={() => setPhoneReveal(null)}
+                                        />
+                                    )}
                                 </section>
 
                                 {selected.occurrence_media.length > 0 && activeCondoId && (
