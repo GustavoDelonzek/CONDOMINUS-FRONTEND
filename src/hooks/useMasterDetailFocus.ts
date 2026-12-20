@@ -23,18 +23,22 @@ export function useMasterDetailFocus() {
         if (target.kind === 'detail') {
             if (!headingRef.current) return;
             headingRef.current.focus();
+            // Still hidden (e.g. the view is switching): try again on the next render.
+            if (document.activeElement !== headingRef.current) return;
         } else {
             const item = document.querySelector<HTMLElement>(`[data-list-item-id="${CSS.escape(target.id)}"]`);
             if (!item) return;
             item.focus();
+            if (document.activeElement !== item) return;
         }
         pending.current = null;
     });
 
     return {
         headingRef,
-        toDetail() {
-            pending.current = isSplitView() ? null : { kind: 'detail' };
+        /** `always`: also side by side, when the element that had the focus leaves the page (e.g. the calendar of Reservas). */
+        toDetail(always = false) {
+            pending.current = always || !isSplitView() ? { kind: 'detail' } : null;
         },
         toItem(id: string | null) {
             pending.current = id ? { kind: 'item', id } : null;

@@ -82,6 +82,19 @@ export const RESERVATION_AVAILABILITY_TONE: Record<ReservationStatus, Tone> = {
     expired: 'neutral',
 };
 
+/**
+ * Calendário semanal da área (#53), como no Google Calendar e no Cal.com: a reserva confirmada é o
+ * evento da agenda (`brand`), a pendente pede decisão (`warning`) e a concluída ou o bloqueio só
+ * ocupam o horário (`neutral`). Recusada, cancelada e expirada liberam o horário e não aparecem.
+ * O rótulo continua o de `RESERVATION_STATUS`: a cor nunca é o único sinal.
+ */
+export const RESERVATION_CALENDAR_TONE: Partial<Record<ReservationStatus, Tone>> = {
+    pending: 'warning',
+    confirmed: 'brand',
+    completed: 'neutral',
+    blocked: 'neutral',
+};
+
 // Áreas comuns
 
 /** Só a inativa ganha badge na lista. */

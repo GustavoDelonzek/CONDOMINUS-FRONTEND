@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as residentService from '../../services/residentService';
@@ -20,8 +20,17 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 
+/** A free period picked on the week calendar (#53): area, day and period come filled in. */
+export interface ReservationFormInitial {
+    areaId: string;
+    /** YYYY-MM-DD in the condominium's time zone, as the availability returns it. */
+    day: string;
+    slot: AvailabilitySlot;
+}
+
 interface ReservationFormDrawerProps {
     condominiumId: string;
+    initial?: ReservationFormInitial;
     onClose: () => void;
     onCreated: (reservation: BackendReservation) => void;
 }
@@ -68,7 +77,7 @@ function residentUnitLabel(resident: BackendResident) {
     return [resident.unit.block?.name, `Unidade ${resident.unit.number}`].filter(Boolean).join(' · ');
 }
 
-export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: ReservationFormDrawerProps) {
+export function ReservationFormDrawer({ condominiumId, initial, onClose, onCreated }: ReservationFormDrawerProps) {
     // Only active areas take reservations.
     const [areas, setAreas] = useState<BackendCommonArea[] | null>(null);
     const [areasError, setAreasError] = useState<string | null>(null);
@@ -87,7 +96,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
     // Area and notes are typed fields; resident, day and period come from the pickers.
     const form = useForm<ReservationFormInput, unknown, ReservationFormOutput>({
         resolver: zodResolver(reservationFormSchema),
-        defaultValues: { areaId: '', notes: '' },
+        defaultValues: { areaId: initial?.areaId ?? '', notes: '' },
     });
     const {
         register,
@@ -104,8 +113,10 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
         timezone: string;
         error: string | null;
     } | null>(null);
-    const [day, setDay] = useState('');
-    const [slot, setSlot] = useState<AvailabilitySlot | null>(null);
+    const [day, setDay] = useState(initial?.day ?? '');
+    const [slot, setSlot] = useState<AvailabilitySlot | null>(initial?.slot ?? null);
+    const initialDay = initial?.day;
+    const daysRef = useRef<HTMLDivElement>(null);
 
     const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -119,7 +130,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                 if (cancelled) return;
                 const active = result.items.filter((area) => area.is_active);
                 setAreas(active);
-                if (active.length === 1) setValue('areaId', active[0].id);
+                if (active.length === 1 && !initialDay) setValue('areaId', active[0].id);
             })
             .catch((err) => {
                 if (!cancelled) setAreasError(describeApiError(err, 'Não foi possível carregar as áreas.'));
@@ -127,7 +138,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
         return () => {
             cancelled = true;
         };
-    }, [condominiumId, setValue]);
+    }, [condominiumId, setValue, initialDay]);
 
     useEffect(() => {
         if (resident) return;
@@ -159,10 +170,16 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
         if (!areaId) return;
         let cancelled = false;
         const key = `${areaId}|${availabilityToken}`;
-        // Without "from" the API starts at today in the condominium's zone.
-        const to = shiftDay(toLocalDateString(new Date().toISOString()), AVAILABILITY_DAYS - 1);
+        // Without "from" the API starts at today in the condominium's zone. A day picked on the
+        // calendar beyond that window moves it, so the day stays among the options.
+        let to = shiftDay(toLocalDateString(new Date().toISOString()), AVAILABILITY_DAYS - 1);
+        let from: string | undefined;
+        if (initialDay && initialDay > to) {
+            to = initialDay;
+            from = shiftDay(initialDay, -(AVAILABILITY_DAYS - 1));
+        }
         commonAreaService
-            .getAvailability(condominiumId, areaId, { to })
+            .getAvailability(condominiumId, areaId, { from, to })
             .then(({ days, meta }) => {
                 if (!cancelled) setAvailability({ key, days, timezone: meta.timezone, error: null });
             })
@@ -179,7 +196,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
         return () => {
             cancelled = true;
         };
-    }, [condominiumId, areaId, availabilityToken]);
+    }, [condominiumId, areaId, availabilityToken, initialDay]);
 
     const currentResults = results?.key === resultsKey ? results : null;
     const currentAvailability = availability?.key === availabilityKey ? availability : null;
@@ -190,6 +207,13 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
         selectedDay && slot
             ? (selectedDay.slots.find((s) => s.start_time === slot.start_time && s.end_time === slot.end_time) ?? null)
             : null;
+
+    // The day picked on the calendar may be far down the list of days: it is scrolled into view.
+    const hasDays = days.length > 0;
+    useEffect(() => {
+        if (!hasDays) return;
+        daysRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
+    }, [hasDays]);
 
     const canSubmit = !submitting && !!resident?.unit_id && !!areaId && !!selectedSlot;
 
@@ -252,7 +276,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                 {resident ? (
                                     <div className="flex items-center justify-between gap-3 p-3 bg-accent/40 border border-border rounded-lg">
                                         <div className="min-w-0">
-                                            <p className="text-sm font-semibold text-foreground truncate">{resident.full_name}</p>
+                                            <p className="text-body-sm font-semibold text-foreground truncate">{resident.full_name}</p>
                                             <p className="text-caption text-muted-foreground">{residentUnitLabel(resident)}</p>
                                         </div>
                                         <Button
@@ -285,13 +309,13 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                         />
                                         <div className="border border-border rounded-lg divide-y divide-border max-h-56 overflow-y-auto">
                                             {!currentResults ? (
-                                                <p className="px-3 py-2.5 text-xs text-muted-foreground">Buscando...</p>
+                                                <p className="px-3 py-2 text-caption text-muted-foreground">Buscando...</p>
                                             ) : currentResults.failed ? (
-                                                <p className="px-3 py-2.5 text-xs text-destructive">
+                                                <p className="px-3 py-2 text-caption text-danger">
                                                     Não foi possível buscar os moradores.
                                                 </p>
                                             ) : currentResults.items.length === 0 ? (
-                                                <p className="px-3 py-2.5 text-xs text-muted-foreground">
+                                                <p className="px-3 py-2 text-caption text-muted-foreground">
                                                     {search
                                                         ? 'Nenhum morador ativo com unidade encontrado.'
                                                         : 'Nenhum morador ativo com unidade. Cadastre em Moradores.'}
@@ -306,14 +330,14 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                                                 setResident(r);
                                                                 setSubmitError(null);
                                                             }}
-                                                            className="w-full text-left px-3 py-2.5 hover:bg-accent/50 transition-colors cursor-pointer"
+                                                            className="w-full min-h-11 text-left px-3 py-2 hover:bg-accent transition-colors cursor-pointer"
                                                         >
-                                                            <p className="text-sm font-medium text-foreground truncate">{r.full_name}</p>
+                                                            <p className="text-body-sm font-medium text-foreground truncate">{r.full_name}</p>
                                                             <p className="text-caption text-muted-foreground">{residentUnitLabel(r)}</p>
                                                         </button>
                                                     ))}
                                                     {currentResults.hasMore && (
-                                                        <p className="px-3 py-2.5 text-caption text-muted-foreground">
+                                                        <p className="px-3 py-2 text-caption text-muted-foreground">
                                                             Refine a busca para ver mais.
                                                         </p>
                                                     )}
@@ -362,17 +386,17 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                         </div>
                                     ) : currentAvailability.error ? (
                                         <div className="flex items-center gap-3">
-                                            <p className="text-xs text-destructive">{currentAvailability.error}</p>
+                                            <p className="text-caption text-danger">{currentAvailability.error}</p>
                                             <Button variant="ghost" size="sm" onClick={() => setAvailabilityToken((t) => t + 1)}>
                                                 Tentar de novo
                                             </Button>
                                         </div>
                                     ) : days.length === 0 ? (
-                                        <p className="text-xs text-muted-foreground">
+                                        <p className="text-caption text-muted-foreground">
                                             Nenhum horário livre nos próximos {AVAILABILITY_DAYS} dias.
                                         </p>
                                     ) : (
-                                        <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
+                                        <div ref={daysRef} className="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
                                             {days.map((d) => (
                                                 <button
                                                     key={d.date}
@@ -384,9 +408,9 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                                         setSubmitError(null);
                                                     }}
                                                     disabled={submitting}
-                                                    className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                                                    className={`min-h-11 md:min-h-8 px-3 rounded-md border text-caption font-medium transition-colors cursor-pointer ${
                                                         d.date === selectedDay?.date
-                                                            ? 'bg-brand text-white border-brand'
+                                                            ? 'bg-primary text-primary-foreground border-primary'
                                                             : 'bg-background text-foreground border-border hover:bg-accent'
                                                     }`}
                                                 >
@@ -414,14 +438,14 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                                         setSubmitError(null);
                                                     }}
                                                     disabled={submitting}
-                                                    className={`flex items-center justify-between px-3 py-2.5 rounded-lg border text-sm transition-colors cursor-pointer ${
+                                                    className={`flex min-h-11 items-center justify-between gap-3 px-3 py-2 rounded-md border text-body-sm transition-colors cursor-pointer ${
                                                         active
-                                                            ? 'bg-brand/10 border-brand text-foreground'
+                                                            ? 'bg-primary-soft border-primary text-foreground'
                                                             : 'bg-background border-border text-foreground hover:bg-accent'
                                                     }`}
                                                 >
                                                     <span className="font-medium">{s.label}</span>
-                                                    <span className="text-xs text-muted-foreground">
+                                                    <span className="text-caption text-muted-foreground tabular-nums">
                                                         {formatSlotHours(s, currentAvailability.timezone)}
                                                     </span>
                                                 </button>
@@ -441,7 +465,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                             </FormField>
 
                             {submitError && (
-                                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
+                                <div role="alert" className="bg-danger-soft border border-danger-accent text-danger-soft-foreground text-body-sm rounded-lg px-4 py-3">
                                     {submitError}
                                 </div>
                             )}

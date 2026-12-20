@@ -139,12 +139,12 @@ os rótulos e os tons dali; nenhuma página guarda mapa próprio. Tabela tom →
 
 | Tom | Onde aparece hoje |
 |---|---|
-| brand | Reserva selecionada na barra de disponibilidade (`solid`); unidade do solicitante; contadores; resposta ao morador na conversa da ocorrência (`primary-soft`); ponto de ocorrência sem resposta na lista |
+| brand | Reserva selecionada na barra de disponibilidade (`solid`); reserva confirmada no calendário semanal (`RESERVATION_CALENDAR_TONE`, §9.9); unidade do solicitante; contadores; resposta ao morador na conversa da ocorrência (`primary-soft`); ponto de ocorrência sem resposta na lista |
 | danger | Ocorrência de prioridade alta; reserva recusada; horário ocupado na barra (confirmada ou bloqueada); WhatsApp desconectado; comunicado que falhou; falha ao notificar o morador; prazo de resposta estourado |
-| warning | Prazo de resposta nas últimas 12 h; ocorrência aberta; prioridade média; reserva aguardando aprovação; horário que pode entrar em conflito na barra; WhatsApp conectando ou não confirmado; morador que contestou a unidade; nota interna |
+| warning | Prazo de resposta nas últimas 12 h; ocorrência aberta; prioridade média; reserva aguardando aprovação (também no calendário); horário que pode entrar em conflito na barra; WhatsApp conectando ou não confirmado; morador que contestou a unidade; nota interna |
 | success | Ocorrência resolvida; reserva confirmada; WhatsApp conectado; morador ativo; comunicado enviado; morador notificado |
 | info | Ocorrência em andamento; comunicado na fila |
-| neutral | Prazo de resposta em dia; ocorrência encerrada; prioridade baixa; reserva cancelada, concluída, expirada ou bloqueada; morador inativo; vínculo (proprietário, inquilino, dependente, porteiro); categoria; área comum inativa; comunicado com pedido de saída |
+| neutral | Prazo de resposta em dia; ocorrência encerrada; prioridade baixa; reserva cancelada, concluída, expirada ou bloqueada (no calendário, concluída e bloqueio); morador inativo; vínculo (proprietário, inquilino, dependente, porteiro); categoria; área comum inativa; comunicado com pedido de saída |
 
 Na lista, o status vai em `soft` com `dot` e a prioridade em `outline`, para não confundir os dois
 quando aparecem lado a lado.
@@ -334,7 +334,7 @@ catálogo (§8.6).
 | `Card`, `CardHeader`, `StatCard`, `Sparkline` | `padding: none \| sm \| md \| lg`, `flat`, `as`; `label`, `value`, `icon`, `tone`, `detail`, `delta` (`kpiDelta`), `sparkline`, `loading`, `size: sm \| md`, `to` | 3 receitas, `MetricCard` | #40, #51 |
 | `DataList` | `columns` (`header`, `cell`, `mobile`, `align`), `items`, `getKey`, `label`, `loading`, `empty`, `breakpoint: md \| lg \| xl` | tabelas com scroll horizontal | #40 |
 | `Skeleton`, `SkeletonList`, `Spinner` | `className`; `rows`, `avatar`, `label`; `size`, `label` | 20 "Carregando..." | #40 |
-| `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (`count` `null` enquanto carrega). Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. Os toggles avulsos (período do Relatório, "Sem resposta", resposta/nota interna, dia e horário da reserva) usam o mesmo `aria-pressed`. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo**, o que nenhuma tela faz hoje | `SegmentedTabs` misto | #42 |
+| `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (`count` `null` enquanto carrega; sem `count`, só o rótulo). Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. Os toggles avulsos (período do Relatório, "Sem resposta", resposta/nota interna, dia e horário da reserva) usam o mesmo `aria-pressed`. A alternância "Lista \| Calendário" das Reservas (#53) usa o mesmo componente, sem contador: troca a visualização dos mesmos dados, como um botão de alternância. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo** | `SegmentedTabs` misto | #42, #53 |
 | `InfoDisclosure` | `children` (gatilho visível, ex.: `Badge`), `info` (explicação curta) | `title` como única explicação | #42 |
 | `Toaster` / `toast` (sonner) | `toast.success(título, { description, long })`, `toast.warning`, `toast.error(título, { description, onRetry })` de `@/lib/toast`; `Toaster` montado uma vez no `App` | avisos de sucesso ad hoc (Comunicados, Moradores, admin) e ações sem retorno | #48 |
 | `EmptyState`, `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; alinhar aos tokens. `EmptyState` aceita `action` (ex.: "Adicionar bloco") | — | #40, #43 |
@@ -695,6 +695,45 @@ condomínio é trabalho futuro.
 passam para a próxima ou a anterior na lista (lado a lado, abrindo-a no detalhe) e `r`, no detalhe,
 leva ao campo de resposta. Os itens e o campo declaram `aria-keyshortcuts`.
 
+### 9.9 Calendário semanal de reservas
+
+`src/components/reservations/ReservationWeekCalendar.tsx` e `src/lib/reservationCalendar.ts` (#53;
+referências: Cal.com e Google Calendar, semana por recurso). Na página de Reservas, o
+`SegmentedTabs` "Visualização" alterna **Lista** (mestre-detalhe, §9.1) e **Calendário**; a escolha
+fica na URL (`?visao=calendario`).
+
+- **Uma área por vez** (`Select` "Área comum") e uma semana de segunda a domingo, com "Semana
+  anterior", "Ir para esta semana" e "Próxima semana". Dias e horários no fuso do condomínio (o que a
+  API devolve em `availability.meta.timezone`), não no do navegador.
+- **Linhas = períodos da área** (`booking_rules.slots`, ou "Dia inteiro" de `opens_at` a `closes_at`,
+  como a API monta), **colunas = dias**. Cada célula é:
+  - **ocupada:** a reserva pendente (`warning`), confirmada (`brand`), concluída (`neutral`) ou o
+    bloqueio (`neutral`, com cadeado), com o status e a unidade escritos. Recusada, cancelada e
+    expirada liberam o horário e não aparecem. Reserva fora dos períodos (período antigo, bloqueio de
+    horário livre) entra numa linha "Fora dos horários";
+  - **livre:** botão "Livre" com borda tracejada (`--input`) e texto `--primary`, quando a API oferece
+    o período para uma reserva feita agora (`GET /common-areas/{id}/availability`);
+  - **indisponível:** texto `muted-foreground`: passou, está antes da antecedência mínima, depois da
+    máxima, ou a área está inativa.
+- **Clique:** na reserva, abre o detalhe na visualização de lista, com "Voltar ao calendário"
+  (o foco vai ao título do detalhe e volta à mesma reserva no calendário); no horário livre, abre
+  "Nova reserva" com área, dia e período já escolhidos. A reserva criada ali faz o calendário
+  recarregar.
+- **Responsivo:** a partir de `xl` (1280 px), tabela com colunas fixas (`table-fixed`), sem scroll
+  horizontal. Abaixo de `xl`, agenda por dia (`h3` por dia e lista de períodos), em duas colunas a
+  partir de `md`: em 1024 px, com o menu lateral, cada dia teria menos de 90 px e o status quebraria
+  em três linhas.
+- **Acessibilidade:** a tabela tem `<caption>` (área e semana), cabeçalhos de linha e de coluna e
+  `aria-current="date"` no dia de hoje. Cada reserva lê o rótulo completo (status, unidade, área,
+  dia, horário e protocolo; o que não aparece fica em `sr-only`, para o nome acessível começar pelo
+  texto visível, WCAG 2.5.3) e cada horário livre diz o que reserva. Tab passa pelos itens e as
+  setas andam pela grade (direita e esquerda entre os dias, cima e baixo entre os períodos; Home e
+  End vão ao começo e ao fim da linha). A legenda repete os rótulos: a cor nunca é o único sinal.
+- **Estados:** skeleton na primeira carga; ao trocar de semana, a anterior fica esmaecida até a nova
+  chegar; erro com "Tentar de novo"; sem área cadastrada, `EmptyState` com "Cadastrar área comum".
+- Sem biblioteca de calendário: a grade é uma `<table>` com os tokens daqui, e o custo de uma lib
+  (bundle, tema, acessibilidade própria) não compensava para períodos fixos.
+
 ---
 
 ## 10. Decisões
@@ -757,7 +796,7 @@ Em cada uma: componentes do catálogo, padrões do §9, acessibilidade (**#42**)
   Relatório (§8.4).
 - Ocorrências como conversa, com indicador de prazo de resposta (referências: Front, Intercom).
   **#52** (§9.8).
-- Visão de calendário semanal das reservas por área (referência: Cal.com).
+- Visão de calendário semanal das reservas por área (referência: Cal.com). **#53** (§9.9).
 - Empty states com ilustração leve e ação.
 
 ### Medida de sucesso

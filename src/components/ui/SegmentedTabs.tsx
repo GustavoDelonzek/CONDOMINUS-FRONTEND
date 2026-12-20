@@ -3,8 +3,11 @@ import { useEffect, useRef } from 'react';
 interface SegmentedTabsOption<T extends string> {
     value: T;
     label: string;
-    /** `null` enquanto carrega: mostra "–", nunca um "(0)" provisório (§9.5). */
-    count: number | null;
+    /**
+     * Contador ao lado do rótulo. `null` enquanto carrega: mostra "–", nunca um "(0)" provisório
+     * (§9.5). Sem ele (ex.: "Lista | Calendário" das Reservas), só o rótulo.
+     */
+    count?: number | null;
 }
 
 interface SegmentedTabsProps<T extends string> {
@@ -51,7 +54,7 @@ export function SegmentedTabs<T extends string>({ label, value, onChange, option
             aria-label={label}
             className={`${
                 scrolls ? 'relative flex overflow-x-auto custom-scrollbar' : `grid ${GRID_COLS_CLASS[options.length] ?? 'grid-cols-2'}`
-            } gap-1 bg-accent/50 rounded-xl p-1`}
+            } gap-1 bg-muted rounded-lg p-1`}
         >
             {options.map((opt) => (
                 <button
@@ -60,19 +63,20 @@ export function SegmentedTabs<T extends string>({ label, value, onChange, option
                     onClick={() => onChange(opt.value)}
                     aria-pressed={value === opt.value}
                     className={`${
-                        scrolls ? 'grow shrink-0 whitespace-nowrap px-3' : 'px-1.5 lg:max-xl:px-0.5 truncate'
-                    } min-h-11 py-2 cursor-pointer rounded-lg text-caption font-semibold leading-tight text-center transition-colors ${
-                        value === opt.value ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                        scrolls ? 'grow shrink-0 whitespace-nowrap px-3' : 'px-2 lg:max-xl:px-1 truncate'
+                    } min-h-11 py-2 cursor-pointer rounded-md text-caption font-semibold leading-tight text-center transition-colors ${
+                        value === opt.value ? 'bg-card text-brand shadow-xs' : 'text-muted-foreground hover:text-foreground'
                     }`}
                 >
-                    {opt.label}{' '}
-                    {opt.count === null ? (
+                    {opt.label}
+                    {opt.count === undefined ? null : opt.count === null ? (
                         <>
+                            {' '}
                             <span aria-hidden="true">(–)</span>
                             <span className="sr-only">(carregando)</span>
                         </>
                     ) : (
-                        `(${opt.count})`
+                        ` (${opt.count})`
                     )}
                 </button>
             ))}

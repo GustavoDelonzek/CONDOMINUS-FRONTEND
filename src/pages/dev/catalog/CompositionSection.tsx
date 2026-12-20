@@ -301,6 +301,7 @@ export function NavigationCatalog() {
     const [filter, setFilter] = useState<Filter>('open');
     const [loadingFilter, setLoadingFilter] = useState<Filter>('open');
     const [wide, setWide] = useState<WideFilter>('all');
+    const [view, setView] = useState<'list' | 'calendar'>('list');
     return (
         <CatalogItem
             id="segmented-tabs"
@@ -341,6 +342,19 @@ export function NavigationCatalog() {
                         { value: 'closed', label: 'Encerradas', count: 3 },
                     ]}
                 />
+            </Example>
+            <Example title="SegmentedTabs sem contador: alternância de visualização (Lista | Calendário das Reservas)">
+                <div className="w-full sm:w-72">
+                    <SegmentedTabs
+                        label="Visualização (exemplo)"
+                        value={view}
+                        onChange={setView}
+                        options={[
+                            { value: 'list', label: 'Lista' },
+                            { value: 'calendar', label: 'Calendário' },
+                        ]}
+                    />
+                </div>
             </Example>
             <Example title="InfoDisclosure">
                 <InfoDisclosure info="O morador ainda não respondeu à mensagem de boas-vindas do bot.">
