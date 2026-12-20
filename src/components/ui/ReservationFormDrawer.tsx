@@ -368,7 +368,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                 ) : currentAvailability.error ? (
                                     <div className="flex items-center gap-3">
                                         <p className="text-xs text-destructive">{currentAvailability.error}</p>
-                                        <Button variant="link" onClick={() => setAvailabilityToken((t) => t + 1)}>
+                                        <Button variant="ghost" size="sm" onClick={() => setAvailabilityToken((t) => t + 1)}>
                                             Tentar de novo
                                         </Button>
                                     </div>

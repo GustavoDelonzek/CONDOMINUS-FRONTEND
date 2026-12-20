@@ -10,7 +10,8 @@ const variantClasses = {
     primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
     secondary: 'border border-border bg-card text-foreground hover:bg-accent',
     ghost: 'text-foreground hover:bg-accent',
-    danger: 'bg-danger text-white hover:bg-danger/90',
+    /* Hover escurece (red-700) para manter o contraste do texto branco acima de 4,5:1. */
+    danger: 'bg-danger text-white hover:bg-danger-soft-foreground',
     success: 'bg-success text-white hover:bg-success/90',
     link: 'text-primary underline-offset-4 hover:underline',
 } as const;
@@ -18,7 +19,8 @@ const variantClasses = {
 const baseClasses = [
     'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md',
     'text-body-sm font-medium transition-colors duration-150 motion-reduce:transition-none',
-    'disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress',
+    /* Durante `loading` o botão fica disabled e aria-busy: um cursor só (not-allowed). */
+    'disabled:cursor-not-allowed disabled:opacity-50',
     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 ].join(' ');
 
@@ -26,8 +28,8 @@ export const buttonVariants = cva(baseClasses, {
     variants: {
         variant: variantClasses,
         size: {
-            /* 32 px: ação densa no desktop (tabela, toolbar). */
-            sm: 'h-8 px-3',
+            /* 32 px no desktop (tabela, toolbar); 44 px abaixo de `md`, alvo de toque do §6.4. */
+            sm: 'h-11 px-3 md:h-8',
             /* 40 px no desktop; 44 px abaixo de `md`, onde lg é o padrão (§6.1 e §6.4). */
             md: 'h-11 px-4 md:h-10',
             /* 44 px: CTA principal e celular. */

@@ -9,7 +9,11 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, Bu
     loading?: boolean;
     /** Ícone antes do texto, escondido dos leitores de tela. Durante `loading`, dá lugar ao spinner. */
     leftIcon?: ReactNode;
-    /** Renderiza o filho (ex.: `<Link>`) com o estilo do botão, sem `<button>` próprio. */
+    /**
+     * Renderiza o filho (ex.: `<Link>`) com o estilo do botão, sem `<button>` próprio.
+     * Limitação: com `asChild`, `loading`, `leftIcon` e `disabled` são ignorados; coloque o ícone
+     * dentro do filho e não use `asChild` para ações que carregam ou podem ser desabilitadas.
+     */
     asChild?: boolean;
     ref?: Ref<HTMLButtonElement>;
 }

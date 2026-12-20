@@ -320,11 +320,11 @@ Estados: hover de 150 ms, `focus-visible` global (§7.5), desabilitado com `opac
 | `ghost` | Sem fundo; `--accent` no hover | Ação terciária: Voltar, Limpar filtros, Trocar |
 | `danger` | Fundo `--danger`, texto branco | Confirmação destrutiva (`ConfirmDialog`, §9.4) |
 | `success` | Fundo `--success`, texto branco | Aprovar e concluir (reservas) |
-| `link` | Texto `--primary`, sublinhado no hover, sem altura de controle | Ação dentro de texto: "Baixar modelo", "Tentar de novo" em linha |
+| `link` | Texto `--primary`, sublinhado no hover, sem altura de controle | Só ação dentro de texto corrido ("Baixar modelo"); ação isolada usa `ghost` `sm` |
 
 | Tamanho | Altura | Uso |
 |---|---|---|
-| `sm` | 32 px | Toolbar e ações densas no desktop |
+| `sm` | 32 px no desktop; 44 px abaixo de `md` | Toolbar e ações densas no desktop |
 | `md` (padrão) | 40 px no desktop; 44 px abaixo de `md` (768 px) | Quase tudo |
 | `lg` | 44 px | CTA principal, rodapé de drawer e login |
 

@@ -300,10 +300,12 @@ function RequesterPhone({
                             size="sm"
                             onClick={shown ? onHide : onReveal}
                             loading={reveal?.state === 'loading'}
-                            aria-label={shown ? 'Ocultar telefone' : 'Mostrar telefone completo'}
                             leftIcon={shown ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
                         >
                             {reveal?.state === 'loading' ? 'Carregando...' : shown ? 'Ocultar' : 'Mostrar'}
+                            {reveal?.state !== 'loading' && (
+                                <span className="sr-only">{shown ? ' telefone' : ' telefone completo'}</span>
+                            )}
                         </Button>
                     )}
                 </div>
@@ -980,7 +982,7 @@ export function TicketsInbox() {
             >
                 <Button
                     variant="ghost"
-                    className="lg:hidden absolute top-3 left-4 z-20"
+                    className="lg:hidden absolute top-3 left-4 z-header"
                     onClick={() => setSelected(null)}
                     leftIcon={<ChevronLeft aria-hidden="true" />}
                 >

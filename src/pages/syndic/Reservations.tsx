@@ -743,14 +743,14 @@ export function Reservations() {
                 >
                     <Button
                         variant="ghost"
-                        className="lg:hidden absolute top-3 left-4 z-20"
+                        className="lg:hidden absolute top-3 left-4 z-header"
                         onClick={() => setSelectedRes(null)}
                         leftIcon={<ChevronLeft aria-hidden="true" />}
                     >
                         Voltar
                     </Button>
 
-                    <div className="flex-1 min-h-0 overflow-y-auto p-6 md:p-8 2xl:p-12 custom-scrollbar bg-background">
+                    <div className="flex-1 min-h-0 overflow-y-auto p-6 md:p-8 2xl:p-12 mt-10 lg:mt-0 custom-scrollbar bg-background">
                         {selectedRes ? (
                             <div className="w-full">
                                 <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row md:items-start justify-between mb-10 gap-6">
