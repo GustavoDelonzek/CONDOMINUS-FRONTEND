@@ -3,7 +3,7 @@ import { CondoContext } from './CondoContext';
 import { useAuth } from './AuthContext';
 import { setActiveCondoId as setApiClientCondoId } from '../services/apiClient';
 import { ACTIVE_CONDO_STORAGE_KEY } from '../lib/storageKeys';
-import { hasAdminAccess } from '../lib/roles';
+import { hasAdminAccess, panelMemberships } from '../lib/roles';
 
 export function CondoProvider({ children }: { children: ReactNode }) {
   const { user, memberships } = useAuth();
@@ -16,7 +16,12 @@ export function CondoProvider({ children }: { children: ReactNode }) {
   // chooses, since the admin panel is also an option.
   const onlyMembership =
     memberships.length === 1 && memberships[0].role === 'syndic' && !hasAdminAccess(user) ? memberships[0] : null;
-  const activeMembership = memberships.find((m) => m.condominiumId === selectedCondoId) ?? onlyMembership;
+  // A syndic who is also a resident of the condominium enters as syndic,
+  // as the backend does (CONDOMINUS#90).
+  const activeMembership =
+    panelMemberships(memberships).find((m) => m.condominiumId === selectedCondoId) ??
+    memberships.find((m) => m.condominiumId === selectedCondoId) ??
+    onlyMembership;
   const activeCondoId = activeMembership?.condominiumId ?? null;
 
   useEffect(() => {

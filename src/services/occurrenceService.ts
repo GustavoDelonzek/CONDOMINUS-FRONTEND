@@ -57,7 +57,8 @@ export interface BackendOccurrence {
   first_response_at: string | null;
   resolved_at: string | null;
   closed_at: string | null;
-  unit_id: string;
+  /** null: registered by the porter, with no unit (CONDOMINUS#90). */
+  unit_id: string | null;
   unit: { id: string; number: string; floor: string | null; block: { id: string; name: string } | null } | null;
   user_id: string;
   user: { id: string; full_name: string; phone_masked: string | null; email: string | null } | null;
