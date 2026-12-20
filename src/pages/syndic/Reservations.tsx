@@ -6,6 +6,8 @@ import { describeApiError } from '../../lib/apiErrors';
 import * as reservationService from '../../services/reservationService';
 import type { BackendReservation, ReservationListMeta, ReservationStatus } from '../../services/reservationService';
 import * as commonAreaService from '../../services/commonAreaService';
+import * as blockService from '../../services/blockService';
+import * as unitService from '../../services/unitService';
 import type { BackendCommonArea, BookingRules } from '../../services/commonAreaService';
 import { formatDate, formatDateTime, toLocalDateString } from '../../lib/format';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -84,16 +86,53 @@ function minutesInDay(res: BackendReservation, day: string) {
     };
 }
 
-function timelineBounds(bookingRules: BookingRules | null | undefined) {
-    const opens = bookingRules?.opens_at ? parseHM(bookingRules.opens_at) : 6 * 60;
-    const closes = bookingRules?.closes_at ? parseHM(bookingRules.closes_at) : 22 * 60;
-    return closes > opens ? { opens, closes } : { opens: 6 * 60, closes: 22 * 60 };
+/**
+ * The axis of the day bar: from the earlier of the area's opening and the
+ * first reservation of the day to the later of its closing and the last one,
+ * so no reservation is cut (#23). The reservations widen it to whole hours.
+ */
+function timelineBounds(
+    bookingRules: BookingRules | null | undefined,
+    dayReservations: BackendReservation[],
+    day: string,
+) {
+    let opens = bookingRules?.opens_at ? parseHM(bookingRules.opens_at) : 6 * 60;
+    let closes = bookingRules?.closes_at ? parseHM(bookingRules.closes_at) : 22 * 60;
+    if (closes <= opens) {
+        opens = 6 * 60;
+        closes = 22 * 60;
+    }
+    for (const res of dayReservations) {
+        const period = minutesInDay(res, day);
+        opens = Math.min(opens, Math.floor(period.startMin / 60) * 60);
+        closes = Math.max(closes, Math.min(Math.ceil(period.endMin / 60) * 60, 24 * 60));
+    }
+    return { opens, closes };
 }
 
-/** Whether the period, cut to `day`, has any time inside the opening hours. */
-function touchesOpenHours(res: BackendReservation, day: string, bounds: { opens: number; closes: number }) {
-    const period = minutesInDay(res, day);
-    return period.endMin > bounds.opens && period.startMin < bounds.closes;
+/** "Bloco B · 402", as the inbox shows it; "Unidade 402" when the unit has no block. */
+function unitLabel(unit: NonNullable<BackendReservation['unit']>, blockByUnit: Map<string, string>) {
+    const block = unit.block?.name ?? blockByUnit.get(unit.id);
+    return block ? `${block} · ${unit.number}` : `Unidade ${unit.number}`;
+}
+
+/** Block name of each unit of the condominium (the API pages units by 100). */
+async function loadBlockByUnit(condominiumId: string) {
+    const [blocks, first] = await Promise.all([
+        blockService.listBlocks(condominiumId, 100),
+        unitService.listUnits(condominiumId, { perPage: 100, page: 1 }),
+    ]);
+    const units = [...first.items];
+    for (let page = 2; page <= first.meta.last_page; page++) {
+        units.push(...(await unitService.listUnits(condominiumId, { perPage: 100, page })).items);
+    }
+    const blockName = new Map(blocks.items.map((b) => [b.id, b.name]));
+    const byUnit = new Map<string, string>();
+    for (const u of units) {
+        const name = u.block_id ? blockName.get(u.block_id) : undefined;
+        if (name) byUnit.set(u.id, name);
+    }
+    return byUnit;
 }
 
 function timelineBlockStyle(res: BackendReservation, day: string, bounds: { opens: number; closes: number }) {
@@ -231,6 +270,7 @@ export function Reservations() {
     const [list, setList] = useState<{ key: string; items: BackendReservation[]; meta: ReservationListMeta } | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [commonAreas, setCommonAreas] = useState<BackendCommonArea[]>([]);
+    const [blockByUnit, setBlockByUnit] = useState<{ condoId: string; map: Map<string, string> } | null>(null);
 
     // Kept apart from the page: stays open when a filter or an action takes it out of the list.
     const [selectedRes, setSelectedRes] = useState<BackendReservation | null>(null);
@@ -281,6 +321,13 @@ export function Reservations() {
             })
             .catch(() => {
                 // Only feeds the area filter; the listing still works without it.
+            });
+        loadBlockByUnit(activeCondoId)
+            .then((map) => {
+                if (!cancelled) setBlockByUnit({ condoId: activeCondoId, map });
+            })
+            .catch(() => {
+                // Without it the units show as "Unidade 402", with no block.
             });
         return () => {
             cancelled = true;
@@ -386,7 +433,9 @@ export function Reservations() {
           )
         : [];
     const otherSameDay = dayReservations.filter((r) => r.id !== selectedId);
-    const timelineRange = selectedRes ? timelineBounds(selectedRes.common_area?.booking_rules) : null;
+    const timelineRange =
+        selectedRes && day ? timelineBounds(selectedRes.common_area?.booking_rules, dayReservations, day) : null;
+    const unitBlocks = blockByUnit?.condoId === activeCondoId ? blockByUnit.map : new Map<string, string>();
     const timeMarks =
         selectedRes && timelineRange && day ? buildTimeMarks(dayReservations, selectedRes.id, day, timelineRange) : [];
 
@@ -643,7 +692,7 @@ export function Reservations() {
                                         </p>
                                         <div className="flex items-center justify-between">
                                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-accent text-[10px] font-bold text-muted-foreground uppercase rounded">
-                                                {res.unit ? `Unidade ${res.unit.number}` : isBlockReservation(res) ? 'Condomínio' : '—'}
+                                                {res.unit ? unitLabel(res.unit, unitBlocks) : isBlockReservation(res) ? 'Condomínio' : '—'}
                                             </span>
                                         </div>
                                     </div>
@@ -847,16 +896,10 @@ export function Reservations() {
                                             </p>
                                         )}
                                         <div className="relative w-full h-12 bg-accent/40 rounded-xl overflow-hidden">
-                                            {dayReservations
-                                                .filter(
-                                                    (res) =>
-                                                        res.id === selectedRes.id ||
-                                                        touchesOpenHours(res, day, timelineRange),
-                                                )
-                                                .map((res) => (
+                                            {dayReservations.map((res) => (
                                                 <div
                                                     key={res.id}
-                                                    title={`${res.unit ? `Unidade ${res.unit.number} · ` : ''}${formatPeriod(res.start_time, res.end_time)} · ${STATUS_LABELS[res.status]}`}
+                                                    title={`${res.unit ? `${unitLabel(res.unit, unitBlocks)} · ` : ''}${formatPeriod(res.start_time, res.end_time)} · ${STATUS_LABELS[res.status]}`}
                                                     style={timelineBlockStyle(res, day, timelineRange)}
                                                     className={`absolute top-0.5 bottom-0.5 rounded-md flex items-center justify-center px-1 transition-all
                                                         ${STATUS_BAR_COLORS[res.status]}
@@ -920,7 +963,7 @@ export function Reservations() {
                                                                 : formatTimeRange(other.start_time, other.end_time)}
                                                         </h4>
                                                         <p className="text-[13px] text-muted-foreground font-medium">
-                                                            {other.unit ? `Unidade ${other.unit.number}` : '—'}
+                                                            {other.unit ? unitLabel(other.unit, unitBlocks) : '—'}
                                                         </p>
                                                     </div>
                                                     <StatusBadge status={other.status} />
@@ -963,7 +1006,7 @@ export function Reservations() {
                                     </p>
                                     {selectedRes.unit && (
                                         <span className="inline-block px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
-                                            Unidade {selectedRes.unit.number}
+                                            {unitLabel(selectedRes.unit, unitBlocks)}
                                             {selectedRes.unit.floor ? ` · ${selectedRes.unit.floor}º andar` : ''}
                                         </span>
                                     )}

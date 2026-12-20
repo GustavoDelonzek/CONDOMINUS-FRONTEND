@@ -33,7 +33,8 @@ export interface BackendReservation {
   common_area: { id: string; name: string; capacity: number | null; booking_rules: BookingRules | null } | null;
   /** Null for a block of the area. */
   unit_id: string | null;
-  unit: { id: string; number: string; floor: string | null } | null;
+  /** `block` only if the API sends it; the screen falls back to the units list (#23). */
+  unit: { id: string; number: string; floor: string | null; block?: { id: string; name: string } | null } | null;
   user_id: string | null;
   user: { id: string; full_name: string; phone_masked: string | null } | null;
   start_time: string;
