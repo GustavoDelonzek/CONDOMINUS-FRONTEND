@@ -283,13 +283,17 @@ Fora da escala: `rounded` (sem sufixo), `rounded-2xl` e `rounded-3xl`.
 
 | Token | Valor | Uso |
 |---|---|---|
-| `z-sticky` | 10 | Cabeçalho de tabela fixo |
+| `z-sticky` | 10 | Cabeçalho de tabela fixo; elemento erguido dentro do próprio bloco (coluna de lista do mestre-detalhe, para o menu de filtro passar por cima do detalhe; barra selecionada na linha do tempo da reserva) |
 | `z-header` | 20 | Header e bottom nav |
-| `z-dropdown` | 30 | Menu fora de modal |
+| `z-dropdown` | 30 | Menu fora de modal (menu do usuário, troca de condomínio) e dica do menu lateral |
 | `z-overlay` | 40 | Fundo escurecido |
 | `z-modal` | 50 | Modal e drawer |
 | `z-popover` | 60 | Popover e select dentro de modal |
-| `z-toast` | 70 | Toasts |
+| `z-toast` | 70 | Toasts e o aviso flutuante de pendências (`PendingAlerts`) |
+
+Não use `z-10`…`z-50` numéricos. O header fica em `z-header` e cria o próprio contexto de
+empilhamento, então os menus dele (`z-dropdown`) se comparam só entre si; a coluna de lista
+(`z-sticky`) fica abaixo do header.
 
 ### 7.4 Movimento
 
@@ -319,13 +323,14 @@ projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (deci
 | `FormField` / `Form` / `FieldGroup` | `label`, `hint`, `error`, `required \| optional`, `counter`, `name` (react-hook-form); gera id e aria | 5 `Field` locais | #38 |
 | `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `SearchInput`, `Label` | `invalid`, `size` (`Input`, `Select`); `label` e `description` (`Checkbox`, `Switch`) | 11 `inputClass` | #38 |
 | `Badge` | `tone: neutral \| brand \| success \| warning \| danger \| info`, `variant: soft \| solid \| outline`, `size: sm (12 px) \| md (14 px)`, `dot`, `asChild`; raio `rounded-sm`, sem caixa alta | 4 formatos | #39 |
-| `PageContainer`, `PageHeader` | `title`, `description`, `actions`, `breadcrumb` | 5 estilos de título | #40 |
-| `Card`, `StatCard` | `padding`; `label`, `value`, `delta`, `icon`, `tone` | 3 receitas | #40 |
-| `DataList` | colunas declaradas uma vez; tabela em `md+`, cards no celular | tabelas com scroll horizontal | #40 |
-| `Skeleton`, `Spinner` | — | 20 "Carregando..." | #40 |
-| `Tabs` / `SegmentedControl` | Tabs (WAI-ARIA) para trocar de conteúdo; Segmented (`aria-pressed`) para filtro | `SegmentedTabs` misto | #42 |
+| `PageContainer`, `PageHeader` | `width: full \| reading`, `fill`; `title`, `description`, `actions`, `breadcrumb`, `titleId` | 5 estilos de título | #40 |
+| `Card`, `CardHeader`, `StatCard` | `padding: none \| sm \| md \| lg`, `flat`, `as`; `label`, `value`, `icon`, `tone`, `detail`, `delta`, `loading`, `size: sm \| md`, `to` | 3 receitas, `MetricCard` | #40 |
+| `DataList` | `columns` (`header`, `cell`, `mobile`, `align`), `items`, `getKey`, `label`, `loading`, `empty`, `breakpoint: md \| lg \| xl` | tabelas com scroll horizontal | #40 |
+| `Skeleton`, `SkeletonList`, `Spinner` | `className`; `rows`, `avatar`, `label`; `size`, `label` | 20 "Carregando..." | #40 |
+| `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (`count` `null` enquanto carrega). Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. Os toggles avulsos (período do Relatório, "Sem resposta", resposta/nota interna, dia e horário da reserva) usam o mesmo `aria-pressed`. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo**, o que nenhuma tela faz hoje | `SegmentedTabs` misto | #42 |
+| `InfoDisclosure` | `children` (gatilho visível, ex.: `Badge`), `info` (explicação curta) | `title` como única explicação | #42 |
 | `Toast` (sonner) | `toast.success/error` | nenhum retorno hoje | a criar |
-| `EmptyState`, `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; alinhar aos tokens | — | #40 |
+| `EmptyState`, `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; alinhar aos tokens. `EmptyState` aceita `action` (ex.: "Adicionar bloco") | — | #40, #43 |
 
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
 telas. Variante nova se adiciona no componente, não com `className` na tela.
@@ -374,8 +379,9 @@ morador"). Durante `loading`, o texto pode virar gerúndio ("Salvando...").
 
 `src/components/ui/Dialog.tsx`, `Sheet.tsx`, `ConfirmDialog.tsx` e `overlayVariants.ts`, sobre o
 Radix Dialog e o Radix AlertDialog (`dialog`, `sheet` e `alert-dialog` do shadcn/ui). O Radix prende
-o foco, fecha com Esc, trava o scroll do fundo, marca `aria-modal` e liga `aria-labelledby` e
-`aria-describedby` ao cabeçalho. Os overlays abrem por estado (sem `DialogTrigger`), então
+o foco, fecha com Esc, trava o scroll do fundo, isola o fundo com `aria-hidden` (o Radix não marca
+`aria-modal` no conteúdo: esconde do leitor de tela tudo o que está fora do overlay, o que tem o
+mesmo efeito) e liga `aria-labelledby` e `aria-describedby` ao cabeçalho. Os overlays abrem por estado (sem `DialogTrigger`), então
 `useOverlayFocus` guarda o elemento focado na abertura e devolve o foco a ele ao fechar.
 
 | Peça | Uso |
@@ -385,7 +391,7 @@ o foco, fecha com Esc, trava o scroll do fundo, marca `aria-modal` e liga `aria-
 | `DialogHeader` / `SheetHeader` | `title` (`h2`, estilo `h2`), `description`, `actions` (ex.: "Atualizar") e o botão "Fechar"; `closeDisabled` enquanto salva |
 | `DialogBody` / `SheetBody` | Área rolável, padding de 24 px (16 px no celular) |
 | `DialogFooter` / `SheetFooter` | Secundário primeiro, primário por último (§9.3) |
-| `ConfirmDialog` | `role="alertdialog"`; o foco começa em "Cancelar"; clique fora não fecha |
+| `ConfirmDialog` | `role="alertdialog"`; o foco começa em "Cancelar"; clique fora não fecha. O título é `h2` como nos outros overlays, mas com o **estilo `h3`**: é uma pergunta curta num diálogo `sm`, e o estilo `h2` competiria com a mensagem. Exceção registrada (#42) |
 
 Raio `rounded-xl`, sombra `shadow-xl`, fundo em `z-overlay` e conteúdo em `z-modal` (§7.3). Entrada
 de 200–250 ms e saída de 150 ms; com movimento reduzido, só fade (§7.4). Para o primeiro campo de
@@ -395,7 +401,7 @@ rouba o elemento para onde o foco volta). Para impedir o fechamento enquanto sal
 
 **O que não é Button:** item de lista ou de menu, opção de seleção (cards de condomínio, horários,
 dias), abas e controles segmentados (`aria-pressed`) e item de navegação. Esses usam o componente
-próprio (`Tabs`/`SegmentedControl`, #42; `DataList`, #40; `Dialog`, #37).
+próprio (`SegmentedTabs`, #42; `DataList`, #40; `Dialog`, #37).
 
 ### 8.3 Campos de formulário
 
@@ -438,6 +444,75 @@ clicável e a linha tem 44 px no celular; `description` vira texto de apoio liga
 `aria-describedby`. `Checkbox` para opção dentro de formulário com "Salvar"; `Switch` para
 preferência que vale na hora (ex.: aviso de novas ocorrências no WhatsApp).
 
+### 8.4 Composição de página: PageContainer, PageHeader, Card, StatCard, DataList, Skeleton e Spinner
+
+`src/components/ui/PageContainer.tsx`, `PageHeader.tsx`, `Card.tsx` (com `cardVariants.ts`),
+`StatCard.tsx`, `DataList.tsx`, `Skeleton.tsx` e `Spinner.tsx`.
+
+**PageContainer.** Moldura de toda página: padding de 16 px, 24 px em `md+` e 32 px em `xl+`, e
+`gap-6` entre as seções (§4). Não rola sozinho: o scroll é o da área de conteúdo do layout (nada de
+`h-full overflow-y-auto` na página, que criava scroll aninhado).
+
+| Prop | Uso |
+|---|---|
+| `width="full"` (padrão) | Listas e dashboards, até `max-w-screen-2xl` (1536 px), centralizado |
+| `width="reading"` | Formulário e leitura, até `max-w-3xl` (768 px). Hoje: Relatório |
+| `fill` | Mestre-detalhe (Ocorrências, Reservas): altura toda, sem padding nem largura máxima; as colunas têm scroll e padding próprios. A página passa `lg:flex-row` quando põe as colunas lado a lado |
+
+**PageHeader.** `title` vira o único `h1` da página, em `text-h1`; `description` em `body-sm`
+`muted-foreground`; `actions` à direita a partir de `md` e abaixo do título no celular;
+`breadcrumb` é uma linha opcional acima do título (ex.: "Voltar" de detalhe). O caminho
+"Início / Página" continua no header do layout, como `<nav>`. Na coluna da lista de um
+mestre-detalhe, passe `className="flex-row items-center justify-between"` para manter o título e
+os botões na mesma linha também no celular.
+
+**Card.** Uma receita só: `bg-card`, `border-border`, `rounded-lg` (12 px, §7.1) e elevação 1
+(`shadow-xs` + borda, §7.2).
+
+| Prop | Valores |
+|---|---|
+| `padding` | `none` (lista, tabela ou `DataList` encostados na borda; corta o excesso), `sm` 16 px, `md` (padrão) 24 px (16 px no celular), `lg` 32 px (24 px no celular) |
+| `flat` | Sem sombra (elevação 0): card dentro de outra superfície branca, como o painel de detalhe de Ocorrências ou um `Sheet` |
+| `as` | `div` (padrão), `section`, `article`, `aside`, `li` |
+
+Elemento que não pode ser `Card` (ex.: `<form>` que é o próprio card do login) usa
+`cardVariants({ padding })` no `className`. `CardHeader` dá o título do card (`h2` por padrão ou
+`h3`, estilo `h3`), `description` em `caption` e `actions` à direita.
+
+**StatCard.** Número ou dado em destaque dentro de um `Card`. `size="md"` (padrão) é o KPI: ícone
+num círculo do `tone` (`softToneClasses`, §3.3), rótulo em `body-sm` 500, valor em `text-display`
+com `tabular-nums`, `detail` e `delta` (`{ label, tone }`) em `caption`. `size="sm"` é o dado de um
+detalhe (Categoria, Data, Horário): ícone à esquerda, rótulo em `caption`, valor em `text-h3`.
+`loading` troca valor e detalhe por skeleton; `to` torna o card inteiro um link; `flat` como no
+`Card`. Ícone: lucide de 20 px com `strokeWidth={1.75}` (§6.2).
+
+**DataList.** Lista de registros responsiva (§9.7): `<table>` a partir do `breakpoint` e `<ul>` de
+cards abaixo dele, com as colunas declaradas uma vez. Nunca scroll horizontal. Vai dentro de
+`Card padding="none"`, seguido do `Pagination`.
+
+| Campo da coluna | Uso |
+|---|---|
+| `id`, `header` | Identificador e cabeçalho; no card do celular o `header` vira o rótulo (`<dt>`) |
+| `cell(item)` | Conteúdo, o mesmo na tabela e no card |
+| `mobile` | `primary` (topo do card, sem rótulo), `actions` (canto superior direito), `detail` (padrão: linha "rótulo: valor") ou `hidden` |
+| `align` | `right` para números e ações |
+| `className` | Classe extra da célula da tabela (ex.: `whitespace-nowrap` no telefone) |
+
+Props da lista: `items` (`null` enquanto a primeira carga não chegou: mostra skeleton), `getKey`,
+`label` (vira `<caption>` da tabela e `aria-label` da lista), `loading`, `loadingRows`, `empty`
+(normalmente um `EmptyState`) e `breakpoint` (`md` padrão; `lg` com mais de 5 colunas, como
+Comunicados, para a tabela não ficar espremida ao lado do menu recolhido; `xl` quando a tabela
+não cabe em 1024 px, como Moradores). Ação de
+linha é `IconButton` com o nome do item no `aria-label` ("Editar Ana Ribeiro").
+
+**Skeleton e Spinner.** `Skeleton` é um bloco `bg-muted` com `animate-pulse` (parado com
+`prefers-reduced-motion`), decorativo (`aria-hidden`); o formato vem do `className`. Quem anuncia
+o carregamento é o contêiner: `SkeletonList` (`rows`, `avatar`, `label`, `divided`) já é um
+`role="status"` com o `label` em `sr-only`. `Spinner` (`size: sm | md | lg`) é só para espera sem
+formato conhecido (página carregando, convite do cartaz); com `label`, vira `role="status"`. Lista
+e card usam skeleton, nunca texto "Carregando...". Contadores de abas (`SegmentedTabs`) recebem
+`count: null` enquanto carregam e mostram "(–)", nunca um "(0)" provisório (§9.5).
+
 ---
 
 ## 9. Padrões
@@ -458,6 +533,9 @@ PageContainer
   - `lg`: lista de 320 px + detalhe;
   - `xl`: lista de 380 px;
   - painel lateral (solicitante e prazos) só em `2xl`; abaixo disso, entra no detalhe.
+  - foco (`useMasterDetailFocus`): abaixo de `lg`, abrir um item leva o foco ao título do detalhe
+    e "Voltar" devolve o foco ao mesmo item da lista; lado a lado, o foco fica na lista. Com a
+    lista escondida, o detalhe traz um `h1` `sr-only` para a página não ficar sem `h1`.
 
 ### 9.2 Breakpoints (padrão do Tailwind)
 
@@ -469,6 +547,9 @@ PageContainer
 
 - Botão "Novo …" ou "Adicionar …" no `PageHeader` abre um `Sheet` (`md` por padrão). Nada de
   formulário inline no topo da lista.
+  Hoje: Moradores, Reservas e Comunicados (`md`); Blocos, Unidades e Áreas comuns (`sm`, um ou três
+  campos). O mesmo `Sheet` serve para editar; edição inline na linha não é usada. Área comum nova
+  abre em seguida o `Sheet` de edição, onde ficam capacidade e regras de reserva.
 - Rodapé de `Sheet` e `Dialog`: secundário à esquerda e primário à direita; no celular, primário
   em largura total, empilhado acima.
 - Depois de salvar: o `Sheet` fecha, aparece um toast de sucesso e o item novo fica destacado na
@@ -556,7 +637,10 @@ Em cada uma: componentes do catálogo, padrões do §9, acessibilidade (**#42**)
 - **Página de catálogo** `/dev/design-system`, só em desenvolvimento (issue a criar): todos os
   componentes e estados lado a lado. Serve de documentação viva e de material para o TCC.
 - **Checagem de acessibilidade com axe** nas páginas do síndico, com o resultado antes e depois
-  registrado.
+  registrado. Feita na #42 (2026-12-20): de 4 a 11 ocorrências sérias por página para 0 crítica,
+  0 séria e 0 moderada, em 390 e 1366 px. O `axe-core` é só `devDependency`: com o `npm run dev`
+  rodando, carregue `/node_modules/axe-core/axe.min.js` na página (tag `<script>`) e rode
+  `axe.run()` no console. Ele não entra no bundle de produção.
 
 ### Fase 5: Polimento visual (com as referências pesquisadas)
 - KPIs com variação contra o período anterior e sparkline (referência: Stripe).

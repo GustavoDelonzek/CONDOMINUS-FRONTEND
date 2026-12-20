@@ -8,7 +8,6 @@ import {
     CheckCircle2,
     ChevronRight,
     Clock,
-    MessageCircle,
     RefreshCw,
     Wrench,
 } from 'lucide-react';
@@ -25,6 +24,11 @@ import { CATEGORY_LABELS } from '../services/occurrenceService';
 import { ErrorState } from '../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { StatCard } from '@/components/ui/StatCard';
 
 const WHATSAPP_ALERTS: Record<string, { title: string; text: string }> = {
     not_configured: {
@@ -48,34 +52,6 @@ function plural(count: number, one: string, many: string) {
 
 function formatTime(iso: string) {
     return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-}
-
-function KpiCard({
-    icon,
-    label,
-    value,
-    detail,
-    to,
-}: {
-    icon: ReactNode;
-    label: string;
-    value: string;
-    detail: string;
-    to: string;
-}) {
-    return (
-        <Link
-            to={to}
-            className="bg-card border border-border rounded-xl p-5 flex flex-col gap-3 shadow-sm hover:border-brand/40 hover:bg-accent/40 transition-colors"
-        >
-            <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-brand/10 text-brand flex items-center justify-center shrink-0">{icon}</div>
-                <span className="text-sm font-semibold text-muted-foreground">{label}</span>
-            </div>
-            <span className="text-3xl font-bold text-foreground leading-none tabular-nums">{value}</span>
-            <span className="text-xs text-muted-foreground">{detail}</span>
-        </Link>
-    );
 }
 
 function PendingRow({ to, children }: { to: string; children: ReactNode }) {
@@ -108,21 +84,21 @@ function PendingGroup({
     children: ReactNode;
 }) {
     return (
-        <div className="border border-border rounded-xl overflow-hidden">
-            <div className="flex items-center justify-between gap-3 px-4 py-3 bg-accent/40 border-b border-border">
+        <Card flat padding="none">
+            <div className="flex items-center justify-between gap-3 px-4 py-3 bg-muted border-b border-border">
                 <h3 className="flex items-center gap-2 text-body-sm font-semibold text-foreground">
                     {icon}
                     {title}
                     <Badge tone="brand">{total}</Badge>
                 </h3>
                 {total > shown && (
-                    <Link to={allTo} className="text-xs font-semibold text-brand hover:underline shrink-0">
+                    <Link to={allTo} className="text-caption font-medium text-brand hover:underline shrink-0">
                         Ver todas
                     </Link>
                 )}
             </div>
             <ul className="divide-y divide-border">{children}</ul>
-        </div>
+        </Card>
     );
 }
 
@@ -130,8 +106,8 @@ function OccurrenceItem({ item, now }: { item: PendingOccurrence; now: number })
     return (
         <PendingRow to={`/syndic/tickets?busca=${encodeURIComponent(item.protocol)}&id=${encodeURIComponent(item.id)}`}>
             <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-bold text-muted-foreground">{item.protocol}</span>
-                <span className="text-sm font-semibold text-foreground truncate">
+                <span className="text-caption font-semibold text-muted-foreground">{item.protocol}</span>
+                <span className="text-body-sm font-medium text-foreground truncate">
                     {item.title ?? CATEGORY_LABELS[item.category] ?? item.category}
                 </span>
                 {item.priority === 'high' && (
@@ -159,8 +135,8 @@ function ReservationItem({ item, now }: { item: PendingReservation; now: number 
     return (
         <PendingRow to={`/syndic/reservations?busca=${encodeURIComponent(item.protocol)}&id=${encodeURIComponent(item.id)}`}>
             <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-bold text-muted-foreground">{item.protocol}</span>
-                <span className="text-sm font-semibold text-foreground truncate">
+                <span className="text-caption font-semibold text-muted-foreground">{item.protocol}</span>
+                <span className="text-body-sm font-medium text-foreground truncate">
                     {item.common_area?.name ?? item.title ?? 'Reserva'}
                 </span>
                 {isPast && (
@@ -180,10 +156,10 @@ function WhatsAppAlert({ whatsapp, now }: { whatsapp: DashboardWhatsApp; now: nu
     const dropped = isWhatsAppDropped(whatsapp);
     const alert = dropped ? WHATSAPP_ALERTS.close : (WHATSAPP_ALERTS[whatsapp.status] ?? WHATSAPP_ALERT_FALLBACK);
     return (
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-destructive/10 border border-destructive/20 rounded-xl px-4 py-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-destructive/10 border border-destructive/20 rounded-lg px-4 py-3">
             <AlertTriangle size={20} className="text-destructive shrink-0" />
             <div className="flex-1">
-                <p className="text-sm font-bold text-destructive">{alert.title}</p>
+                <p className="text-sm font-semibold text-destructive">{alert.title}</p>
                 {dropped && (
                     <p className="text-sm text-foreground">
                         Desde {formatDateTime(whatsapp.disconnected_since)} ({formatAge(whatsapp.disconnected_since, now)}).
@@ -191,12 +167,9 @@ function WhatsAppAlert({ whatsapp, now }: { whatsapp: DashboardWhatsApp; now: nu
                 )}
                 <p className="text-sm text-foreground">{alert.text}</p>
             </div>
-            <Link
-                to="/syndic/whatsapp"
-                className="text-sm font-semibold text-white bg-destructive hover:bg-destructive/90 px-3 py-1.5 rounded-lg self-start sm:self-auto shrink-0"
-            >
-                {dropped ? 'Reconectar' : 'Abrir WhatsApp'}
-            </Link>
+            <Button asChild variant="danger" size="sm" className="self-start sm:self-auto">
+                <Link to="/syndic/whatsapp">{dropped ? 'Reconectar' : 'Abrir WhatsApp'}</Link>
+            </Button>
         </div>
     );
 }
@@ -218,13 +191,15 @@ function Attention({
     const nothingPending = occurrences.total === 0 && reservations.total === 0 && !whatsappDown;
 
     return (
-        <section className="bg-card border border-border rounded-xl p-4 md:p-6 shadow-sm flex flex-col gap-4">
-            <h2 className="text-h2 text-foreground">Precisa da sua atenção</h2>
+        <Card as="section" aria-labelledby="attention-title" className="flex flex-col gap-4">
+            <h2 id="attention-title" className="text-h2 text-foreground">
+                Precisa da sua atenção
+            </h2>
 
             {nothingPending ? (
                 <div className="flex flex-col items-center text-center gap-2 py-8">
-                    <CheckCircle2 size={40} className="text-success" />
-                    <p className="text-lg font-bold text-foreground">Tudo em dia ✓</p>
+                    <CheckCircle2 size={40} strokeWidth={1.5} aria-hidden="true" className="text-success" />
+                    <p className="text-h3 text-foreground">Tudo em dia</p>
                     <p className="text-sm text-muted-foreground">Nenhuma ocorrência sem resposta e nenhuma reserva para decidir.</p>
                 </div>
             ) : (
@@ -264,7 +239,7 @@ function Attention({
                     )}
                 </>
             )}
-        </section>
+        </Card>
     );
 }
 
@@ -274,16 +249,16 @@ function Kpis({ summary }: { summary: DashboardSummary }) {
     const median = occurrences.median_first_response_seconds;
 
     return (
-        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <KpiCard
-                icon={<AlertCircle size={18} />}
+        <section aria-label="Indicadores" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <StatCard
+                icon={<AlertCircle strokeWidth={1.75} />}
                 label="Ocorrências abertas"
                 value={String(occurrences.open)}
                 detail={`${occurrences.in_progress} em andamento`}
                 to="/syndic/tickets"
             />
-            <KpiCard
-                icon={<Clock size={18} />}
+            <StatCard
+                icon={<Clock strokeWidth={1.75} />}
                 label="Mediana até a 1ª resposta"
                 value={median === null ? '—' : formatDuration(median)}
                 detail={
@@ -293,15 +268,15 @@ function Kpis({ summary }: { summary: DashboardSummary }) {
                 }
                 to="/syndic/tickets"
             />
-            <KpiCard
-                icon={<Calendar size={18} />}
+            <StatCard
+                icon={<Calendar strokeWidth={1.75} />}
                 label="Reservas pendentes"
                 value={String(reservations.pending)}
                 detail="aguardando sua decisão"
                 to="/syndic/reservations"
             />
-            <KpiCard
-                icon={<Bot size={18} />}
+            <StatCard
+                icon={<Bot strokeWidth={1.75} />}
                 label="Conversas do bot"
                 value={String(bot.conversations)}
                 detail={`${plural(bot.completed, 'concluída', 'concluídas')} · últimos ${days} dias`}
@@ -323,31 +298,44 @@ export function SyndicDashboard() {
     const firstName = user?.name?.split(' ')[0];
 
     return (
-        <div className="flex flex-col gap-6 p-4 md:p-6 w-full">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                <div>
-                    <h1 className="text-h1 text-foreground">{firstName ? `Olá, ${firstName}` : 'Olá'}</h1>
-                    {activeMembership && <p className="text-muted-foreground mt-1">{activeMembership.condominiumName}</p>}
-                </div>
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    {shown && <span>Atualizado às {formatTime(shown.generated_at)}</span>}
-                    <Button
-                        variant="secondary"
-                        onClick={refresh}
-                        loading={isFetching}
-                        leftIcon={<RefreshCw aria-hidden="true" />}
-                    >
-                        Atualizar
-                    </Button>
-                </div>
-            </div>
+        <PageContainer>
+            <PageHeader
+                title={firstName ? `Olá, ${firstName}` : 'Olá'}
+                description={activeMembership?.condominiumName}
+                actions={
+                    <>
+                        {shown && (
+                            <span className="text-caption text-muted-foreground">
+                                Atualizado às {formatTime(shown.generated_at)}
+                            </span>
+                        )}
+                        <Button
+                            variant="secondary"
+                            onClick={refresh}
+                            loading={isFetching}
+                            leftIcon={<RefreshCw aria-hidden="true" />}
+                        >
+                            Atualizar
+                        </Button>
+                    </>
+                }
+            />
 
             {error && <ErrorState message={error} onRetry={refresh} />}
 
             {!shown && !error && (
-                <div className="bg-card border border-border rounded-xl p-6 shadow-sm flex items-center gap-3 text-sm text-muted-foreground">
-                    <MessageCircle size={18} className="animate-pulse" />
-                    Carregando o resumo do condomínio...
+                <div role="status" className="flex flex-col gap-6">
+                    <span className="sr-only">Carregando o resumo do condomínio...</span>
+                    <Card className="flex flex-col gap-4">
+                        <Skeleton className="h-7 w-56" />
+                        <Skeleton className="h-16 w-full" />
+                        <Skeleton className="h-16 w-full" />
+                    </Card>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                        {[0, 1, 2, 3].map((i) => (
+                            <StatCard key={i} label={<Skeleton className="h-4 w-32" />} value={null} loading />
+                        ))}
+                    </div>
                 </div>
             )}
 
@@ -364,6 +352,6 @@ export function SyndicDashboard() {
                     <Kpis summary={shown} />
                 </div>
             )}
-        </div>
+        </PageContainer>
     );
 }

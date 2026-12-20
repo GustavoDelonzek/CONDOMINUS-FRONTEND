@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
+import { Spinner } from '@/components/ui/Spinner';
 
 interface BotPosterModalProps {
     condominiumId: string;
@@ -102,7 +103,7 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
 
                 <DialogBody className="flex flex-col gap-4 print:overflow-visible print:p-0">
                     <div className="print:hidden flex flex-col gap-3">
-                        {loadingInvite && <p className="text-sm text-muted-foreground">Carregando...</p>}
+                        {loadingInvite && <Spinner label="Carregando convite..." />}
                         {invite && invite.status !== 'ok' && (
                             <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg px-4 py-3">
                                 {invite.status === 'not_configured'

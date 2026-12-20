@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { ChevronRight, Megaphone, Plus, RefreshCw, X } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import * as announcementService from '../../services/announcementService';
-import type { AnnouncementListMeta, BackendAnnouncement } from '../../services/announcementService';
+import type { AnnouncementListMeta, AnnouncementRecipient, BackendAnnouncement } from '../../services/announcementService';
 import { describeApiError } from '../../lib/apiErrors';
 import { formatDateTime } from '../../lib/format';
 import { lazyModal } from '../../lib/lazyModal';
@@ -21,6 +21,11 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Sheet, SheetBody, SheetContent, SheetHeader } from '@/components/ui/Sheet';
+import { Card } from '@/components/ui/Card';
+import { DataList, type DataListColumn } from '@/components/ui/DataList';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SkeletonList } from '@/components/ui/Skeleton';
 
 // Loaded on open: it brings react-hook-form and zod, kept out of the main bundle.
 const AnnouncementFormDrawer = lazyModal(() =>
@@ -45,8 +50,21 @@ function createdNotice(announcement: BackendAnnouncement) {
     return parts.join(' ');
 }
 
-function CountCell({ value, tone = 'text-foreground' }: { value: number; tone?: string }) {
-    return <td className={`px-4 py-4 text-right tabular-nums font-semibold ${value > 0 ? tone : 'text-muted-foreground'}`}>{value}</td>;
+function countColumn(
+    id: string,
+    header: string,
+    value: (a: BackendAnnouncement) => number,
+    tone: string,
+): DataListColumn<BackendAnnouncement> {
+    return {
+        id,
+        header,
+        align: 'right',
+        cell: (announcement) => {
+            const n = value(announcement);
+            return <span className={`tabular-nums font-semibold ${n > 0 ? tone : 'text-muted-foreground'}`}>{n}</span>;
+        },
+    };
 }
 
 export function Announcements() {
@@ -105,24 +123,73 @@ export function Announcements() {
         setRefreshToken((t) => t + 1);
     }
 
-    return (
-        <div className="flex flex-col gap-4 md:gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-h1 text-foreground">Comunicados</h1>
-                    <p className="text-muted-foreground mt-0.5 text-xs md:text-sm">
-                        Avisos do síndico enviados pelo WhatsApp, aos poucos, para todos os moradores ou um bloco.
+    const columns: DataListColumn<BackendAnnouncement>[] = [
+        {
+            id: 'title',
+            header: 'Título',
+            mobile: 'primary',
+            className: 'max-w-xs',
+            cell: (announcement) => (
+                <>
+                    <button
+                        type="button"
+                        onClick={() => setDetailId(announcement.id)}
+                        className="block max-w-full truncate text-left font-medium text-foreground hover:underline cursor-pointer"
+                    >
+                        {announcement.title}
+                    </button>
+                    <p className="text-caption text-muted-foreground">
+                        {plural(announcement.counts.total, 'destinatário', 'destinatários')}
+                        {announcement.counts.opted_out > 0 &&
+                            ` · ${plural(announcement.counts.opted_out, 'pediu', 'pediram')} para sair`}
                     </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <Button variant="secondary" onClick={refresh} leftIcon={<RefreshCw aria-hidden="true" />}>
-                        Atualizar
-                    </Button>
-                    <Button onClick={() => setFormOpen(true)} leftIcon={<Plus aria-hidden="true" />}>
-                        Novo comunicado
-                    </Button>
-                </div>
-            </div>
+                </>
+            ),
+        },
+        {
+            id: 'date',
+            header: 'Data',
+            className: 'whitespace-nowrap',
+            cell: (announcement) => <span className="text-muted-foreground">{formatDateTime(announcement.created_at)}</span>,
+        },
+        { id: 'audience', header: 'Público', cell: (announcement) => audienceLabel(announcement) },
+        countColumn('sent', 'Enviados', (a) => a.counts.sent, 'text-success-soft-foreground'),
+        countColumn('failed', 'Falhas', (a) => a.counts.failed, 'text-destructive'),
+        countColumn('confirmed', 'Confirmados', (a) => a.counts.confirmed, 'text-brand'),
+        countColumn('pending', 'Pendentes', (a) => a.counts.pending, 'text-warning-soft-foreground'),
+        {
+            id: 'details',
+            header: 'Detalhes',
+            align: 'right',
+            mobile: 'actions',
+            cell: (announcement) => (
+                <IconButton
+                    onClick={() => setDetailId(announcement.id)}
+                    title="Ver destinatários"
+                    aria-label={`Ver destinatários de ${announcement.title}`}
+                    icon={<ChevronRight />}
+                />
+            ),
+        },
+    ];
+
+    return (
+        <PageContainer>
+            <PageHeader
+                title="Comunicados"
+                description="Avisos do síndico enviados pelo WhatsApp, aos poucos, para todos os moradores ou um bloco."
+                actions={
+                    <>
+                        <Button variant="secondary" onClick={refresh} leftIcon={<RefreshCw aria-hidden="true" />}>
+                            {/* No celular só o ícone, para a lista começar mais cedo (#43); o nome continua acessível. */}
+                            <span className="sr-only md:not-sr-only">Atualizar</span>
+                        </Button>
+                        <Button onClick={() => setFormOpen(true)} leftIcon={<Plus aria-hidden="true" />}>
+                            Novo comunicado
+                        </Button>
+                    </>
+                }
+            />
 
             {notice && (
                 <div role="status" className="flex items-start gap-3 bg-success-soft border border-success-accent/40 text-success-soft-foreground text-sm rounded-lg px-4 py-3">
@@ -133,87 +200,25 @@ export function Announcements() {
 
             {loadError && <ErrorState message={loadError} onRetry={refresh} />}
 
-            <div
-                className={`bg-card border border-border rounded-xl shadow-sm overflow-hidden flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''} ${!list && loadError ? 'hidden' : ''}`}
-            >
-                {!list ? (
-                    !loadError && <p className="px-6 py-16 text-center text-sm text-muted-foreground">Carregando...</p>
-                ) : items.length === 0 ? (
-                    <EmptyState
-                        icon={<Megaphone size={24} />}
-                        message="Nenhum comunicado enviado ainda. Use “Novo comunicado” para avisar os moradores pelo WhatsApp."
+            {!(!list && loadError) && (
+                <Card padding="none" className={`flex flex-col transition-opacity ${isFetching ? 'opacity-60' : ''}`}>
+                    <DataList
+                        label="Comunicados"
+                        items={list ? items : null}
+                        columns={columns}
+                        getKey={(announcement) => announcement.id}
+                        breakpoint="lg"
+                        empty={
+                            <EmptyState
+                                icon={<Megaphone size={24} />}
+                                message="Nenhum comunicado enviado ainda. Use “Novo comunicado” para avisar os moradores pelo WhatsApp."
+                            />
+                        }
                     />
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm whitespace-nowrap">
-                            <thead className="bg-accent/50 text-xs text-muted-foreground uppercase tracking-wider font-semibold border-b border-border">
-                                <tr>
-                                    <th className="px-6 py-4">Título</th>
-                                    <th className="px-4 py-4">Data</th>
-                                    <th className="px-4 py-4">Público</th>
-                                    <th className="px-4 py-4 text-right">Enviados</th>
-                                    <th className="px-4 py-4 text-right">Falhas</th>
-                                    <th className="px-4 py-4 text-right">Confirmados</th>
-                                    <th className="px-4 py-4 text-right">Pendentes</th>
-                                    <th className="px-4 py-4">
-                                        <span className="sr-only">Detalhes</span>
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border">
-                                {items.map((announcement) => (
-                                    <tr
-                                        key={announcement.id}
-                                        onClick={() => setDetailId(announcement.id)}
-                                        className="hover:bg-accent/30 transition-colors cursor-pointer"
-                                    >
-                                        <td className="px-6 py-4 max-w-xs">
-                                            <button
-                                                type="button"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    setDetailId(announcement.id);
-                                                }}
-                                                className="block max-w-full font-semibold text-foreground text-left truncate cursor-pointer"
-                                            >
-                                                {announcement.title}
-                                            </button>
-                                            <p className="text-xs text-muted-foreground mt-0.5">
-                                                {plural(announcement.counts.total, 'destinatário', 'destinatários')}
-                                                {announcement.counts.opted_out > 0 &&
-                                                    ` · ${plural(announcement.counts.opted_out, 'pediu', 'pediram')} para sair`}
-                                            </p>
-                                        </td>
-                                        <td className="px-4 py-4 text-muted-foreground">{formatDateTime(announcement.created_at)}</td>
-                                        <td className="px-4 py-4 text-foreground">{audienceLabel(announcement)}</td>
-                                        <CountCell value={announcement.counts.sent} tone="text-success-soft-foreground" />
-                                        <CountCell value={announcement.counts.failed} tone="text-destructive" />
-                                        <CountCell value={announcement.counts.confirmed} tone="text-brand" />
-                                        <CountCell value={announcement.counts.pending} tone="text-warning-soft-foreground" />
-                                        <td className="px-4 py-4 text-right">
-                                            <button
-                                                type="button"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    setDetailId(announcement.id);
-                                                }}
-                                                tabIndex={-1}
-                                                aria-hidden="true"
-                                                title="Ver destinatários"
-                                                className="inline-flex items-center justify-center min-w-11 min-h-11 p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-lg transition-colors cursor-pointer"
-                                            >
-                                                <ChevronRight size={16} />
-                                            </button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
 
-                {meta && <Pagination page={page} lastPage={meta.last_page} total={meta.total} onChange={setPage} />}
-            </div>
+                    {meta && <Pagination page={page} lastPage={meta.last_page} total={meta.total} onChange={setPage} />}
+                </Card>
+            )}
 
             <Suspense fallback={null}>
                 {activeCondoId && formOpen && (
@@ -239,7 +244,7 @@ export function Announcements() {
                     onClose={() => setDetailId(null)}
                 />
             )}
-        </div>
+        </PageContainer>
     );
 }
 
@@ -248,6 +253,48 @@ interface AnnouncementDetailDrawerProps {
     announcementId: string;
     onClose: () => void;
 }
+
+const recipientColumns: DataListColumn<AnnouncementRecipient>[] = [
+    {
+        id: 'name',
+        header: 'Nome',
+        mobile: 'primary',
+        cell: (r) => <span className="font-medium text-foreground">{r.full_name ?? '—'}</span>,
+    },
+    {
+        id: 'unit',
+        header: 'Unidade',
+        cell: (r) => (
+            <span className="text-muted-foreground">
+                {r.units.length > 0 ? r.units.map((u) => [u.block, u.number].filter(Boolean).join(' · ')).join(', ') : '—'}
+            </span>
+        ),
+    },
+    {
+        id: 'phone',
+        header: 'Telefone',
+        className: 'whitespace-nowrap',
+        cell: (r) => <span className="text-muted-foreground tabular-nums">{r.phone_masked ?? '—'}</span>,
+    },
+    {
+        id: 'status',
+        header: 'Status',
+        cell: (r) => (
+            <>
+                <Badge tone={ANNOUNCEMENT_RECIPIENT_STATUS[r.status].tone} dot>
+                    {ANNOUNCEMENT_RECIPIENT_STATUS[r.status].label}
+                </Badge>
+                {r.status === 'failed' && <p className="text-caption text-muted-foreground mt-1">{recipientErrorLabel(r.error)}</p>}
+            </>
+        ),
+    },
+    {
+        id: 'confirmed',
+        header: 'Confirmado em',
+        className: 'whitespace-nowrap',
+        cell: (r) => <span className="text-muted-foreground">{r.confirmed_at ? formatDateTime(r.confirmed_at) : '—'}</span>,
+    },
+];
 
 /** The announcement and where it stands for each person (the phone always masked). */
 function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: AnnouncementDetailDrawerProps) {
@@ -306,7 +353,7 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                     {loadError && <ErrorState message={loadError} onRetry={refresh} />}
 
                     {!announcement ? (
-                        !loadError && <p className="py-16 text-center text-sm text-muted-foreground">Carregando...</p>
+                        !loadError && <SkeletonList rows={4} label="Carregando comunicado..." />
                     ) : (
                         <>
                             <dl
@@ -325,7 +372,7 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                                 ].map((item) => (
                                     <div key={item.label} className="rounded-lg border border-border px-3 py-2">
                                         <dt className="text-caption text-muted-foreground">{item.label}</dt>
-                                        <dd className="text-lg font-bold text-foreground tabular-nums">{item.value}</dd>
+                                        <dd className="text-h3 text-foreground tabular-nums">{item.value}</dd>
                                     </div>
                                 ))}
                             </dl>
@@ -346,49 +393,18 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                                 {recipients.length === 0 ? (
                                     <EmptyState className="py-8" message="Nenhum destinatário." />
                                 ) : (
-                                    <div className={`overflow-x-auto border border-border rounded-xl transition-opacity ${isFetching ? 'opacity-60' : ''}`}>
-                                        <table className="w-full text-left text-sm">
-                                            <thead className="bg-accent/50 text-xs text-muted-foreground uppercase tracking-wider font-semibold border-b border-border">
-                                                <tr>
-                                                    <th className="px-4 py-3">Nome</th>
-                                                    <th className="px-4 py-3">Unidade</th>
-                                                    <th className="px-4 py-3 whitespace-nowrap">Telefone</th>
-                                                    <th className="px-4 py-3">Status</th>
-                                                    <th className="px-4 py-3 whitespace-nowrap">Confirmado em</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody className="divide-y divide-border">
-                                                {recipients.map((r) => (
-                                                    <tr key={r.id}>
-                                                        <td className="px-4 py-3 font-medium text-foreground">{r.full_name ?? '—'}</td>
-                                                        <td className="px-4 py-3 text-muted-foreground">
-                                                            {r.units.length > 0
-                                                                ? r.units
-                                                                      .map((u) => [u.block, u.number].filter(Boolean).join(' · '))
-                                                                      .join(', ')
-                                                                : '—'}
-                                                        </td>
-                                                        <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{r.phone_masked ?? '—'}</td>
-                                                        <td className="px-4 py-3">
-                                                            <Badge
-                                                                tone={ANNOUNCEMENT_RECIPIENT_STATUS[r.status].tone}
-                                                                dot
-                                                                title={r.status === 'failed' ? recipientErrorLabel(r.error) : undefined}
-                                                            >
-                                                                {ANNOUNCEMENT_RECIPIENT_STATUS[r.status].label}
-                                                            </Badge>
-                                                            {r.status === 'failed' && (
-                                                                <p className="text-caption text-muted-foreground mt-1">{recipientErrorLabel(r.error)}</p>
-                                                            )}
-                                                        </td>
-                                                        <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                                                            {r.confirmed_at ? formatDateTime(r.confirmed_at) : '—'}
-                                                        </td>
-                                                    </tr>
-                                                ))}
-                                            </tbody>
-                                        </table>
-                                    </div>
+                                    <Card
+                                        flat
+                                        padding="none"
+                                        className={`transition-opacity ${isFetching ? 'opacity-60' : ''}`}
+                                    >
+                                        <DataList
+                                            label="Destinatários"
+                                            items={recipients}
+                                            columns={recipientColumns}
+                                            getKey={(r) => r.id}
+                                        />
+                                    </Card>
                                 )}
                             </div>
                         </>

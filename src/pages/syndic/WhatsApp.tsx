@@ -15,6 +15,10 @@ import { Badge } from '@/components/ui/Badge';
 import { softToneClasses } from '@/components/ui/badgeVariants';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Switch';
+import { Card } from '@/components/ui/Card';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Skeleton, SkeletonList } from '@/components/ui/Skeleton';
 
 function viewOf(res: WhatsAppInstanceStatusResponse | null): WhatsAppConnectionView {
     // A missing state (older backend) is treated as not configured too.
@@ -86,7 +90,7 @@ function NewOccurrenceAlertSetting() {
             <h2 className="text-overline text-muted-foreground mt-8 mb-4">
                 Avisos para você
             </h2>
-            <div className="bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
+            <Card>
                 {/* Vale na hora, sem botão de salvar: chave, não caixa de seleção (§8.3). */}
                 <Switch
                     checked={enabled}
@@ -97,7 +101,7 @@ function NewOccurrenceAlertSetting() {
                 />
                 {isSaving && <p className="text-xs text-muted-foreground mt-3">Salvando...</p>}
                 {error && <p className="text-xs text-destructive mt-3">{error}</p>}
-            </div>
+            </Card>
         </>
     );
 }
@@ -252,186 +256,188 @@ function WhatsAppPage() {
     }
 
     return (
-        <div className="flex flex-col h-full bg-background overflow-hidden">
-            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-6 md:p-8 lg:p-12">
-                <div className="w-full">
-                    <h1 className="text-h1 text-foreground mb-2">WhatsApp</h1>
-                    <p className="text-sm text-muted-foreground mb-8">
-                        Conecte o número de WhatsApp deste condomínio para o bot atender os moradores.
-                    </p>
+        <PageContainer>
+            <PageHeader
+                title="WhatsApp"
+                description="Conecte o número de WhatsApp deste condomínio para o bot atender os moradores."
+            />
 
-                    {loadError && (
-                        <div className="mb-6 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                            {loadError}
-                        </div>
-                    )}
+            {loadError && (
+                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
+                    {loadError}
+                </div>
+            )}
 
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-                        <div className="order-2 lg:order-1 lg:col-span-2">
-                            <h2 className="text-overline text-muted-foreground mb-4">
-                                Histórico de Mensagens
-                            </h2>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                <div className="order-2 lg:order-1 lg:col-span-2">
+                    <h2 className="text-overline text-muted-foreground mb-4">
+                        Histórico de mensagens
+                    </h2>
 
-                            <div className="bg-background border-2 border-slate-100 rounded-xl shadow-sm divide-y divide-border/50 overflow-hidden">
-                                {messagesLoading ? (
-                                    <p className="p-6 text-sm text-muted-foreground">Carregando...</p>
-                                ) : messages.length === 0 ? (
-                                    <div className="p-10 text-center">
-                                        <MessageCircle size={32} className="mx-auto mb-3 text-muted-foreground opacity-50" />
-                                        <p className="text-sm text-muted-foreground">Nenhuma mensagem registrada ainda.</p>
-                                    </div>
-                                ) : (
-                                    messages.map((msg) => (
-                                        <div key={msg.id} className="p-4 flex items-start gap-3">
-                                            <div
-                                                className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-                                                    softToneClasses[msg.direction === 'inbound' ? 'brand' : 'success']
-                                                }`}
-                                            >
-                                                {msg.direction === 'inbound' ? (
-                                                    <ArrowDownLeft size={14} strokeWidth={2.5} />
-                                                ) : (
-                                                    <ArrowUpRight size={14} strokeWidth={2.5} />
-                                                )}
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <div className="flex items-center justify-between gap-4 mb-0.5">
-                                                    <p className="text-xs font-bold text-foreground">
-                                                        {msg.user?.full_name ?? msg.phone_masked ?? '—'}
-                                                    </p>
-                                                    <span className="text-caption text-muted-foreground whitespace-nowrap">
-                                                        {formatDate(msg.created_at)}
-                                                    </span>
-                                                </div>
-                                                <p className="text-sm text-foreground whitespace-pre-line break-words">
-                                                    <WhatsAppText text={msg.content} />
-                                                </p>
-                                            </div>
-                                        </div>
-                                    ))
-                                )}
+                    <Card padding="none" className="divide-y divide-border">
+                        {messagesLoading ? (
+                            <SkeletonList avatar label="Carregando mensagens..." />
+                        ) : messages.length === 0 ? (
+                            <div className="p-10 text-center">
+                                <MessageCircle size={32} className="mx-auto mb-3 text-muted-foreground opacity-50" />
+                                <p className="text-sm text-muted-foreground">Nenhuma mensagem registrada ainda.</p>
                             </div>
-                        </div>
+                        ) : (
+                            messages.map((msg) => (
+                                <div key={msg.id} className="p-4 flex items-start gap-3">
+                                    <div
+                                        className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                                            softToneClasses[msg.direction === 'inbound' ? 'brand' : 'success']
+                                        }`}
+                                    >
+                                        {msg.direction === 'inbound' ? (
+                                            <ArrowDownLeft size={14} strokeWidth={2.5} />
+                                        ) : (
+                                            <ArrowUpRight size={14} strokeWidth={2.5} />
+                                        )}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex items-center justify-between gap-4 mb-0.5">
+                                            <p className="text-caption font-semibold text-foreground">
+                                                {msg.user?.full_name ?? msg.phone_masked ?? '—'}
+                                            </p>
+                                            <span className="text-caption text-muted-foreground whitespace-nowrap">
+                                                {formatDate(msg.created_at)}
+                                            </span>
+                                        </div>
+                                        <p className="text-sm text-foreground whitespace-pre-line break-words">
+                                            <WhatsAppText text={msg.content} />
+                                        </p>
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </Card>
+                </div>
 
-                        <div className="order-1 lg:order-2 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto">
-                            <h2 className="text-overline text-muted-foreground mb-4">
-                                Conexão
-                            </h2>
+                <div className="order-1 lg:order-2 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto">
+                    <h2 className="text-overline text-muted-foreground mb-4">
+                        Conexão
+                    </h2>
 
-                            <div className="bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
-                                {isLoading ? (
-                                    <p className="text-sm text-muted-foreground text-center py-6">Carregando...</p>
-                                ) : !instance && loadError ? (
-                                    // State unknown: never "Não Configurado" on a failed load.
-                                    <div className="flex flex-col items-center text-center">
-                                        <p className="text-sm text-muted-foreground mb-4">
-                                            Não foi possível verificar a conexão agora.
+                    <Card>
+                        {isLoading ? (
+                            <div role="status" className="flex flex-col items-center gap-3 py-2">
+                                <span className="sr-only">Carregando conexão...</span>
+                                <Skeleton className="size-16 rounded-full" />
+                                <Skeleton className="h-5 w-24" />
+                                <Skeleton className="h-4 w-48" />
+                                <Skeleton className="h-11 w-full" />
+                            </div>
+                        ) : !instance && loadError ? (
+                            // State unknown: never "Não Configurado" on a failed load.
+                            <div className="flex flex-col items-center text-center">
+                                <p className="text-sm text-muted-foreground mb-4">
+                                    Não foi possível verificar a conexão agora.
+                                </p>
+                                <Button
+                                    size="lg"
+                                    className="w-full"
+                                    onClick={handleCheckAgain}
+                                    loading={isChecking}
+                                    leftIcon={<RefreshCw aria-hidden="true" />}
+                                >
+                                    {isChecking ? 'Verificando...' : 'Tentar novamente'}
+                                </Button>
+                            </div>
+                        ) : (
+                            <div className="flex flex-col items-center text-center">
+                                <div
+                                    className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 ${softToneClasses[WHATSAPP_CONNECTION[view].tone]}`}
+                                >
+                                    {view === 'open' ? (
+                                        <CheckCircle2 size={28} strokeWidth={1.5} />
+                                    ) : (
+                                        <MessageCircle size={28} strokeWidth={1.5} />
+                                    )}
+                                </div>
+
+                                <StatusBadge view={view} />
+
+                                <p className="text-h3 text-foreground mt-3 mb-1">{STATUS_TITLES[view]}</p>
+                                {view === 'open' && (
+                                    <p className="text-sm font-semibold text-foreground mb-1 tabular-nums">
+                                        {instance?.phone_number_masked ?? 'Número não identificado'}
+                                    </p>
+                                )}
+                                <p className="text-xs text-muted-foreground mb-6 leading-relaxed">
+                                    {STATUS_DESCRIPTIONS[view]}
+                                    {view === 'unconfirmed' && instance?.state_checked_at && (
+                                        <> Última confirmação: {formatDateTime(instance.state_checked_at)}.</>
+                                    )}
+                                </p>
+
+                                {connectError && <p className="text-sm text-destructive mb-4">{connectError}</p>}
+
+                                {view === 'connecting' && qrCode ? (
+                                    <div className="w-full">
+                                        <img
+                                            src={qrCode}
+                                            alt="QR Code para parear o WhatsApp"
+                                            className="w-full max-w-56 mx-auto border border-border rounded-lg mb-4"
+                                        />
+                                        <p className="text-xs text-foreground font-semibold mb-1">
+                                            WhatsApp → Aparelhos Conectados → Conectar um aparelho
+                                        </p>
+                                        <p className="text-caption text-muted-foreground">
+                                            Aguardando pareamento... o código se renova sozinho a cada 20s, não
+                                            precisa recarregar a página.
                                         </p>
                                         <Button
-                                            size="lg"
-                                            className="w-full"
-                                            onClick={handleCheckAgain}
-                                            loading={isChecking}
-                                            leftIcon={<RefreshCw aria-hidden="true" />}
+                                            variant="ghost"
+                                            size="sm"
+                                            className="mt-4"
+                                            onClick={handleConnect}
+                                            loading={isConnecting}
                                         >
-                                            {isChecking ? 'Verificando...' : 'Tentar novamente'}
+                                            Gerar novo código
                                         </Button>
                                     </div>
+                                ) : view === 'unconfirmed' ? (
+                                    <Button
+                                        size="lg"
+                                        className="w-full"
+                                        onClick={handleCheckAgain}
+                                        loading={isChecking}
+                                        leftIcon={<RefreshCw aria-hidden="true" />}
+                                    >
+                                        {isChecking ? 'Verificando...' : 'Verificar novamente'}
+                                    </Button>
                                 ) : (
-                                    <div className="flex flex-col items-center text-center">
-                                        <div
-                                            className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 ${softToneClasses[WHATSAPP_CONNECTION[view].tone]}`}
-                                        >
-                                            {view === 'open' ? (
-                                                <CheckCircle2 size={28} strokeWidth={1.5} />
+                                    <Button
+                                        size="lg"
+                                        className="w-full"
+                                        onClick={handleConnect}
+                                        loading={isConnecting}
+                                        leftIcon={
+                                            view === 'open' ? (
+                                                <RefreshCw aria-hidden="true" />
                                             ) : (
-                                                <MessageCircle size={28} strokeWidth={1.5} />
-                                            )}
-                                        </div>
-
-                                        <StatusBadge view={view} />
-
-                                        <p className="text-lg font-bold text-foreground mt-3 mb-1">{STATUS_TITLES[view]}</p>
-                                        {view === 'open' && (
-                                            <p className="text-sm font-semibold text-foreground mb-1 tabular-nums">
-                                                {instance?.phone_number_masked ?? 'Número não identificado'}
-                                            </p>
-                                        )}
-                                        <p className="text-xs text-muted-foreground mb-6 leading-relaxed">
-                                            {STATUS_DESCRIPTIONS[view]}
-                                            {view === 'unconfirmed' && instance?.state_checked_at && (
-                                                <> Última confirmação: {formatDateTime(instance.state_checked_at)}.</>
-                                            )}
-                                        </p>
-
-                                        {connectError && <p className="text-sm text-destructive mb-4">{connectError}</p>}
-
-                                        {view === 'connecting' && qrCode ? (
-                                            <div className="w-full">
-                                                <img
-                                                    src={qrCode}
-                                                    alt="QR Code para parear o WhatsApp"
-                                                    className="w-full max-w-[220px] mx-auto border border-border rounded-xl mb-4"
-                                                />
-                                                <p className="text-xs text-foreground font-semibold mb-1">
-                                                    WhatsApp → Aparelhos Conectados → Conectar um aparelho
-                                                </p>
-                                                <p className="text-caption text-muted-foreground">
-                                                    Aguardando pareamento... o código se renova sozinho a cada 20s, não
-                                                    precisa recarregar a página.
-                                                </p>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="mt-4"
-                                                    onClick={handleConnect}
-                                                    loading={isConnecting}
-                                                >
-                                                    Gerar novo código
-                                                </Button>
-                                            </div>
-                                        ) : view === 'unconfirmed' ? (
-                                            <Button
-                                                size="lg"
-                                                className="w-full"
-                                                onClick={handleCheckAgain}
-                                                loading={isChecking}
-                                                leftIcon={<RefreshCw aria-hidden="true" />}
-                                            >
-                                                {isChecking ? 'Verificando...' : 'Verificar novamente'}
-                                            </Button>
-                                        ) : (
-                                            <Button
-                                                size="lg"
-                                                className="w-full"
-                                                onClick={handleConnect}
-                                                loading={isConnecting}
-                                                leftIcon={
-                                                    view === 'open' ? (
-                                                        <RefreshCw aria-hidden="true" />
-                                                    ) : (
-                                                        <Smartphone aria-hidden="true" />
-                                                    )
-                                                }
-                                            >
-                                                {isConnecting
-                                                    ? 'Conectando...'
-                                                    : view === 'open'
-                                                      ? 'Reconectar'
-                                                      : view === 'connecting'
-                                                        ? 'Mostrar QR Code'
-                                                        : 'Conectar'}
-                                            </Button>
-                                        )}
-                                    </div>
+                                                <Smartphone aria-hidden="true" />
+                                            )
+                                        }
+                                    >
+                                        {isConnecting
+                                            ? 'Conectando...'
+                                            : view === 'open'
+                                              ? 'Reconectar'
+                                              : view === 'connecting'
+                                                ? 'Mostrar QR Code'
+                                                : 'Conectar'}
+                                    </Button>
                                 )}
                             </div>
+                        )}
+                    </Card>
 
-                            <NewOccurrenceAlertSetting key={activeCondoId ?? ''} />
-                        </div>
-                    </div>
+                    <NewOccurrenceAlertSetting key={activeCondoId ?? ''} />
                 </div>
             </div>
-        </div>
+        </PageContainer>
     );
 }

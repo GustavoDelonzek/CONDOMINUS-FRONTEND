@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Building2 } from 'lucide-react';
-import { MetricCard } from '../components/cards/MetricCard';
+import { StatCard } from '@/components/ui/StatCard';
 import { describeApiError } from '../lib/apiErrors';
 import * as condominiumService from '../services/condominiumService';
 import { Button } from '@/components/ui/Button';
@@ -45,14 +44,13 @@ export function DashboardAdminCompany() {
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <Link to="/admin/condos" className="rounded-xl hover:ring-2 hover:ring-brand/30 transition-shadow">
-                    <MetricCard
-                        label="Condomínios cadastrados"
-                        value={total === null ? (error ? '—' : '...') : String(total)}
-                        iconBg="bg-brand/10"
-                        icon={<Building2 className="w-6 h-6 text-brand" />}
-                    />
-                </Link>
+                <StatCard
+                    to="/admin/condos"
+                    label="Condomínios cadastrados"
+                    value={total === null ? '—' : String(total)}
+                    loading={total === null && !error}
+                    icon={<Building2 strokeWidth={1.75} />}
+                />
             </div>
 
             <p className="text-sm text-muted-foreground max-w-xl">

@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Plus, Pencil, Trash2, Layers, Check, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Plus, Pencil, Trash2, Layers } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
 import * as blockService from '../../services/blockService';
@@ -11,7 +11,11 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
-import { Input } from '@/components/ui/Input';
+import { BlockFormDrawer } from '@/components/ui/BlockFormDrawer';
+import { Card } from '@/components/ui/Card';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SkeletonList } from '@/components/ui/Skeleton';
 
 export function Blocks() {
     const { activeCondoId } = useCondo();
@@ -23,14 +27,8 @@ export function Blocks() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [refreshToken, setRefreshToken] = useState(0);
 
-    const [newName, setNewName] = useState('');
-    const [creating, setCreating] = useState(false);
-    const [createError, setCreateError] = useState<string | null>(null);
-
-    const [editingId, setEditingId] = useState<string | null>(null);
-    const [editName, setEditName] = useState('');
-    const [saving, setSaving] = useState(false);
-    const [editError, setEditError] = useState<string | null>(null);
+    /** undefined: fechado; null: novo bloco. */
+    const [formTarget, setFormTarget] = useState<BackendBlock | null | undefined>(undefined);
 
     const [deleteTarget, setDeleteTarget] = useState<BackendBlock | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -88,48 +86,6 @@ export function Blocks() {
         return count === 1 ? '1 unidade' : `${count} unidades`;
     }
 
-    async function handleCreate(e: FormEvent) {
-        e.preventDefault();
-        if (!activeCondoId || !newName.trim()) return;
-        setCreating(true);
-        setCreateError(null);
-        try {
-            await blockService.createBlock(activeCondoId, newName.trim());
-            setNewName('');
-            setRefreshToken((t) => t + 1);
-        } catch (err) {
-            setCreateError(err instanceof ApiError ? err.message : 'Não foi possível criar o bloco.');
-        } finally {
-            setCreating(false);
-        }
-    }
-
-    function startEdit(block: BackendBlock) {
-        setEditingId(block.id);
-        setEditName(block.name);
-        setEditError(null);
-    }
-
-    function cancelEdit() {
-        setEditingId(null);
-        setEditError(null);
-    }
-
-    async function handleSaveEdit(block: BackendBlock) {
-        if (!activeCondoId || !editName.trim()) return;
-        setSaving(true);
-        setEditError(null);
-        try {
-            await blockService.updateBlock(activeCondoId, block.id, editName.trim());
-            setEditingId(null);
-            setRefreshToken((t) => t + 1);
-        } catch (err) {
-            setEditError(err instanceof ApiError ? err.message : 'Não foi possível salvar.');
-        } finally {
-            setSaving(false);
-        }
-    }
-
     async function handleDelete() {
         if (!activeCondoId || !deleteTarget) return;
         setDeleting(true);
@@ -139,6 +95,7 @@ export function Blocks() {
             setDeleteTarget(null);
             setRefreshToken((t) => t + 1);
         } catch (err) {
+            setDeleteTarget(null);
             setDeleteError(err instanceof ApiError ? err.message : 'Não foi possível excluir o bloco.');
         } finally {
             setDeleting(false);
@@ -146,34 +103,22 @@ export function Blocks() {
     }
 
     return (
-        <div className="flex flex-col gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
-            <div>
-                <h1 className="text-h1 text-foreground">Blocos</h1>
-                <p className="text-muted-foreground mt-0.5 text-sm">Gerencie os blocos deste condomínio.</p>
-            </div>
+        <PageContainer>
+            <PageHeader
+                title="Blocos"
+                description="Gerencie os blocos deste condomínio."
+                actions={
+                    <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
+                        Adicionar bloco
+                    </Button>
+                }
+            />
 
-            <form
-                onSubmit={handleCreate}
-                className="flex flex-col sm:flex-row gap-3 bg-card border border-border rounded-xl p-4 shadow-sm"
-            >
-                <Input
-                    aria-label="Nome do novo bloco"
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    placeholder="Nome do bloco (ex.: Bloco A)"
-                    className="sm:flex-1"
-                />
-                <Button
-                    type="submit"
-                    disabled={!newName.trim()}
-                    loading={creating}
-                    leftIcon={<Plus aria-hidden="true" />}
-                >
-                    {creating ? 'Criando...' : 'Adicionar bloco'}
-                </Button>
-            </form>
-            {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
-
+            {deleteError && (
+                <p role="alert" className="text-caption text-danger">
+                    {deleteError}
+                </p>
+            )}
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
             {unitCountsError && !loadError && (
                 <p className="text-xs text-muted-foreground -mt-4">
@@ -181,93 +126,74 @@ export function Blocks() {
                 </p>
             )}
 
-            <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
+            <Card padding="none">
                 {isLoading ? (
-                    <div className="flex items-center justify-center py-16 text-muted-foreground text-sm">
-                        Carregando...
-                    </div>
+                    <SkeletonList label="Carregando blocos..." />
                 ) : items.length === 0 ? (
-                    <EmptyState icon={<Layers size={24} />} message="Nenhum bloco cadastrado ainda." />
+                    <EmptyState
+                        icon={<Layers size={24} />}
+                        message="Nenhum bloco cadastrado ainda."
+                        action={
+                            <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
+                                Adicionar bloco
+                            </Button>
+                        }
+                    />
                 ) : (
                     <div className="divide-y divide-border">
-                        {items.map((block) => {
-                            const isEditing = editingId === block.id;
-                            return (
-                                <div key={block.id} className="flex items-center gap-3 px-6 py-4">
-                                    {isEditing ? (
-                                        <>
-                                            <Input
-                                                aria-label={`Nome do bloco ${block.name}`}
-                                                value={editName}
-                                                onChange={(e) => setEditName(e.target.value)}
-                                                autoFocus
-                                                invalid={!editName.trim()}
-                                                className="flex-1"
-                                            />
-                                            {editError && <p className="text-xs text-destructive shrink-0">{editError}</p>}
-                                            <IconButton
-                                                variant="success"
-                                                onClick={() => handleSaveEdit(block)}
-                                                disabled={!editName.trim()}
-                                                loading={saving}
-                                                title="Salvar"
-                                                aria-label="Salvar"
-                                                icon={<Check className="size-5" />}
-                                            />
-                                            <IconButton
-                                                onClick={cancelEdit}
-                                                disabled={saving}
-                                                title="Cancelar"
-                                                aria-label="Cancelar"
-                                                icon={<X className="size-5" />}
-                                            />
-                                        </>
-                                    ) : (
-                                        <>
-                                            <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-semibold text-foreground truncate">{block.name}</p>
-                                                {unitCounts && (
-                                                    <p className="text-xs text-muted-foreground">
-                                                        {unitCountLabel(block.id)}
-                                                    </p>
-                                                )}
-                                            </div>
-                                            <IconButton
-                                                onClick={() => startEdit(block)}
-                                                title="Editar"
-                                                aria-label="Editar"
-                                                icon={<Pencil />}
-                                            />
-                                            <IconButton
-                                                variant="danger"
-                                                onClick={() => setDeleteTarget(block)}
-                                                title="Excluir"
-                                                aria-label="Excluir"
-                                                icon={<Trash2 />}
-                                            />
-                                        </>
+                        {items.map((block) => (
+                            <div key={block.id} className="flex items-center gap-3 px-4 py-4 sm:px-6">
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-semibold text-foreground truncate">{block.name}</p>
+                                    {unitCounts && (
+                                        <p className="text-xs text-muted-foreground">{unitCountLabel(block.id)}</p>
                                     )}
                                 </div>
-                            );
-                        })}
+                                <IconButton
+                                    onClick={() => setFormTarget(block)}
+                                    title="Editar"
+                                    aria-label={`Editar ${block.name}`}
+                                    icon={<Pencil />}
+                                />
+                                <IconButton
+                                    variant="danger"
+                                    onClick={() => {
+                                        setDeleteError(null);
+                                        setDeleteTarget(block);
+                                    }}
+                                    title="Excluir"
+                                    aria-label={`Excluir ${block.name}`}
+                                    icon={<Trash2 />}
+                                />
+                            </div>
+                        ))}
                     </div>
                 )}
-            </div>
+            </Card>
+
+            {activeCondoId && formTarget !== undefined && (
+                <BlockFormDrawer
+                    key={formTarget?.id ?? 'new'}
+                    condominiumId={activeCondoId}
+                    block={formTarget}
+                    onClose={() => setFormTarget(undefined)}
+                    onSaved={() => {
+                        setFormTarget(undefined);
+                        setRefreshToken((t) => t + 1);
+                    }}
+                />
+            )}
 
             <ConfirmDialog
                 open={!!deleteTarget}
-                title="Excluir bloco"
-                message={`Tem certeza que deseja excluir "${deleteTarget?.name}"? Essa ação não pode ser desfeita.`}
+                title={`Excluir ${deleteTarget?.name ?? 'bloco'}?`}
+                message="O bloco é apagado e essa ação não pode ser desfeita."
                 confirmLabel="Excluir"
                 danger
                 loading={deleting}
                 onConfirm={handleDelete}
-                onCancel={() => {
-                    setDeleteTarget(null);
-                    setDeleteError(null);
-                }}
+                onCancel={() => setDeleteTarget(null)}
             />
-            {deleteError && <p className="text-xs text-destructive text-right">{deleteError}</p>}
-        </div>
+        </PageContainer>
     );
 }

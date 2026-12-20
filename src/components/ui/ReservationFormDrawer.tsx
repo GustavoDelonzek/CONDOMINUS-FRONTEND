@@ -18,6 +18,7 @@ import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 interface ReservationFormDrawerProps {
     condominiumId: string;
@@ -331,7 +332,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                     areasError ? (
                                         <span className="text-danger">{areasError}</span>
                                     ) : areas?.length === 0 ? (
-                                        'Nenhuma área ativa. Cadastre em Áreas Comuns.'
+                                        'Nenhuma área ativa. Cadastre em Áreas comuns.'
                                     ) : undefined
                                 }
                             >
@@ -353,7 +354,12 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                             {areaId && (
                                 <FieldGroup legend="Data">
                                     {!currentAvailability ? (
-                                        <p className="text-xs text-muted-foreground">Carregando horários livres...</p>
+                                        <div role="status" className="flex flex-wrap gap-2">
+                                            <span className="sr-only">Carregando horários livres...</span>
+                                            {[0, 1, 2, 3, 4].map((i) => (
+                                                <Skeleton key={i} className="h-11 w-20" />
+                                            ))}
+                                        </div>
                                     ) : currentAvailability.error ? (
                                         <div className="flex items-center gap-3">
                                             <p className="text-xs text-destructive">{currentAvailability.error}</p>

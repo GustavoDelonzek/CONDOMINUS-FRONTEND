@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError } from '../../lib/apiErrors';
 import { isSplitView } from '../../lib/layout';
+import { useMasterDetailFocus } from '../../hooks/useMasterDetailFocus';
 import * as reservationService from '../../services/reservationService';
 import type { BackendReservation, ReservationListMeta, ReservationStatus } from '../../services/reservationService';
 import * as commonAreaService from '../../services/commonAreaService';
@@ -21,13 +22,19 @@ import { ErrorState } from '../../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { borderToneClasses, softToneClasses } from '@/components/ui/badgeVariants';
 import { Button } from '@/components/ui/Button';
-import { FormField } from '@/components/ui/FormField';
+import { FieldGroup, FormField } from '@/components/ui/FormField';
 import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
+import { Card } from '@/components/ui/Card';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SkeletonList } from '@/components/ui/Skeleton';
+import { StatCard } from '@/components/ui/StatCard';
 
 // Loaded on open: it brings react-hook-form and zod, kept out of the main bundle.
 const ReservationFormDrawer = lazyModal(() =>
@@ -267,12 +274,14 @@ export function Reservations() {
 
     // Kept apart from the page: stays open when a filter or an action takes it out of the list.
     const [selectedRes, setSelectedRes] = useState<BackendReservation | null>(null);
+    const detailFocus = useMasterDetailFocus();
     const [dayList, setDayList] = useState<{ key: string; items: BackendReservation[]; failed: boolean } | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const [actioningId, setActioningId] = useState<string | null>(null);
     const [reasonPrompt, setReasonPrompt] = useState<ReasonPrompt | null>(null);
     const [reasonText, setReasonText] = useState('');
     const [creating, setCreating] = useState(false);
+    const [approving, setApproving] = useState<BackendReservation | null>(null);
 
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
@@ -417,7 +426,8 @@ export function Reservations() {
     const items = list?.items ?? [];
     const meta = list?.meta ?? null;
     const counts = meta?.counts;
-    const totalCount = counts ? STATUS_OPTIONS.reduce((sum, s) => sum + (counts[s] ?? 0), 0) : 0;
+    // null while the first page loads: the tabs show "–", never a provisional "(0)" (§9.5).
+    const totalCount = counts ? STATUS_OPTIONS.reduce((sum, s) => sum + (counts[s] ?? 0), 0) : null;
     const isFetching = list?.key !== listKey && !loadError;
     const hasExtraFilters = !!filterStatus || !!filterCommonArea || !!filterDateFrom || !!filterDateTo;
 
@@ -474,6 +484,12 @@ export function Reservations() {
         }
     }
 
+    async function confirmApproval() {
+        if (!approving) return;
+        await handleAction(approving, 'confirmed');
+        setApproving(null);
+    }
+
     // Made by the syndic, it is already confirmed: shown under "Todos", open in the details.
     function handleCreated(reservation: BackendReservation) {
         setCreating(false);
@@ -509,7 +525,7 @@ export function Reservations() {
         (selectedRes.status === 'confirmed' || selectedRes.status === 'completed');
 
     return (
-        <div className="flex flex-col h-full bg-background overflow-hidden relative">
+        <PageContainer fill className="relative">
             {loadError && (
                 <ErrorState
                     className="mx-4 md:mx-6 mt-4"
@@ -521,111 +537,115 @@ export function Reservations() {
             <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
                 <div
                     className={`
-                    w-full lg:w-[320px] xl:w-[380px] flex flex-col bg-card border-r border-border shrink-0 z-10
+                    w-full lg:w-80 xl:w-96 flex flex-col bg-card border-r border-border shrink-0 z-sticky
                     ${selectedId ? 'hidden lg:flex' : 'flex'}
                 `}
                 >
                     <div className="p-4 md:p-6 lg:max-xl:px-4 flex flex-col h-full overflow-hidden">
-                        <div className="flex items-center justify-between gap-2 mb-6">
-                            <h1 className="text-h1 text-foreground">Reservas</h1>
-                            <div className="flex items-center gap-4 lg:max-xl:gap-2">
-                                <Button
-                                    className="lg:max-xl:gap-1 lg:max-xl:px-2"
-                                    onClick={() => setCreating(true)}
-                                    leftIcon={<Plus aria-hidden="true" />}
-                                >
-                                    Nova reserva
-                                </Button>
-                                <div className="relative" ref={filterRef}>
-                                    <IconButton
-                                        className="relative"
-                                        onClick={() => setFilterPanelOpen((v) => !v)}
-                                        title="Filtrar"
-                                        aria-label="Filtrar"
-                                        aria-expanded={filterPanelOpen}
-                                        icon={
-                                            <>
-                                                <Filter className="size-5" strokeWidth={1.75} />
-                                                {hasExtraFilters && (
-                                                    <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" />
+                        <PageHeader
+                            title="Reservas"
+                            className="flex-row items-center justify-between gap-2 mb-6 md:items-center"
+                            actions={
+                                <div className="flex items-center gap-4 lg:max-xl:gap-2">
+                                    <Button
+                                        className="lg:max-xl:gap-1 lg:max-xl:px-2"
+                                        onClick={() => setCreating(true)}
+                                        leftIcon={<Plus aria-hidden="true" />}
+                                    >
+                                        Nova reserva
+                                    </Button>
+                                    <div className="relative" ref={filterRef}>
+                                        <IconButton
+                                            className="relative"
+                                            onClick={() => setFilterPanelOpen((v) => !v)}
+                                            title="Filtrar"
+                                            aria-label="Filtrar"
+                                            aria-expanded={filterPanelOpen}
+                                            icon={
+                                                <>
+                                                    <Filter className="size-5" strokeWidth={1.75} />
+                                                    {hasExtraFilters && (
+                                                        <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" />
+                                                    )}
+                                                </>
+                                            }
+                                        />
+
+                                        {filterPanelOpen && (
+                                            <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-md p-4 z-dropdown flex flex-col gap-4">
+                                                <div className="flex items-center justify-between">
+                                                    <p className="text-overline text-muted-foreground">
+                                                        Filtros
+                                                    </p>
+                                                    <IconButton
+                                                        className="-m-3"
+                                                        onClick={() => setFilterPanelOpen(false)}
+                                                        aria-label="Fechar filtros"
+                                                        icon={<X />}
+                                                    />
+                                                </div>
+
+                                                {activeTab === 'all' && (
+                                                    <FormField label="Status">
+                                                        <Select
+                                                            value={filterStatus}
+                                                            onChange={(e) => changeFilter(setFilterStatus)(e.target.value as ReservationStatus | '')}
+                                                        >
+                                                            <option value="">Todos os status</option>
+                                                            {STATUS_OPTIONS.map((s) => (
+                                                                <option key={s} value={s}>
+                                                                    {RESERVATION_STATUS[s].label}
+                                                                </option>
+                                                            ))}
+                                                        </Select>
+                                                    </FormField>
                                                 )}
-                                            </>
-                                        }
-                                    />
 
-                                    {filterPanelOpen && (
-                                        <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
-                                            <div className="flex items-center justify-between">
-                                                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                                                    Filtros
-                                                </p>
-                                                <IconButton
-                                                    className="-m-3"
-                                                    onClick={() => setFilterPanelOpen(false)}
-                                                    aria-label="Fechar filtros"
-                                                    icon={<X />}
-                                                />
-                                            </div>
-
-                                            {activeTab === 'all' && (
-                                                <FormField label="Status">
+                                                <FormField label="Área comum">
                                                     <Select
-                                                        value={filterStatus}
-                                                        onChange={(e) => changeFilter(setFilterStatus)(e.target.value as ReservationStatus | '')}
+                                                        value={filterCommonArea}
+                                                        onChange={(e) => changeFilter(setFilterCommonArea)(e.target.value)}
                                                     >
-                                                        <option value="">Todos os status</option>
-                                                        {STATUS_OPTIONS.map((s) => (
-                                                            <option key={s} value={s}>
-                                                                {RESERVATION_STATUS[s].label}
+                                                        <option value="">Todas as áreas</option>
+                                                        {commonAreas.map((area) => (
+                                                            <option key={area.id} value={area.id}>
+                                                                {area.name}
                                                             </option>
                                                         ))}
                                                     </Select>
                                                 </FormField>
-                                            )}
 
-                                            <FormField label="Área comum">
-                                                <Select
-                                                    value={filterCommonArea}
-                                                    onChange={(e) => changeFilter(setFilterCommonArea)(e.target.value)}
-                                                >
-                                                    <option value="">Todas as áreas</option>
-                                                    {commonAreas.map((area) => (
-                                                        <option key={area.id} value={area.id}>
-                                                            {area.name}
-                                                        </option>
-                                                    ))}
-                                                </Select>
-                                            </FormField>
+                                                {/* Período: legenda dá o contexto de "De" e "Até"; um campo por linha, para a data caber no painel (FRONT #43). */}
+                                                <FieldGroup legend="Data da reserva">
+                                                    <FormField label="De">
+                                                        <Input
+                                                            type="date"
+                                                            value={filterDateFrom}
+                                                            max={filterDateTo || undefined}
+                                                            onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
+                                                        />
+                                                    </FormField>
+                                                    <FormField label="Até">
+                                                        <Input
+                                                            type="date"
+                                                            value={filterDateTo}
+                                                            min={filterDateFrom || undefined}
+                                                            onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
+                                                        />
+                                                    </FormField>
+                                                </FieldGroup>
 
-                                            <div className="grid grid-cols-2 gap-2">
-                                                <FormField label="De">
-                                                    <Input
-                                                        type="date"
-                                                        value={filterDateFrom}
-                                                        max={filterDateTo || undefined}
-                                                        onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
-                                                    />
-                                                </FormField>
-                                                <FormField label="Até">
-                                                    <Input
-                                                        type="date"
-                                                        value={filterDateTo}
-                                                        min={filterDateFrom || undefined}
-                                                        onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
-                                                    />
-                                                </FormField>
+                                                {hasExtraFilters && (
+                                                    <Button variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
+                                                        Limpar filtros
+                                                    </Button>
+                                                )}
                                             </div>
-
-                                            {hasExtraFilters && (
-                                                <Button variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
-                                                    Limpar filtros
-                                                </Button>
-                                            )}
-                                        </div>
-                                    )}
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
-                        </div>
+                            }
+                        />
 
                         <div className="mb-4">
                             <SegmentedTabs
@@ -633,7 +653,7 @@ export function Reservations() {
                                 value={activeTab}
                                 onChange={handleTabChange}
                                 options={[
-                                    { value: 'pending', label: 'Pendentes', count: counts?.pending ?? 0 },
+                                    { value: 'pending', label: 'Pendentes', count: counts ? (counts.pending ?? 0) : null },
                                     { value: 'all', label: 'Todos', count: totalCount },
                                 ]}
                             />
@@ -652,7 +672,7 @@ export function Reservations() {
                             className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar -mx-4 md:-mx-6 transition-opacity ${isFetching && list ? 'opacity-60' : ''}`}
                         >
                             {!list && !loadError ? (
-                                <p className="px-4 md:px-6 text-sm text-muted-foreground">Carregando...</p>
+                                <SkeletonList label="Carregando reservas..." />
                             ) : items.length === 0 ? (
                                 <EmptyState className="py-12" message="Nenhuma reserva encontrada." />
                             ) : (
@@ -660,22 +680,26 @@ export function Reservations() {
                                     <button
                                         key={res.id}
                                         type="button"
-                                        onClick={() => setSelectedRes(res)}
+                                        data-list-item-id={res.id}
+                                        onClick={() => {
+                                            setSelectedRes(res);
+                                            detailFocus.toDetail();
+                                        }}
                                         aria-current={selectedId === res.id ? 'true' : undefined}
                                         className={`block w-full text-left p-4 md:p-6 cursor-pointer transition-colors border-b border-border relative focus-visible:-outline-offset-2
-                                            ${selectedId === res.id ? 'bg-background border-l-[3px] border-l-brand' : 'bg-card hover:bg-accent/20 border-l-[3px] border-l-transparent'}
+                                            ${selectedId === res.id ? 'bg-background border-l-4 border-l-brand' : 'bg-card hover:bg-accent/20 border-l-4 border-l-transparent'}
                                         `}
                                     >
                                         <span className="flex justify-between items-start mb-3">
                                             <span className="flex items-center gap-1.5 flex-wrap">
-                                                <span className="text-xs font-black text-foreground">{res.protocol}</span>
+                                                <span className="text-xs font-semibold text-foreground">{res.protocol}</span>
                                                 <StatusBadge status={res.status} />
                                             </span>
                                             <span className="text-caption text-muted-foreground font-medium">
                                                 {formatDate(res.created_at)}
                                             </span>
                                         </span>
-                                        <span className="block font-bold text-sm text-foreground mb-1 leading-tight">
+                                        <span className="block font-semibold text-sm text-foreground mb-1 leading-tight">
                                             {res.common_area?.name ?? 'Área removida'}
                                         </span>
                                         <span className="text-caption text-muted-foreground mb-4 line-clamp-2 leading-relaxed">
@@ -707,10 +731,16 @@ export function Reservations() {
                     ${!selectedId ? 'hidden lg:flex' : 'flex'}
                 `}
                 >
+                    {/* Below lg the list (and its PageHeader h1) is hidden while the detail is open: the page keeps
+                        one h1 for screen readers (§1 rule 5; axe page-has-heading-one, FRONT #42). */}
+                    <h1 className="sr-only lg:hidden">Reservas</h1>
                     <Button
                         variant="ghost"
-                        className="lg:hidden absolute top-3 left-4 z-header"
-                        onClick={() => setSelectedRes(null)}
+                        className="lg:hidden absolute top-3 left-4 z-sticky"
+                        onClick={() => {
+                            detailFocus.toItem(selectedId);
+                            setSelectedRes(null);
+                        }}
                         leftIcon={<ChevronLeft aria-hidden="true" />}
                     >
                         Voltar
@@ -721,8 +751,8 @@ export function Reservations() {
                             <div className="w-full">
                                 <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row md:items-start justify-between mb-10 gap-6">
                                     <div className="min-w-0">
-                                        <span className="block font-black text-foreground text-sm mb-2">{selectedRes.protocol}</span>
-                                        <h2 className="text-h2 text-foreground mb-4">
+                                        <span className="block font-semibold text-foreground text-sm mb-2">{selectedRes.protocol}</span>
+                                        <h2 ref={detailFocus.headingRef} tabIndex={-1} className="text-h2 text-foreground mb-4">
                                             {selectedRes.common_area?.name ?? 'Área removida'}
                                         </h2>
                                         <StatusBadge status={selectedRes.status} />
@@ -743,7 +773,7 @@ export function Reservations() {
                                                 <Button
                                                     variant="success"
                                                     size="lg"
-                                                    onClick={() => handleAction(selectedRes, 'confirmed')}
+                                                    onClick={() => setApproving(selectedRes)}
                                                     disabled={actioningId === selectedRes.id}
                                                     leftIcon={<Check aria-hidden="true" />}
                                                 >
@@ -790,13 +820,13 @@ export function Reservations() {
                                 {/* Notebooks (lg to 2xl): the requester column is hidden, so its data sits under the title. */}
                                 <section
                                     aria-label={isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
-                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-xl px-6 py-4 shadow-sm"
+                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 rounded-lg border border-border bg-card px-6 py-4 shadow-xs"
                                 >
                                     <div className="min-w-0">
                                         <p className="text-overline text-muted-foreground mb-0.5">
                                             {isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
                                         </p>
-                                        <p className="font-bold text-sm text-foreground">
+                                        <p className="font-semibold text-sm text-foreground">
                                             {selectedRes.user?.full_name ??
                                                 (isBlockReservation(selectedRes) ? 'Síndico' : 'Morador')}
                                         </p>
@@ -825,7 +855,7 @@ export function Reservations() {
                                 {(selectedRes.decided_at || selectedRes.decision_reason || selectedRes.canceled_at || selectedRes.cancel_reason) && (
                                     <div className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {(selectedRes.decided_at || selectedRes.decision_reason) && (
-                                            <div className="p-4 bg-accent/30 rounded-xl border border-border/50">
+                                            <div className="p-4 bg-accent/30 rounded-lg border border-border/50">
                                                 <p className="text-overline text-muted-foreground mb-1">
                                                     {isBlockReservation(selectedRes)
                                                         ? 'Bloqueio'
@@ -844,7 +874,7 @@ export function Reservations() {
                                             </div>
                                         )}
                                         {(selectedRes.canceled_at || selectedRes.cancel_reason) && (
-                                            <div className="p-4 bg-accent/30 rounded-xl border border-border/50">
+                                            <div className="p-4 bg-accent/30 rounded-lg border border-border/50">
                                                 <p className="text-overline text-muted-foreground mb-1">
                                                     Cancelamento
                                                     {selectedRes.canceled_at ? ` em ${formatDateTime(selectedRes.canceled_at)}` : ''}
@@ -857,90 +887,72 @@ export function Reservations() {
                                     </div>
                                 )}
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:max-xl:grid-cols-1 gap-6 mb-8">
-                                    <div className="bg-background border-2 border-slate-100 rounded-xl p-6 flex items-center gap-5 shadow-sm">
-                                        <div className="w-12 h-12 rounded-full bg-brand/5 text-brand flex items-center justify-center shrink-0">
-                                            <CalendarIcon size={24} strokeWidth={1.5} />
-                                        </div>
-                                        <div>
-                                            <p className="text-overline text-muted-foreground mb-1">
-                                                Data
-                                            </p>
-                                            <p className="text-base font-bold text-foreground">
-                                                {formatDate(selectedRes.start_time)}
-                                                {spansDays(selectedRes.start_time, selectedRes.end_time)
-                                                    ? ` até ${formatDate(selectedRes.end_time)}`
-                                                    : ''}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <div className="bg-background border-2 border-slate-100 rounded-xl p-6 flex items-center gap-5 shadow-sm">
-                                        <div className="w-12 h-12 rounded-full bg-brand/5 text-brand flex items-center justify-center shrink-0">
-                                            <Clock size={24} strokeWidth={1.5} />
-                                        </div>
-                                        <div>
-                                            <p className="text-overline text-muted-foreground mb-1">
-                                                Horário
-                                            </p>
-                                            <p className="text-base font-bold text-foreground">
-                                                {formatTimeRange(selectedRes.start_time, selectedRes.end_time)}
-                                            </p>
-                                        </div>
-                                    </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                                    <StatCard
+                                        size="sm"
+                                        icon={<CalendarIcon strokeWidth={1.75} />}
+                                        label="Data"
+                                        value={`${formatDate(selectedRes.start_time)}${
+                                            spansDays(selectedRes.start_time, selectedRes.end_time)
+                                                ? ` até ${formatDate(selectedRes.end_time)}`
+                                                : ''
+                                        }`}
+                                    />
+                                    <StatCard
+                                        size="sm"
+                                        icon={<Clock strokeWidth={1.75} />}
+                                        label="Horário"
+                                        value={formatTimeRange(selectedRes.start_time, selectedRes.end_time)}
+                                    />
                                 </div>
 
-                                <div className="flex flex-wrap gap-4 mb-12">
-                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-xl p-6 text-center border border-slate-100">
-                                        <Users size={18} className="text-brand mx-auto mb-2" />
-                                        <p className="text-overline text-muted-foreground mb-1">
-                                            Capacidade
-                                        </p>
-                                        <p className="text-xl font-bold text-foreground">
-                                            {selectedRes.common_area?.capacity
-                                                ? `${selectedRes.common_area.capacity} Pessoas`
-                                                : '—'}
-                                        </p>
-                                    </div>
-                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-xl p-6 text-center border border-slate-100">
-                                        <Tag size={18} className="text-brand mx-auto mb-2" />
-                                        <p className="text-overline text-muted-foreground mb-1">
-                                            Taxa de Uso
-                                        </p>
-                                        <p className="text-xl font-bold text-foreground">
-                                            {selectedRes.common_area?.booking_rules?.fee
+                                <div className="grid grid-cols-1 sm:grid-cols-3 lg:max-xl:grid-cols-2 gap-4 mb-8">
+                                    <StatCard
+                                        size="sm"
+                                        icon={<Users strokeWidth={1.75} />}
+                                        label="Capacidade"
+                                        value={
+                                            selectedRes.common_area?.capacity
+                                                ? `${selectedRes.common_area.capacity} pessoas`
+                                                : '—'
+                                        }
+                                    />
+                                    <StatCard
+                                        size="sm"
+                                        icon={<Tag strokeWidth={1.75} />}
+                                        label="Taxa de uso"
+                                        value={
+                                            selectedRes.common_area?.booking_rules?.fee
                                                 ? `R$ ${selectedRes.common_area.booking_rules.fee.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
-                                                : 'Gratuito'}
-                                        </p>
-                                    </div>
-                                    <div className="flex-1 min-w-[160px] bg-accent/30 rounded-xl p-6 text-center border border-slate-100">
-                                        <ShieldCheck size={18} className="text-brand mx-auto mb-2" />
-                                        <p className="text-overline text-muted-foreground mb-1">
-                                            Aprovação
-                                        </p>
-                                        <p className="text-xl font-bold text-foreground">
-                                            {selectedRes.common_area?.booking_rules?.requires_approval ? 'Manual' : 'Automática'}
-                                        </p>
-                                    </div>
+                                                : 'Gratuito'
+                                        }
+                                    />
+                                    <StatCard
+                                        size="sm"
+                                        icon={<ShieldCheck strokeWidth={1.75} />}
+                                        label="Aprovação"
+                                        value={selectedRes.common_area?.booking_rules?.requires_approval ? 'Manual' : 'Automática'}
+                                    />
                                 </div>
 
                                 {timelineRange && day && (
-                                    <div className="mb-12 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
+                                    <Card as="section" className="mb-8">
                                         <h3 className="text-overline text-muted-foreground mb-6">
-                                            Disponibilidade do Dia ({formatDate(selectedRes.start_time)})
+                                            Disponibilidade do dia ({formatDate(selectedRes.start_time)})
                                         </h3>
                                         {dayFailed && (
                                             <p className="text-xs text-destructive -mt-3 mb-4">
                                                 Não foi possível carregar as outras reservas do dia; a barra mostra só esta.
                                             </p>
                                         )}
-                                        <div className="relative w-full h-12 bg-accent/40 rounded-xl overflow-hidden">
+                                        <div className="relative w-full h-12 bg-accent/40 rounded-lg overflow-hidden">
                                             {dayReservations.map((res) => (
                                                 <div
                                                     key={res.id}
                                                     title={`${res.unit ? `${unitLabel(res.unit, unitBlocks)} · ` : ''}${formatPeriod(res.start_time, res.end_time)} · ${RESERVATION_STATUS[res.status].label}`}
                                                     style={timelineBlockStyle(res, day, timelineRange)}
                                                     className={`absolute top-0.5 bottom-0.5 rounded-md border flex items-center justify-center px-1 transition-all
-                                                        ${res.id === selectedRes.id ? `${SELECTED_BAR_COLORS} z-10` : availabilityBarClasses(res.status)}
+                                                        ${res.id === selectedRes.id ? `${SELECTED_BAR_COLORS} z-sticky` : availabilityBarClasses(res.status)}
                                                     `}
                                                 >
                                                     <span className="text-caption font-medium truncate">
@@ -960,7 +972,7 @@ export function Reservations() {
                                                 <span
                                                     key={`label-${minute}`}
                                                     className={`absolute -translate-x-1/2 text-caption font-medium whitespace-nowrap ${
-                                                        isSelected ? 'text-brand font-bold' : 'text-muted-foreground'
+                                                        isSelected ? 'text-brand font-semibold' : 'text-muted-foreground'
                                                     }`}
                                                     style={{ left: `${tickPercent(minute, timelineRange)}%` }}
                                                 >
@@ -968,15 +980,15 @@ export function Reservations() {
                                                 </span>
                                             ))}
                                         </div>
-                                    </div>
+                                    </Card>
                                 )}
 
                                 {selectedRes.notes && (
-                                    <div className="mb-12">
+                                    <div className="mb-8">
                                         <h3 className="text-overline text-muted-foreground mb-3">
                                             Observações
                                         </h3>
-                                        <div className="p-4 bg-accent/30 rounded-xl italic text-sm text-foreground leading-relaxed border border-border/50">
+                                        <div className="p-4 bg-accent/30 rounded-lg italic text-sm text-foreground leading-relaxed border border-border/50">
                                             {selectedRes.notes}
                                         </div>
                                     </div>
@@ -989,12 +1001,13 @@ export function Reservations() {
                                         </h3>
                                         <div className="space-y-4">
                                             {otherSameDay.map((other) => (
-                                                <div
+                                                <Card
                                                     key={other.id}
-                                                    className="flex justify-between items-center p-5 border-2 border-slate-100 rounded-xl bg-background shadow-sm"
+                                                    padding="sm"
+                                                    className="flex justify-between items-center gap-3"
                                                 >
                                                     <div>
-                                                        <h4 className="font-bold text-base text-foreground mb-1.5">
+                                                        <h4 className="text-h3 text-foreground mb-1">
                                                             {spansDays(other.start_time, other.end_time)
                                                                 ? formatPeriod(other.start_time, other.end_time)
                                                                 : formatTimeRange(other.start_time, other.end_time)}
@@ -1004,7 +1017,7 @@ export function Reservations() {
                                                         </p>
                                                     </div>
                                                     <StatusBadge status={other.status} />
-                                                </div>
+                                                </Card>
                                             ))}
                                         </div>
                                     </>
@@ -1022,14 +1035,14 @@ export function Reservations() {
                 </div>
 
                 {selectedRes && (
-                    <div className="w-[300px] bg-card p-6 shrink-0 overflow-y-auto custom-scrollbar hidden 2xl:block border-l border-border">
+                    <div className="w-72 bg-card p-6 shrink-0 overflow-y-auto custom-scrollbar hidden 2xl:block border-l border-border">
                         <div className="space-y-6">
                             <h3 className="text-overline text-muted-foreground mb-6">
                                 {isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
                             </h3>
 
                             <div className="flex items-center gap-3 mb-6">
-                                <div className="w-12 h-12 rounded-full bg-brand/10 text-brand flex items-center justify-center font-bold text-base shrink-0">
+                                <div className="w-12 h-12 rounded-full bg-brand/10 text-brand flex items-center justify-center font-semibold text-base shrink-0">
                                     {(selectedRes.user?.full_name ?? '??')
                                         .split(' ')
                                         .slice(0, 2)
@@ -1037,7 +1050,7 @@ export function Reservations() {
                                         .join('')}
                                 </div>
                                 <div>
-                                    <p className="font-bold text-sm text-foreground leading-tight mb-1">
+                                    <p className="font-semibold text-sm text-foreground leading-tight mb-1">
                                         {selectedRes.user?.full_name ??
                                             (isBlockReservation(selectedRes) ? 'Síndico' : 'Morador')}
                                     </p>
@@ -1135,6 +1148,20 @@ export function Reservations() {
                     </DialogContent>
                 </Dialog>
             )}
-        </div>
+
+            <ConfirmDialog
+                open={approving !== null}
+                title={`Aprovar a reserva ${approving?.protocol ?? ''}?`}
+                message={
+                    approving
+                        ? `${approving.common_area?.name ?? 'Área removida'}, ${formatPeriod(approving.start_time, approving.end_time)}. O morador é avisado pelo WhatsApp.`
+                        : ''
+                }
+                confirmLabel="Aprovar"
+                loading={approving !== null && actioningId === approving.id}
+                onConfirm={confirmApproval}
+                onCancel={() => setApproving(null)}
+            />
+        </PageContainer>
     );
 }

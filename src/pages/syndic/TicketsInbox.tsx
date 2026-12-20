@@ -22,6 +22,7 @@ import { useCondo } from '../../contexts/CondoContext';
 import { usePendingCounts } from '../../contexts/DashboardSummaryContext';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { isSplitView } from '../../lib/layout';
+import { useMasterDetailFocus } from '../../hooks/useMasterDetailFocus';
 import { UNANSWERED_FILTER_PARAM, UNANSWERED_FILTER_VALUE } from '../../lib/inboxLinks';
 import * as occurrenceService from '../../services/occurrenceService';
 import { findResidentPhone } from '../../services/residentService';
@@ -51,13 +52,18 @@ import { Badge } from '@/components/ui/Badge';
 import { softToneClasses } from '@/components/ui/badgeVariants';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { FormField } from '@/components/ui/FormField';
+import { FieldGroup, FormField } from '@/components/ui/FormField';
 import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
+import { Card } from '@/components/ui/Card';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SkeletonList } from '@/components/ui/Skeleton';
+import { StatCard } from '@/components/ui/StatCard';
 
 const PER_PAGE = 20;
 
@@ -111,20 +117,6 @@ function PriorityBadge({ priority }: { priority: OccurrencePriority }) {
             <span className="sr-only">Prioridade </span>
             {info.label}
         </Badge>
-    );
-}
-
-function InfoCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-    return (
-        <div className="bg-background border-2 border-slate-100 rounded-xl p-6 flex items-center gap-5 shadow-sm">
-            <div className="w-12 h-12 rounded-full bg-brand/5 text-brand flex items-center justify-center shrink-0">
-                {icon}
-            </div>
-            <div>
-                <p className="text-overline text-muted-foreground mb-1">{label}</p>
-                <p className="text-base font-bold text-foreground">{value}</p>
-            </div>
-        </div>
     );
 }
 
@@ -221,7 +213,7 @@ function TimelineItem({
                 className={`flex-1 min-w-0 ${isInternal ? 'bg-warning-soft border border-warning-accent/40 rounded-lg px-3 py-2' : ''}`}
             >
                 <div className="flex justify-between items-start gap-4">
-                    <h4 className="font-bold text-sm text-foreground flex items-center gap-1.5">
+                    <h4 className="font-semibold text-sm text-foreground flex items-center gap-1.5">
                         {isInternal && <Lock size={12} className="text-warning-soft-foreground shrink-0" aria-hidden="true" />}
                         {title}
                     </h4>
@@ -362,6 +354,7 @@ export function TicketsInbox() {
     // The selected occurrence is kept apart from the page: it stays open when a
     // filter or a status change takes it out of the current list.
     const [selected, setSelected] = useState<BackendOccurrence | null>(null);
+    const detailFocus = useMasterDetailFocus();
 
     const [events, setEvents] = useState<{ key: string; items: OccurrenceEvent[] } | null>(null);
     const [eventsError, setEventsError] = useState<{ key: string; message: string } | null>(null);
@@ -516,7 +509,8 @@ export function TicketsInbox() {
     const meta = list?.meta ?? null;
     const isFetching = list?.key !== listKey && !loadError;
     const counts = meta?.counts;
-    const totalCount = counts ? STATUS_OPTIONS.reduce((sum, s) => sum + (counts[s] ?? 0), 0) : 0;
+    // null while the first page loads: the tabs show "–", never a provisional "(0)" (§9.5).
+    const totalCount = counts ? STATUS_OPTIONS.reduce((sum, s) => sum + (counts[s] ?? 0), 0) : null;
     const hasExtraFilters =
         !!filterStatus || !!filterPriority || !!filterCategory || !!filterDateFrom || !!filterDateTo;
 
@@ -687,127 +681,131 @@ export function TicketsInbox() {
     }
 
     return (
-        <div className="flex flex-col lg:flex-row h-full bg-background overflow-hidden relative">
+        <PageContainer fill className="relative lg:flex-row">
             <div
                 className={`
-        w-full lg:w-[320px] xl:w-[380px] flex flex-col bg-card border-r border-border shrink-0 z-10
+        w-full lg:w-80 xl:w-96 flex flex-col bg-card border-r border-border shrink-0 z-sticky
         ${selectedId ? 'hidden lg:flex' : 'flex'}
       `}
             >
                 <div className="p-4 md:p-6 border-b border-border">
-                    <div className="flex items-center justify-between mb-6">
-                        <h1 className="text-h1 text-foreground">Ocorrências</h1>
-                        <div className="relative" ref={filterRef}>
-                            <IconButton
-                                className="relative"
-                                onClick={() => setFilterPanelOpen((v) => !v)}
-                                title="Filtrar"
-                                aria-label="Filtrar"
-                                aria-expanded={filterPanelOpen}
-                                icon={
-                                    <>
-                                        <Filter className="size-5" strokeWidth={1.75} />
-                                        {hasExtraFilters && (
-                                            <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" />
+                    <PageHeader
+                        title="Ocorrências"
+                        className="flex-row items-center justify-between mb-6 md:items-center"
+                        actions={
+                            <div className="relative" ref={filterRef}>
+                                <IconButton
+                                    className="relative"
+                                    onClick={() => setFilterPanelOpen((v) => !v)}
+                                    title="Filtrar"
+                                    aria-label="Filtrar"
+                                    aria-expanded={filterPanelOpen}
+                                    icon={
+                                        <>
+                                            <Filter className="size-5" strokeWidth={1.75} />
+                                            {hasExtraFilters && (
+                                                <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" />
+                                            )}
+                                        </>
+                                    }
+                                />
+
+                                {filterPanelOpen && (
+                                    <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-md p-4 z-dropdown flex flex-col gap-4">
+                                        <div className="flex items-center justify-between">
+                                            <p className="text-overline text-muted-foreground">Filtros</p>
+                                            <IconButton
+                                                className="-m-3"
+                                                onClick={() => setFilterPanelOpen(false)}
+                                                aria-label="Fechar filtros"
+                                                icon={<X />}
+                                            />
+                                        </div>
+
+                                        {activeTab === 'all' && (
+                                            <FormField label="Status">
+                                                <Select
+                                                    value={filterStatus}
+                                                    onChange={(e) => changeFilter(setFilterStatus)(e.target.value as OccurrenceStatus | '')}
+                                                >
+                                                    <option value="">Todos os status</option>
+                                                    {STATUS_OPTIONS.map((s) => (
+                                                        <option key={s} value={s}>
+                                                            {OCCURRENCE_STATUS[s].label}
+                                                        </option>
+                                                    ))}
+                                                </Select>
+                                            </FormField>
                                         )}
-                                    </>
-                                }
-                            />
 
-                            {filterPanelOpen && (
-                                <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
-                                    <div className="flex items-center justify-between">
-                                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Filtros</p>
-                                        <IconButton
-                                            className="-m-3"
-                                            onClick={() => setFilterPanelOpen(false)}
-                                            aria-label="Fechar filtros"
-                                            icon={<X />}
-                                        />
-                                    </div>
-
-                                    {activeTab === 'all' && (
-                                        <FormField label="Status">
+                                        <FormField label="Categoria">
                                             <Select
-                                                value={filterStatus}
-                                                onChange={(e) => changeFilter(setFilterStatus)(e.target.value as OccurrenceStatus | '')}
+                                                value={filterCategory}
+                                                onChange={(e) => changeFilter(setFilterCategory)(e.target.value as OccurrenceCategory | '')}
                                             >
-                                                <option value="">Todos os status</option>
-                                                {STATUS_OPTIONS.map((s) => (
-                                                    <option key={s} value={s}>
-                                                        {OCCURRENCE_STATUS[s].label}
+                                                <option value="">Todas as categorias</option>
+                                                {CATEGORY_OPTIONS.map((c) => (
+                                                    <option key={c} value={c}>
+                                                        {CATEGORY_LABELS[c]}
                                                     </option>
                                                 ))}
                                             </Select>
                                         </FormField>
-                                    )}
 
-                                    <FormField label="Categoria">
-                                        <Select
-                                            value={filterCategory}
-                                            onChange={(e) => changeFilter(setFilterCategory)(e.target.value as OccurrenceCategory | '')}
-                                        >
-                                            <option value="">Todas as categorias</option>
-                                            {CATEGORY_OPTIONS.map((c) => (
-                                                <option key={c} value={c}>
-                                                    {CATEGORY_LABELS[c]}
-                                                </option>
-                                            ))}
-                                        </Select>
-                                    </FormField>
-
-                                    <FormField label="Prioridade">
-                                        <Select
-                                            value={filterPriority}
-                                            onChange={(e) => changeFilter(setFilterPriority)(e.target.value as OccurrencePriority | '')}
-                                        >
-                                            <option value="">Todas as prioridades</option>
-                                            {PRIORITY_OPTIONS.map((p) => (
-                                                <option key={p} value={p}>
-                                                    {OCCURRENCE_PRIORITY[p].label}
-                                                </option>
-                                            ))}
-                                        </Select>
-                                    </FormField>
-
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <FormField label="De">
-                                            <Input
-                                                type="date"
-                                                value={filterDateFrom}
-                                                max={filterDateTo || undefined}
-                                                onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
-                                            />
+                                        <FormField label="Prioridade">
+                                            <Select
+                                                value={filterPriority}
+                                                onChange={(e) => changeFilter(setFilterPriority)(e.target.value as OccurrencePriority | '')}
+                                            >
+                                                <option value="">Todas as prioridades</option>
+                                                {PRIORITY_OPTIONS.map((p) => (
+                                                    <option key={p} value={p}>
+                                                        {OCCURRENCE_PRIORITY[p].label}
+                                                    </option>
+                                                ))}
+                                            </Select>
                                         </FormField>
-                                        <FormField label="Até">
-                                            <Input
-                                                type="date"
-                                                value={filterDateTo}
-                                                min={filterDateFrom || undefined}
-                                                onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
-                                            />
+
+                                        {/* Período: legenda dá o contexto de "De" e "Até"; um campo por linha, para a data caber no painel (FRONT #43). */}
+                                        <FieldGroup legend="Data de abertura">
+                                            <FormField label="De">
+                                                <Input
+                                                    type="date"
+                                                    value={filterDateFrom}
+                                                    max={filterDateTo || undefined}
+                                                    onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
+                                                />
+                                            </FormField>
+                                            <FormField label="Até">
+                                                <Input
+                                                    type="date"
+                                                    value={filterDateTo}
+                                                    min={filterDateFrom || undefined}
+                                                    onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
+                                                />
+                                            </FormField>
+                                        </FieldGroup>
+
+                                        <FormField label="Ordenar">
+                                            <Select
+                                                value={sort}
+                                                onChange={(e) => changeFilter(setSort)(e.target.value as OccurrenceSort)}
+                                            >
+                                                <option value="oldest">Mais antigas primeiro</option>
+                                                <option value="newest">Mais recentes primeiro</option>
+                                            </Select>
                                         </FormField>
+
+                                        {hasExtraFilters && (
+                                            <Button variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
+                                                Limpar filtros
+                                            </Button>
+                                        )}
                                     </div>
-
-                                    <FormField label="Ordenar">
-                                        <Select
-                                            value={sort}
-                                            onChange={(e) => changeFilter(setSort)(e.target.value as OccurrenceSort)}
-                                        >
-                                            <option value="oldest">Mais antigas primeiro</option>
-                                            <option value="newest">Mais recentes primeiro</option>
-                                        </Select>
-                                    </FormField>
-
-                                    {hasExtraFilters && (
-                                        <Button variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
-                                            Limpar filtros
-                                        </Button>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    </div>
+                                )}
+                            </div>
+                        }
+                    />
 
                     <div className="mb-4">
                         <SegmentedTabs
@@ -815,10 +813,10 @@ export function TicketsInbox() {
                             value={activeTab}
                             onChange={handleTabChange}
                             options={[
-                                { value: 'open', label: 'Abertas', count: counts?.open ?? 0 },
-                                { value: 'in_progress', label: 'Andamento', count: counts?.in_progress ?? 0 },
-                                { value: 'resolved', label: 'Resolvidas', count: counts?.resolved ?? 0 },
-                                { value: 'closed', label: 'Encerradas', count: counts?.closed ?? 0 },
+                                { value: 'open', label: 'Abertas', count: counts ? (counts.open ?? 0) : null },
+                                { value: 'in_progress', label: 'Andamento', count: counts ? (counts.in_progress ?? 0) : null },
+                                { value: 'resolved', label: 'Resolvidas', count: counts ? (counts.resolved ?? 0) : null },
+                                { value: 'closed', label: 'Encerradas', count: counts ? (counts.closed ?? 0) : null },
                                 { value: 'all', label: 'Todas', count: totalCount },
                             ]}
                         />
@@ -828,14 +826,22 @@ export function TicketsInbox() {
                                 onClick={toggleUnanswered}
                                 aria-pressed={onlyUnanswered}
                                 title="Abertas que ainda não receberam resposta: o mesmo número do menu"
-                                className={`mt-2 inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                                className={`mt-2 inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
                                     onlyUnanswered
                                         ? 'bg-brand/10 border-brand/30 text-brand'
                                         : 'bg-card border-border text-muted-foreground hover:text-foreground'
                                 }`}
                             >
                                 <MessageSquare size={14} aria-hidden="true" />
-                                Sem resposta ({pendingCounts?.occurrences ?? 0})
+                                Sem resposta{' '}
+                                {pendingCounts ? (
+                                    `(${pendingCounts.occurrences})`
+                                ) : (
+                                    <>
+                                        <span aria-hidden="true">(–)</span>
+                                        <span className="sr-only">(carregando)</span>
+                                    </>
+                                )}
                             </button>
                         )}
                     </div>
@@ -858,7 +864,7 @@ export function TicketsInbox() {
                         />
                     )}
                     {loadError && !list ? null : !list ? (
-                        <p className="p-4 md:p-6 text-sm text-muted-foreground">Carregando...</p>
+                        <SkeletonList label="Carregando ocorrências..." />
                     ) : items.length === 0 ? (
                         <EmptyState
                             className="py-12"
@@ -875,7 +881,11 @@ export function TicketsInbox() {
                                 <button
                                     key={occ.id}
                                     type="button"
-                                    onClick={() => setSelected(occ)}
+                                    data-list-item-id={occ.id}
+                                    onClick={() => {
+                                        setSelected(occ);
+                                        detailFocus.toDetail();
+                                    }}
                                     aria-current={selectedId === occ.id ? 'true' : undefined}
                                     className={`block w-full text-left p-4 md:p-5 border-b border-border cursor-pointer transition-colors relative focus-visible:-outline-offset-2
                 ${selectedId === occ.id ? 'bg-brand/5 border-l-4 border-l-brand' : 'hover:bg-accent/50 border-l-4 border-l-transparent'}
@@ -883,7 +893,7 @@ export function TicketsInbox() {
                                 >
                                     <span className="flex justify-between items-start mb-2">
                                         <span className="flex items-center gap-1.5 flex-wrap">
-                                            <span className="text-xs font-black text-foreground">{occ.protocol}</span>
+                                            <span className="text-xs font-semibold text-foreground">{occ.protocol}</span>
                                             <StatusBadge status={occ.status} />
                                             <PriorityBadge priority={occ.priority} />
                                         </span>
@@ -904,7 +914,7 @@ export function TicketsInbox() {
                                             {formatAge(occ.created_at, now)}
                                         </span>
                                     </span>
-                                    <span className="font-bold text-sm text-foreground mb-1 leading-tight line-clamp-2">
+                                    <span className="font-semibold text-sm text-foreground mb-1 leading-tight line-clamp-2">
                                         {occurrenceHeading(occ)}
                                     </span>
 
@@ -931,10 +941,16 @@ export function TicketsInbox() {
         ${!selectedId ? 'hidden lg:flex' : 'flex'}
       `}
             >
+                {/* Below lg the list (and its PageHeader h1) is hidden while the detail is open: the page keeps
+                    one h1 for screen readers (§1 rule 5; axe page-has-heading-one, FRONT #42). */}
+                <h1 className="sr-only lg:hidden">Ocorrências</h1>
                 <Button
                     variant="ghost"
-                    className="lg:hidden absolute top-3 left-4 z-header"
-                    onClick={() => setSelected(null)}
+                    className="lg:hidden absolute top-3 left-4 z-sticky"
+                    onClick={() => {
+                        detailFocus.toItem(selectedId);
+                        setSelected(null);
+                    }}
                     leftIcon={<ChevronLeft aria-hidden="true" />}
                 >
                     Voltar
@@ -947,17 +963,17 @@ export function TicketsInbox() {
                                 <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row md:items-start justify-between mb-8 gap-4">
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-3 mb-3 flex-wrap">
-                                            <span className="font-black text-foreground text-sm">{selected.protocol}</span>
+                                            <span className="font-semibold text-foreground text-sm">{selected.protocol}</span>
                                             <StatusBadge status={selected.status} />
                                             <PriorityBadge priority={selected.priority} />
                                         </div>
-                                        <h2 className="text-h2 text-foreground mb-2">
+                                        <h2 ref={detailFocus.headingRef} tabIndex={-1} className="text-h2 text-foreground mb-2">
                                             {occurrenceHeading(selected)}
                                         </h2>
                                         <span
                                             className={`flex items-center gap-1 text-xs ${isOverdue(selected, now) ? 'text-danger-soft-foreground font-semibold' : 'text-muted-foreground'}`}
                                         >
-                                            <Clock size={12} /> Registrada em {formatDateTime(selected.created_at)} (
+                                            <Clock size={12} aria-hidden="true" /> Registrada em {formatDateTime(selected.created_at)} (
                                             {formatAge(selected.created_at, now)})
                                             {isOverdue(selected, now) && ' · sem resposta'}
                                         </span>
@@ -981,11 +997,11 @@ export function TicketsInbox() {
                                 {/* Notebooks (lg to 2xl): the requester column is hidden, so its data sits under the title. */}
                                 <section
                                     aria-label="Solicitante e prazos"
-                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-xl px-6 py-4 shadow-sm"
+                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 rounded-lg border border-border bg-card px-6 py-4"
                                 >
                                     <div className="min-w-0">
                                         <p className="text-overline text-muted-foreground mb-0.5">Solicitante</p>
-                                        <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
+                                        <p className="font-semibold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                         {(selected.unit || !selected.unit_id) && (
                                             <Badge tone="brand" className="mt-1">
                                                 {unitLabel(selected)}
@@ -1035,21 +1051,33 @@ export function TicketsInbox() {
                                     </div>
                                 </section>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                                    <InfoCard icon={<Tag size={22} strokeWidth={1.5} />} label="Categoria" value={selected.category_label} />
-                                    <InfoCard icon={<MapPin size={22} strokeWidth={1.5} />} label={selected.unit_id ? 'Unidade' : 'Origem'} value={unitLabel(selected)} />
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                                    <StatCard
+                                        size="sm"
+                                        flat
+                                        icon={<Tag strokeWidth={1.75} />}
+                                        label="Categoria"
+                                        value={selected.category_label}
+                                    />
+                                    <StatCard
+                                        size="sm"
+                                        flat
+                                        icon={<MapPin strokeWidth={1.75} />}
+                                        label={selected.unit_id ? 'Unidade' : 'Origem'}
+                                        value={unitLabel(selected)}
+                                    />
                                 </div>
 
-                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
+                                <Card as="section" flat className="mb-8">
                                     <h3 className="text-overline text-muted-foreground mb-3">
-                                        Detalhes da Ocorrência
+                                        Detalhes da ocorrência
                                     </h3>
                                     <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
                                         {selected.description ?? 'Sem descrição.'}
                                     </p>
-                                </section>
+                                </Card>
 
-                                <section aria-label="Responder" className="mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
+                                <Card as="section" flat aria-label="Responder" className="mb-8">
                                     <div role="group" aria-label="Tipo de mensagem" className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
                                         <button
                                             type="button"
@@ -1057,7 +1085,7 @@ export function TicketsInbox() {
                                             disabled={isClosed}
                                             aria-pressed={effectiveMode === 'public_reply'}
                                             title={isClosed ? 'Ocorrência encerrada: não aceita novas respostas' : undefined}
-                                            className={`min-h-11 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                            className={`min-h-11 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                                                 effectiveMode === 'public_reply' ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
                                             }`}
                                         >
@@ -1067,7 +1095,7 @@ export function TicketsInbox() {
                                             type="button"
                                             onClick={() => setComposerMode('internal_note')}
                                             aria-pressed={effectiveMode === 'internal_note'}
-                                            className={`min-h-11 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                            className={`min-h-11 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                                                 effectiveMode === 'internal_note' ? 'bg-card text-warning-soft-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                                             }`}
                                         >
@@ -1116,12 +1144,12 @@ export function TicketsInbox() {
                                     </div>
 
                                     {sendError && <p className="text-xs text-destructive mt-2">{sendError}</p>}
-                                </section>
+                                </Card>
 
                                 {/* The requester column is only on wide screens: here the contact stays reachable. */}
-                                <section className="lg:hidden mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm space-y-3">
+                                <Card as="section" flat className="lg:hidden mb-8 space-y-3">
                                     <h3 className="text-overline text-muted-foreground">Solicitante</h3>
-                                    <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
+                                    <p className="font-semibold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                     {(selected.unit || !selected.unit_id) && (
                                         <Badge tone="brand">
                                             {unitLabel(selected)}
@@ -1136,12 +1164,12 @@ export function TicketsInbox() {
                                             onHide={() => setPhoneReveal(null)}
                                         />
                                     )}
-                                </section>
+                                </Card>
 
                                 {selected.occurrence_media.length > 0 && activeCondoId && (
-                                    <section className="mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
+                                    <Card as="section" flat className="mb-8">
                                         <h3 className="text-overline text-muted-foreground mb-4">
-                                            Evidências Anexadas
+                                            Evidências anexadas
                                         </h3>
                                         {/* Keyed by occurrence: switching drops the previous files and their object URLs. */}
                                         <OccurrenceMediaGallery
@@ -1151,10 +1179,10 @@ export function TicketsInbox() {
                                             protocol={selected.protocol}
                                             media={selected.occurrence_media}
                                         />
-                                    </section>
+                                    </Card>
                                 )}
 
-                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-xl p-6 shadow-sm">
+                                <Card as="section" flat className="mb-8">
                                     <div className="flex items-center justify-between mb-6">
                                         <h3 className="text-overline text-muted-foreground">
                                             Histórico
@@ -1170,7 +1198,7 @@ export function TicketsInbox() {
                                     {timelineError ? (
                                         <p className="text-xs text-destructive">{timelineError}</p>
                                     ) : !timeline ? (
-                                        <p className="text-xs text-muted-foreground">Carregando histórico...</p>
+                                        <SkeletonList rows={3} divided={false} label="Carregando histórico..." className="-mx-4 md:-mx-6" />
                                     ) : timeline.length === 0 ? (
                                         <p className="text-xs text-muted-foreground italic">Sem eventos registrados.</p>
                                     ) : (
@@ -1180,13 +1208,13 @@ export function TicketsInbox() {
                                             ))}
                                         </ol>
                                     )}
-                                </section>
+                                </Card>
 
                             </>
                         ) : (
                             <div className="h-full flex flex-col items-center justify-center text-center p-12 opacity-50">
                                 <FileText size={48} className="mb-4 text-muted-foreground" />
-                                <h2 className="text-h2">Selecione uma Ocorrência</h2>
+                                <h2 className="text-h2">Selecione uma ocorrência</h2>
                                 <p className="text-sm">Escolha uma ocorrência na lista para visualizar os detalhes.</p>
                             </div>
                         )}
@@ -1195,7 +1223,7 @@ export function TicketsInbox() {
             </div>
 
             {selected && (
-                <div className="w-[300px] bg-card border-l border-border p-6 shrink-0 overflow-y-auto custom-scrollbar hidden 2xl:block">
+                <div className="w-72 bg-card border-l border-border p-6 shrink-0 overflow-y-auto custom-scrollbar hidden 2xl:block">
                     <div className="space-y-6">
                         <h3 className="text-overline text-muted-foreground mb-2">Solicitante</h3>
 
@@ -1206,7 +1234,7 @@ export function TicketsInbox() {
                                 size="md"
                             />
                             <div>
-                                <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
+                                <p className="font-semibold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                 {(selected.unit || !selected.unit_id) && (
                                     <Badge tone="brand" className="mt-1">
                                         {unitLabel(selected)}
@@ -1394,6 +1422,6 @@ export function TicketsInbox() {
                     </SheetFooter>
                 </SheetContent>
             </Sheet>
-        </div>
+        </PageContainer>
     );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, MapPin, Users, Clock } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
@@ -13,7 +13,11 @@ import { ErrorState } from '../../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
-import { Input } from '@/components/ui/Input';
+import { AddCommonAreaDrawer } from '@/components/ui/AddCommonAreaDrawer';
+import { Card } from '@/components/ui/Card';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SkeletonList } from '@/components/ui/Skeleton';
 
 /** One item per rule, shown as chips: they wrap instead of making a paragraph on the phone (FRONT #43). */
 function rulesSummary(rules: BookingRules | null): string[] {
@@ -39,10 +43,7 @@ export function CommonAreas() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [refreshToken, setRefreshToken] = useState(0);
 
-    const [newName, setNewName] = useState('');
-    const [creating, setCreating] = useState(false);
-    const [createError, setCreateError] = useState<string | null>(null);
-
+    const [createOpen, setCreateOpen] = useState(false);
     const [editTarget, setEditTarget] = useState<BackendCommonArea | null>(null);
 
     const [deleteTarget, setDeleteTarget] = useState<BackendCommonArea | null>(null);
@@ -71,22 +72,6 @@ export function CommonAreas() {
         };
     }, [activeCondoId, refreshToken]);
 
-    async function handleCreate(e: FormEvent) {
-        e.preventDefault();
-        if (!activeCondoId || !newName.trim()) return;
-        setCreating(true);
-        setCreateError(null);
-        try {
-            await commonAreaService.createCommonArea(activeCondoId, newName.trim());
-            setNewName('');
-            setRefreshToken((t) => t + 1);
-        } catch (err) {
-            setCreateError(err instanceof ApiError ? err.message : 'Não foi possível criar a área comum.');
-        } finally {
-            setCreating(false);
-        }
-    }
-
     async function handleSaveEdit(payload: { name: string; capacity: number | null; booking_rules: BookingRules }) {
         if (!activeCondoId || !editTarget) return;
         await commonAreaService.updateCommonArea(activeCondoId, editTarget.id, payload);
@@ -103,6 +88,7 @@ export function CommonAreas() {
             setDeleteTarget(null);
             setRefreshToken((t) => t + 1);
         } catch (err) {
+            setDeleteTarget(null);
             setDeleteError(err instanceof ApiError ? err.message : 'Não foi possível excluir a área comum.');
         } finally {
             setDeleting(false);
@@ -110,43 +96,37 @@ export function CommonAreas() {
     }
 
     return (
-        <div className="flex flex-col gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
-            <div>
-                <h1 className="text-h1 text-foreground">Áreas Comuns</h1>
-                <p className="text-muted-foreground mt-0.5 text-sm">Gerencie as áreas comuns e as regras de reserva deste condomínio.</p>
-            </div>
+        <PageContainer>
+            <PageHeader
+                title="Áreas comuns"
+                description="Gerencie as áreas comuns e as regras de reserva deste condomínio."
+                actions={
+                    <Button onClick={() => setCreateOpen(true)} leftIcon={<Plus aria-hidden="true" />}>
+                        Adicionar área comum
+                    </Button>
+                }
+            />
 
-            <form
-                onSubmit={handleCreate}
-                className="flex flex-col sm:flex-row gap-3 bg-card border border-border rounded-xl p-4 shadow-sm"
-            >
-                <Input
-                    aria-label="Nome da nova área comum"
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    placeholder="Nome da área (ex.: Salão de Festas)"
-                    className="sm:flex-1"
-                />
-                <Button
-                    type="submit"
-                    disabled={!newName.trim()}
-                    loading={creating}
-                    leftIcon={<Plus aria-hidden="true" />}
-                >
-                    {creating ? 'Criando...' : 'Adicionar área'}
-                </Button>
-            </form>
-            {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
-
+            {deleteError && (
+                <p role="alert" className="text-caption text-danger">
+                    {deleteError}
+                </p>
+            )}
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
 
-            <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
+            <Card padding="none">
                 {isLoading ? (
-                    <div className="flex items-center justify-center py-16 text-muted-foreground text-sm">
-                        Carregando...
-                    </div>
+                    <SkeletonList label="Carregando áreas comuns..." />
                 ) : items.length === 0 ? (
-                    <EmptyState icon={<MapPin size={24} />} message="Nenhuma área comum cadastrada ainda." />
+                    <EmptyState
+                        icon={<MapPin size={24} />}
+                        message="Nenhuma área comum cadastrada ainda."
+                        action={
+                            <Button onClick={() => setCreateOpen(true)} leftIcon={<Plus aria-hidden="true" />}>
+                                Adicionar área comum
+                            </Button>
+                        }
+                    />
                 ) : (
                     <div className="divide-y divide-border">
                         {items.map((area) => {
@@ -171,9 +151,9 @@ export function CommonAreas() {
                                             )}
                                         </div>
                                         {summary.length > 0 ? (
-                                            <div className="flex items-start gap-1.5 mt-1.5 mb-1">
+                                            <div className="flex items-start gap-2 mt-2 mb-1">
                                                 <Clock size={12} className="shrink-0 mt-1 text-muted-foreground" aria-hidden="true" />
-                                                <ul aria-label="Regras de reserva" className="flex flex-wrap gap-1.5">
+                                                <ul aria-label="Regras de reserva" className="flex flex-wrap gap-2">
                                                     {summary.map((rule, i) => (
                                                         <Badge key={`${i}-${rule}`} tone="neutral" asChild>
                                                             <li>{rule}</li>
@@ -182,7 +162,7 @@ export function CommonAreas() {
                                                 </ul>
                                             </div>
                                         ) : (
-                                            <p className="text-xs text-muted-foreground mt-0.5">Sem regras de reserva configuradas.</p>
+                                            <p className="text-xs text-muted-foreground mt-1">Sem regras de reserva configuradas.</p>
                                         )}
                                         <p className="text-xs text-muted-foreground">Criado em {formatDate(area.created_at)}</p>
                                     </div>
@@ -195,7 +175,10 @@ export function CommonAreas() {
                                         />
                                         <IconButton
                                             variant="danger"
-                                            onClick={() => setDeleteTarget(area)}
+                                            onClick={() => {
+                                                setDeleteError(null);
+                                                setDeleteTarget(area);
+                                            }}
                                             title="Excluir"
                                             aria-label={`Excluir ${area.name}`}
                                             icon={<Trash2 />}
@@ -206,24 +189,33 @@ export function CommonAreas() {
                         })}
                     </div>
                 )}
-            </div>
+            </Card>
 
             <EditCommonAreaDrawer area={editTarget} onClose={() => setEditTarget(null)} onSubmit={handleSaveEdit} />
 
+            {activeCondoId && createOpen && (
+                <AddCommonAreaDrawer
+                    condominiumId={activeCondoId}
+                    onClose={() => setCreateOpen(false)}
+                    onCreated={(area) => {
+                        setCreateOpen(false);
+                        setRefreshToken((t) => t + 1);
+                        // Em seguida, capacidade e regras de reserva da área nova.
+                        setEditTarget(area);
+                    }}
+                />
+            )}
+
             <ConfirmDialog
                 open={!!deleteTarget}
-                title="Excluir área comum"
-                message={`Tem certeza que deseja excluir "${deleteTarget?.name}"? Essa ação não pode ser desfeita.`}
+                title={`Excluir ${deleteTarget?.name ?? 'área comum'}?`}
+                message="A área comum é apagada e essa ação não pode ser desfeita."
                 confirmLabel="Excluir"
                 danger
                 loading={deleting}
                 onConfirm={handleDelete}
-                onCancel={() => {
-                    setDeleteTarget(null);
-                    setDeleteError(null);
-                }}
+                onCancel={() => setDeleteTarget(null)}
             />
-            {deleteError && <p className="text-xs text-destructive text-right">{deleteError}</p>}
-        </div>
+        </PageContainer>
     );
 }

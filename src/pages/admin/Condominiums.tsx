@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Card } from '@/components/ui/Card';
+import { SkeletonList } from '@/components/ui/Skeleton';
 import { CondominiumTable } from '../../components/cards/CondominiumTable';
 import { AddCondominiumDrawer, type CondominiumFormData } from '../../components/ui/AddCondominiumDrawer';
 import { useAuth } from '../../contexts/AuthContext';
@@ -66,9 +68,9 @@ export function Condominiums() {
             )}
 
             {isLoading && items.length === 0 ? (
-                <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">
-                    Carregando condomínios...
-                </div>
+                <Card padding="none">
+                    <SkeletonList avatar label="Carregando condomínios..." />
+                </Card>
             ) : (
                 <CondominiumTable
                     data={items}

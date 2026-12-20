@@ -86,7 +86,8 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
     useEffect(() => {
         if (area) {
             setName(area.name);
-            setCapacity(area.capacity);
+            // A resposta de criação pode vir sem `capacity` (undefined), que o formulário trata como vazio.
+            setCapacity(area.capacity ?? null);
             setRules(toFormRules(area.booking_rules));
             setSubmitError(null);
         }
@@ -180,7 +181,7 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                 <SheetBody className="flex flex-col gap-5">
                     <div className="grid grid-cols-3 items-start gap-4">
                         <FormField label="Nome" required className="col-span-2">
-                            <Input value={name} onChange={(e) => setName(e.target.value)} />
+                            <Input value={name} onChange={(e) => setName(e.target.value)} data-autofocus />
                         </FormField>
                         <FormField label="Capacidade" hint="Pessoas" required error={capacityError}>
                             <Input
@@ -195,7 +196,7 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                     </div>
 
                     <div className="pt-2 border-t border-border">
-                        <p className="text-xs font-bold uppercase tracking-wider text-brand mb-1">Períodos de reserva</p>
+                        <h3 className="text-overline text-muted-foreground mb-1">Períodos de reserva</h3>
                         <p className="text-xs text-muted-foreground mb-4">
                             {usesSlots
                                 ? 'O morador escolhe um destes períodos. Fim antes do início termina no dia seguinte.'
@@ -279,7 +280,7 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                     </div>
 
                     <div className="pt-2 border-t border-border">
-                        <p className="text-xs font-bold uppercase tracking-wider text-brand mb-4">Regras de Reserva</p>
+                        <h3 className="text-overline text-muted-foreground mb-4">Regras de reserva</h3>
 
                         <div className="grid grid-cols-2 gap-4">
                             <FormField label="Antecedência mínima (h)" optional>

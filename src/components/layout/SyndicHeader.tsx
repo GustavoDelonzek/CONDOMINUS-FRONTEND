@@ -7,11 +7,11 @@ import { hasAdminAccess } from '../../lib/roles';
 import { Button } from '@/components/ui/Button';
 
 const PAGE_TITLES: Record<string, string> = {
-    dashboard: 'Visão Geral',
+    dashboard: 'Visão geral',
     residents: 'Moradores',
     blocks: 'Blocos',
     units: 'Unidades',
-    'common-areas': 'Áreas Comuns',
+    'common-areas': 'Áreas comuns',
     tickets: 'Ocorrências',
     reservations: 'Reservas',
     announcements: 'Comunicados',
