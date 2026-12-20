@@ -74,8 +74,20 @@ interface DashboardSummaryResponse {
   data: DashboardSummary;
 }
 
+/**
+ * Period of the KPIs, in days (today included), and items per pending list.
+ * The home and the WhatsApp banner poll both use them, so the API cache
+ * serves both.
+ */
+export const SUMMARY_PERIOD_DAYS = 30;
+export const SUMMARY_PENDING_LIMIT = 5;
+
 /** Home of the panel (CONDOMINUS#32): pending items, KPIs of the period and the WhatsApp state. */
-export async function getDashboardSummary(condominiumId: string, days = 30, limit = 5) {
+export async function getDashboardSummary(
+  condominiumId: string,
+  days = SUMMARY_PERIOD_DAYS,
+  limit = SUMMARY_PENDING_LIMIT
+) {
   const response = await apiRequest<DashboardSummaryResponse>(`/v1/dashboard/summary?days=${days}&limit=${limit}`, {
     condoId: condominiumId,
   });

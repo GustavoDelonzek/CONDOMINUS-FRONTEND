@@ -22,14 +22,10 @@ import * as dashboardService from '../services/dashboardService';
 import type { DashboardSummary, DashboardWhatsApp, PendingOccurrence, PendingReservation } from '../services/dashboardService';
 import { CATEGORY_LABELS } from '../services/occurrenceService';
 
-/**
- * Period of the KPIs, in days (today included). The WhatsApp banner polls
- * the summary with the service's defaults: keep them equal so the API
- * cache serves both.
- */
-const PERIOD_DAYS = 30;
+/** Shared with the WhatsApp banner poll so the API cache serves both. */
+const PERIOD_DAYS = dashboardService.SUMMARY_PERIOD_DAYS;
 /** Items per list in "Precisa da sua atenção". */
-const PENDING_LIMIT = 5;
+const PENDING_LIMIT = dashboardService.SUMMARY_PENDING_LIMIT;
 
 const WHATSAPP_ALERTS: Record<string, { title: string; text: string }> = {
     not_configured: {

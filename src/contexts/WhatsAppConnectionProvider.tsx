@@ -6,8 +6,8 @@ import type { DashboardSummary, DashboardWhatsApp } from '../services/dashboardS
 
 /**
  * How often the syndic's panel asks the summary again while the tab is
- * visible. Same period and limit as the home (the service's defaults), so
- * the API cache serves both.
+ * visible. Same period and limit as the home (SUMMARY_PERIOD_DAYS and
+ * SUMMARY_PENDING_LIMIT), so the API cache serves both.
  */
 const POLL_MS = 60_000;
 /** The API caches the summary for up to 60 s (CONDOMINUS#32). */
@@ -73,7 +73,11 @@ export function WhatsAppConnectionProvider({ children }: { children: ReactNode }
       if (document.visibilityState === 'hidden') return;
       const requestedAt = Date.now();
       dashboardService
-        .getDashboardSummary(condominiumId)
+        .getDashboardSummary(
+          condominiumId,
+          dashboardService.SUMMARY_PERIOD_DAYS,
+          dashboardService.SUMMARY_PENDING_LIMIT
+        )
         .then((summary) => {
           if (!cancelled) reportSummary(condominiumId, summary, requestedAt);
         })
