@@ -8,6 +8,8 @@ import * as blockService from '../../services/blockService';
 import type { BackendBlock } from '../../services/blockService';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { formatDate } from '../../lib/format';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
 
 const EMPTY_META = { current_page: 1, last_page: 1, per_page: 20, total: 0 };
 
@@ -252,11 +254,7 @@ export function Units() {
                 />
             </div>
 
-            {loadError && (
-                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                    {loadError}
-                </div>
-            )}
+            {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
 
             <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
                 {isLoading ? (
@@ -264,10 +262,7 @@ export function Units() {
                         Carregando...
                     </div>
                 ) : items.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center gap-2 py-16 text-muted-foreground text-sm">
-                        <DoorOpen size={24} />
-                        Nenhuma unidade encontrada.
-                    </div>
+                    <EmptyState icon={<DoorOpen size={24} />} message="Nenhuma unidade encontrada." />
                 ) : (
                     <div className="divide-y divide-border">
                         {items.map((unit) => {
@@ -297,7 +292,8 @@ export function Units() {
                                                 onClick={() => handleSaveEdit(unit)}
                                                 disabled={saving || !editNumber.trim() || !editFloor.trim()}
                                                 title="Salvar"
-                                                className="text-success hover:opacity-80 transition-opacity disabled:opacity-50 shrink-0"
+                                                aria-label="Salvar"
+                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-success hover:opacity-80 transition-opacity disabled:opacity-50 shrink-0"
                                             >
                                                 <Check size={18} />
                                             </button>
@@ -305,7 +301,8 @@ export function Units() {
                                                 onClick={cancelEdit}
                                                 disabled={saving}
                                                 title="Cancelar"
-                                                className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                                                aria-label="Cancelar"
+                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
                                             >
                                                 <X size={18} />
                                             </button>
@@ -324,14 +321,16 @@ export function Units() {
                                             <button
                                                 onClick={() => startEdit(unit)}
                                                 title="Editar"
-                                                className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                                                aria-label="Editar"
+                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
                                             >
                                                 <Pencil size={16} />
                                             </button>
                                             <button
                                                 onClick={() => setDeleteTarget(unit)}
                                                 title="Excluir"
-                                                className="text-muted-foreground hover:text-destructive transition-colors shrink-0"
+                                                aria-label="Excluir"
+                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-destructive transition-colors shrink-0"
                                             >
                                                 <Trash2 size={16} />
                                             </button>

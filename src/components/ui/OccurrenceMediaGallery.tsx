@@ -250,7 +250,7 @@ function MediaLightbox({ viewing, onClose }: { viewing: Viewing; onClose: () => 
                 type="button"
                 onClick={onClose}
                 aria-label="Fechar"
-                className="absolute top-4 right-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center min-w-11 min-h-11 absolute top-4 right-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
             >
                 <X size={20} />
             </button>

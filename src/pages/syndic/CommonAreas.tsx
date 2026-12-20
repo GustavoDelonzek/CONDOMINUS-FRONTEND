@@ -7,6 +7,8 @@ import type { BackendCommonArea, BookingRules } from '../../services/commonAreaS
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { EditCommonAreaDrawer } from '../../components/ui/EditCommonAreaDrawer';
 import { formatDate } from '../../lib/format';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
 
 function rulesSummary(rules: BookingRules | null): string | null {
     if (!rules) return null;
@@ -125,11 +127,7 @@ export function CommonAreas() {
             </form>
             {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
 
-            {loadError && (
-                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                    {loadError}
-                </div>
-            )}
+            {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
 
             <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
                 {isLoading ? (
@@ -137,10 +135,7 @@ export function CommonAreas() {
                         Carregando...
                     </div>
                 ) : items.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center gap-2 py-16 text-muted-foreground text-sm">
-                        <MapPin size={24} />
-                        Nenhuma área comum cadastrada ainda.
-                    </div>
+                    <EmptyState icon={<MapPin size={24} />} message="Nenhuma área comum cadastrada ainda." />
                 ) : (
                     <div className="divide-y divide-border">
                         {items.map((area) => {
@@ -173,14 +168,16 @@ export function CommonAreas() {
                                     <button
                                         onClick={() => setEditTarget(area)}
                                         title="Editar"
-                                        className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                                        aria-label="Editar"
+                                        className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
                                     >
                                         <Pencil size={16} />
                                     </button>
                                     <button
                                         onClick={() => setDeleteTarget(area)}
                                         title="Excluir"
-                                        className="text-muted-foreground hover:text-destructive transition-colors shrink-0"
+                                        aria-label="Excluir"
+                                        className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-destructive transition-colors shrink-0"
                                     >
                                         <Trash2 size={16} />
                                     </button>

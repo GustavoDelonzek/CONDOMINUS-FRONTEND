@@ -30,6 +30,7 @@ export function Sidebar({ activeItem, onNavigate }: SidebarProps) {
             <button
               key={item.id}
               title={item.label}
+              aria-label={item.label}
               onClick={() => onNavigate?.(item.id)}
               className={`
                 relative w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer

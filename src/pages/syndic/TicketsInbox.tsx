@@ -18,6 +18,7 @@ import {
 import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
+import { isSplitView } from '../../lib/layout';
 import * as occurrenceService from '../../services/occurrenceService';
 import { CATEGORY_LABELS } from '../../services/occurrenceService';
 import type {
@@ -38,6 +39,8 @@ import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
 import { OccurrenceMediaGallery } from '../../components/ui/OccurrenceMediaGallery';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
 
 const PER_PAGE = 20;
 
@@ -265,7 +268,7 @@ export function TicketsInbox() {
     const [filterDateTo, setFilterDateTo] = useState('');
     const [sort, setSort] = useState<OccurrenceSort>(TAB_DEFAULT_SORT.open);
     // ?busca=OC-42&id=<uuid> (a link from the home) opens the screen searching
-    // for it; the first load then selects that occurrence (or the first found).
+    // for it; the first load then selects that occurrence (or, on wide screens, the first found).
     // The params are read once and then removed from the URL, so clearing the
     // search and reloading does not bring it back.
     const [searchParams, setSearchParams] = useSearchParams();
@@ -280,7 +283,7 @@ export function TicketsInbox() {
     const [page, setPage] = useState(1);
     const [refreshToken, setRefreshToken] = useState(0);
     const filterRef = useRef<HTMLDivElement>(null);
-    // The first occurrence is opened only on the first load of a condominium;
+    // The first occurrence is opened only on the first load of a condominium (and only on wide screens);
     // later fetches (page, search, filters) must not open one, or on small
     // screens the list would be hidden behind a detail the user did not pick.
     const autoSelectedCondoRef = useRef<string | null>(null);
@@ -376,7 +379,10 @@ export function TicketsInbox() {
                 setSelected((current) => {
                     if (!current) {
                         if (!firstLoad) return null;
-                        return result.items.find((o) => o.id === linkedId) ?? result.items[0] ?? null;
+                        const linked = result.items.find((o) => o.id === linkedId);
+                        if (linked) return linked;
+                        // On small screens the screen opens on the list (FRONT #10).
+                        return isSplitView() ? (result.items[0] ?? null) : null;
                     }
                     return result.items.find((o) => o.id === current.id) ?? current;
                 });
@@ -594,11 +600,12 @@ export function TicketsInbox() {
                             <button
                                 onClick={() => setFilterPanelOpen((v) => !v)}
                                 title="Filtrar"
-                                className="relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                aria-label="Filtrar"
+                                className="inline-flex items-center justify-center min-w-11 min-h-11 relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                             >
                                 <Filter size={18} />
                                 {hasExtraFilters && (
-                                    <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-brand" />
+                                    <span aria-hidden="true" className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-brand" />
                                 )}
                             </button>
 
@@ -739,14 +746,16 @@ export function TicketsInbox() {
 
                 <div className={`flex-1 overflow-y-auto custom-scrollbar transition-opacity ${isFetching && list ? 'opacity-60' : ''}`}>
                     {loadError && (
-                        <div className="m-4 md:m-6 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                            {loadError}
-                        </div>
+                        <ErrorState
+                            className="m-4 md:m-6"
+                            message={loadError}
+                            onRetry={() => setRefreshToken((t) => t + 1)}
+                        />
                     )}
                     {loadError && !list ? null : !list ? (
                         <p className="p-4 md:p-6 text-sm text-muted-foreground">Carregando...</p>
                     ) : items.length === 0 ? (
-                        <p className="p-4 md:p-6 text-sm text-muted-foreground">Nenhuma ocorrência encontrada.</p>
+                        <EmptyState className="py-12" message="Nenhuma ocorrência encontrada." />
                     ) : (
                         items.map((occ) => {
                             const overdue = isOverdue(occ, now);
@@ -807,7 +816,7 @@ export function TicketsInbox() {
             >
                 <button
                     onClick={() => setSelected(null)}
-                    className="lg:hidden absolute top-4 left-4 p-2 text-brand font-bold flex items-center gap-1 z-20 cursor-pointer"
+                    className="lg:hidden absolute top-3 left-4 min-h-11 px-2 text-brand font-bold flex items-center gap-1 z-20 cursor-pointer"
                 >
                     &lsaquo; Voltar
                 </button>
@@ -887,7 +896,8 @@ export function TicketsInbox() {
                                         <button
                                             onClick={() => setEventsToken((t) => t + 1)}
                                             title="Atualizar histórico"
-                                            className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                            aria-label="Atualizar histórico"
+                                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                                         >
                                             <RefreshCw size={14} />
                                         </button>

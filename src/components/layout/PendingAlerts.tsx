@@ -140,7 +140,7 @@ export function PendingAlerts() {
               type="button"
               onClick={dismiss}
               aria-label="Fechar aviso"
-              className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+              className="inline-flex items-center justify-center min-w-11 min-h-11 shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
             >
               <X size={16} aria-hidden="true" />
             </button>

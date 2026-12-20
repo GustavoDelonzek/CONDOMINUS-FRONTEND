@@ -20,6 +20,7 @@ import { formatAge, formatDateTime, formatDuration, toLocalDateString } from '..
 import { useNow } from '../hooks/useDebouncedValue';
 import type { DashboardSummary, DashboardWhatsApp, PendingOccurrence, PendingReservation } from '../services/dashboardService';
 import { CATEGORY_LABELS } from '../services/occurrenceService';
+import { ErrorState } from '../components/ui/ErrorState';
 
 const WHATSAPP_ALERTS: Record<string, { title: string; text: string }> = {
     not_configured: {
@@ -328,17 +329,7 @@ export function SyndicDashboard() {
                 </div>
             </div>
 
-            {error && (
-                <div className="flex items-start gap-3 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                    <p className="flex-1">{error}</p>
-                    <button
-                        onClick={refresh}
-                        className="shrink-0 font-semibold underline cursor-pointer"
-                    >
-                        Tentar de novo
-                    </button>
-                </div>
-            )}
+            {error && <ErrorState message={error} onRetry={refresh} />}
 
             {!shown && !error && (
                 <div className="bg-card border border-border rounded-2xl p-6 shadow-sm flex items-center gap-3 text-sm text-muted-foreground">

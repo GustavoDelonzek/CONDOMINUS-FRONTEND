@@ -3,6 +3,7 @@ import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, S
 import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError } from '../../lib/apiErrors';
+import { isSplitView } from '../../lib/layout';
 import * as reservationService from '../../services/reservationService';
 import type { BackendReservation, ReservationListMeta, ReservationStatus } from '../../services/reservationService';
 import * as commonAreaService from '../../services/commonAreaService';
@@ -14,6 +15,8 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
 import { ReservationFormDrawer } from '../../components/ui/ReservationFormDrawer';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { ErrorState } from '../../components/ui/ErrorState';
 
 const STATUS_LABELS: Record<ReservationStatus, string> = {
     pending: 'Aguardando Aprovação',
@@ -248,7 +251,7 @@ export function Reservations() {
     const [filterDateFrom, setFilterDateFrom] = useState('');
     const [filterDateTo, setFilterDateTo] = useState('');
     // ?busca=RS-17&id=<uuid> (a link from the home) opens the screen searching
-    // for it; the first load then selects that reservation (or the first found).
+    // for it; the first load then selects that reservation (or, on wide screens, the first found).
     // The params are read once and then removed from the URL, so clearing the
     // search and reloading does not bring it back.
     const [searchParams, setSearchParams] = useSearchParams();
@@ -370,7 +373,10 @@ export function Reservations() {
                 setSelectedRes((current) => {
                     if (!current) {
                         if (!firstLoad) return null;
-                        return result.items.find((r) => r.id === linkedId) ?? result.items[0] ?? null;
+                        const linked = result.items.find((r) => r.id === linkedId);
+                        if (linked) return linked;
+                        // On small screens the screen opens on the list (FRONT #10).
+                        return isSplitView() ? (result.items[0] ?? null) : null;
                     }
                     return result.items.find((r) => r.id === current.id) ?? current;
                 });
@@ -515,9 +521,11 @@ export function Reservations() {
     return (
         <div className="flex flex-col h-full bg-background overflow-hidden relative">
             {loadError && (
-                <div className="mx-6 mt-4 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                    {loadError}
-                </div>
+                <ErrorState
+                    className="mx-4 md:mx-6 mt-4"
+                    message={loadError}
+                    onRetry={() => setRefreshToken((t) => t + 1)}
+                />
             )}
 
             <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
@@ -541,11 +549,12 @@ export function Reservations() {
                                     <button
                                         onClick={() => setFilterPanelOpen((v) => !v)}
                                         title="Filtrar"
-                                        className="relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                        aria-label="Filtrar"
+                                        className="inline-flex items-center justify-center min-w-11 min-h-11 relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                                     >
                                         <Filter size={20} strokeWidth={1.5} />
                                         {hasExtraFilters && (
-                                            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-brand" />
+                                            <span aria-hidden="true" className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-brand" />
                                         )}
                                     </button>
 
@@ -663,7 +672,7 @@ export function Reservations() {
                             {!list && !loadError ? (
                                 <p className="px-4 md:px-6 text-sm text-muted-foreground">Carregando...</p>
                             ) : items.length === 0 ? (
-                                <p className="px-4 md:px-6 text-sm text-muted-foreground">Nenhuma reserva encontrada.</p>
+                                <EmptyState className="py-12" message="Nenhuma reserva encontrada." />
                             ) : (
                                 items.map((res) => (
                                     <div
@@ -716,7 +725,7 @@ export function Reservations() {
                 >
                     <button
                         onClick={() => setSelectedRes(null)}
-                        className="lg:hidden absolute top-4 left-4 p-2 cursor-pointer text-brand font-bold flex items-center gap-1 z-20"
+                        className="lg:hidden absolute top-3 left-4 min-h-11 px-2 cursor-pointer text-brand font-bold flex items-center gap-1 z-20"
                     >
                         &lsaquo; Voltar
                     </button>
