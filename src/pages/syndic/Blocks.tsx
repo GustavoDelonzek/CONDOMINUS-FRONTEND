@@ -15,6 +15,7 @@ export function Blocks() {
     const [items, setItems] = useState<BackendBlock[]>([]);
     /** Units per block; null while loading or if the units did not load. */
     const [unitCounts, setUnitCounts] = useState<Map<string, number> | null>(null);
+    const [unitCountsError, setUnitCountsError] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [refreshToken, setRefreshToken] = useState(0);
@@ -66,9 +67,12 @@ export function Blocks() {
                     if (unit.block_id) counts.set(unit.block_id, (counts.get(unit.block_id) ?? 0) + 1);
                 }
                 setUnitCounts(counts);
+                setUnitCountsError(false);
             })
             .catch(() => {
-                if (!cancelled) setUnitCounts(null);
+                if (cancelled) return;
+                setUnitCounts(null);
+                setUnitCountsError(true);
             });
         return () => {
             cancelled = true;
@@ -167,6 +171,11 @@ export function Blocks() {
             {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
 
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
+            {unitCountsError && !loadError && (
+                <p className="text-xs text-muted-foreground -mt-4">
+                    Não foi possível carregar o nº de unidades de cada bloco.
+                </p>
+            )}
 
             <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
                 {isLoading ? (
