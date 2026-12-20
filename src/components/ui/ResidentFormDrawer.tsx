@@ -10,6 +10,7 @@ import {
     type ResidentFormInput,
     type ResidentFormOutput,
 } from '../../lib/schemas';
+import { toast } from '../../lib/toast';
 import { Button } from '@/components/ui/Button';
 import { Form, FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
@@ -28,8 +29,8 @@ interface ResidentFormDrawerProps {
     units: UnitOption[];
     unitsError: boolean;
     onClose: () => void;
-    /** Notices from the API to show on the page (e.g. "not a mobile"). */
-    onSaved: (notices: string[]) => void;
+    /** Saved: the drawer already showed the toast (with the API's notices, if any). */
+    onSaved: () => void;
 }
 
 const RELATIONSHIP_OPTIONS: { value: ResidentRelationship; label: string }[] = [
@@ -126,10 +127,16 @@ export function ResidentFormDrawer({
                     ...payload,
                     ...(phoneChanged ? { phone } : {}),
                 });
-                onSaved([]);
+                toast.success('Cadastro atualizado', { description: payload.full_name });
+                onSaved();
             } else if (phone) {
                 const { meta } = await residentService.createResident(condominiumId, { ...payload, phone });
-                onSaved([meta.notice, meta.phone_warning].filter((m): m is string => !!m));
+                // Notices from the API (e.g. "not a mobile") need reading: a warning toast, which stays longer.
+                const notices = [meta.notice, meta.phone_warning].filter((m): m is string => !!m);
+                const title = `${payload.role === 'porter' ? 'Porteiro' : 'Morador'} ${payload.full_name} cadastrado`;
+                if (notices.length > 0) toast.warning(title, { description: notices.join(' ') });
+                else toast.success(title);
+                onSaved();
             }
         } catch (err) {
             const fields = fieldErrors(err);

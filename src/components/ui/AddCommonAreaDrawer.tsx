@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../services/apiClient';
 import * as commonAreaService from '../../services/commonAreaService';
 import type { BackendCommonArea } from '../../services/commonAreaService';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
@@ -34,6 +35,9 @@ export function AddCommonAreaDrawer({ condominiumId, onClose, onCreated }: AddCo
         setSubmitError(null);
         try {
             const area = await commonAreaService.createCommonArea(condominiumId, name.trim());
+            toast.success(`Área comum ${area.name} criada`, {
+                description: 'Agora defina a capacidade e as regras de reserva.',
+            });
             onCreated(area);
         } catch (err) {
             setSubmitError(err instanceof ApiError ? err.message : 'Não foi possível criar a área comum.');

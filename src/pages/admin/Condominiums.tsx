@@ -8,6 +8,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ApiError } from '../../services/apiClient';
 import * as condominiumService from '../../services/condominiumService';
 import type { BackendCondominium } from '../../services/condominiumService';
+import { toast } from '../../lib/toast';
 
 const EMPTY_META = { current_page: 1, last_page: 1, total: 0 };
 
@@ -52,6 +53,7 @@ export function Condominiums() {
                 .filter(Boolean)
                 .join(', '),
         });
+        toast.success(`Condomínio ${data.name} criado`);
         if (page === 1) {
             setRefreshToken((t) => t + 1);
         } else {

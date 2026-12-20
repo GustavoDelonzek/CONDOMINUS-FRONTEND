@@ -31,6 +31,7 @@ import { ErrorState } from './components/ui/ErrorState';
 import { PageContainer } from './components/ui/PageContainer';
 import { PageHeader } from './components/ui/PageHeader';
 import { Spinner } from './components/ui/Spinner';
+import { Toaster } from './components/ui/Toaster';
 import { destinationForRole, hasAdminAccess } from './lib/roles';
 
 function ReportsLoadFailed() {
@@ -184,39 +185,43 @@ function RootRedirect() {
 
 function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route
-        path="/select-condominium"
-        element={
-          <RequireAuth>
-            <SelectCondominium />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/admin/*"
-        element={
-          <RequireAdminAccess>
-            <AdminLayout />
-          </RequireAdminAccess>
-        }
-      />
-      <Route
-        path="/syndic/*"
-        element={
-          <RequireSyndicAccess>
-            <WhatsAppConnectionProvider>
-              <DashboardSummaryProvider>
-                <SyndicLayout />
-              </DashboardSummaryProvider>
-            </WhatsAppConnectionProvider>
-          </RequireSyndicAccess>
-        }
-      />
-      <Route path="/" element={<RootRedirect />} />
-      <Route path="*" element={<NotFoundPage homePath="/" fullScreen />} />
-    </Routes>
+    <>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route
+          path="/select-condominium"
+          element={
+            <RequireAuth>
+              <SelectCondominium />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/*"
+          element={
+            <RequireAdminAccess>
+              <AdminLayout />
+            </RequireAdminAccess>
+          }
+        />
+        <Route
+          path="/syndic/*"
+          element={
+            <RequireSyndicAccess>
+              <WhatsAppConnectionProvider>
+                <DashboardSummaryProvider>
+                  <SyndicLayout />
+                </DashboardSummaryProvider>
+              </WhatsAppConnectionProvider>
+            </RequireSyndicAccess>
+          }
+        />
+        <Route path="/" element={<RootRedirect />} />
+        <Route path="*" element={<NotFoundPage homePath="/" fullScreen />} />
+      </Routes>
+      {/* Toasts de retorno das ações (§9.6): um só para o app inteiro. */}
+      <Toaster />
+    </>
   );
 }
 

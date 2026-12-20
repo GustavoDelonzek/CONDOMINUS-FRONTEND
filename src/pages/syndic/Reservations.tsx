@@ -2,7 +2,8 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Plus, ChevronLeft } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
-import { describeApiError } from '../../lib/apiErrors';
+import { describeApiError, isRetryable } from '../../lib/apiErrors';
+import { toast } from '../../lib/toast';
 import { isSplitView } from '../../lib/layout';
 import { useMasterDetailFocus } from '../../hooks/useMasterDetailFocus';
 import * as reservationService from '../../services/reservationService';
@@ -206,6 +207,14 @@ function shiftDay(day: string, delta: number) {
 const STATUS_OPTIONS: ReservationStatus[] = ['pending', 'confirmed', 'denied', 'canceled', 'completed', 'expired', 'blocked'];
 
 type ActionStatus = 'confirmed' | 'denied' | 'canceled' | 'completed';
+
+/** Toast title after a status change. */
+function actionDoneLabel(reservation: BackendReservation, status: ActionStatus) {
+    if (status === 'confirmed') return 'Reserva aprovada';
+    if (status === 'denied') return 'Reserva recusada';
+    if (status === 'completed') return 'Reserva concluída';
+    return isBlockReservation(reservation) ? 'Bloqueio removido' : 'Reserva cancelada';
+}
 
 /** Deny (reason required), cancel or lift a block (reason optional): asked in a dialog. */
 interface ReasonPrompt {
@@ -466,18 +475,33 @@ export function Reservations() {
         setPage(1);
     }
 
-    async function handleAction(reservation: BackendReservation, status: ActionStatus, reason?: string) {
+    /**
+     * Changes the status. Feedback in a toast (§9.6); with `inDialog`, an error stays in the reason
+     * dialog, which remains open with the typed reason.
+     */
+    async function handleAction(
+        reservation: BackendReservation,
+        status: ActionStatus,
+        reason?: string,
+        inDialog = false,
+    ): Promise<boolean> {
         if (!activeCondoId) return false;
         setActioningId(reservation.id);
         setActionError(null);
         try {
             const updated = await reservationService.updateReservationStatus(activeCondoId, reservation.id, status, reason);
+            toast.success(actionDoneLabel(reservation, status), { description: reservation.protocol });
             // Only if it is still the one open: another may have been picked meanwhile.
             setSelectedRes((current) => (current?.id === updated.id ? updated : current));
             setRefreshToken((t) => t + 1);
             return true;
         } catch (err) {
-            setActionError(describeApiError(err, 'Não foi possível atualizar a reserva.'));
+            const message = describeApiError(err, 'Não foi possível atualizar a reserva.');
+            if (inDialog) setActionError(message);
+            else
+                toast.error(message, {
+                    onRetry: isRetryable(err) ? () => void handleAction(reservation, status, reason) : undefined,
+                });
             return false;
         } finally {
             setActioningId(null);
@@ -492,6 +516,7 @@ export function Reservations() {
 
     // Made by the syndic, it is already confirmed: shown under "Todos", open in the details.
     function handleCreated(reservation: BackendReservation) {
+        toast.success('Reserva criada', { description: reservation.protocol });
         setCreating(false);
         setActionError(null);
         setActiveTab('all');
@@ -510,7 +535,7 @@ export function Reservations() {
     async function submitReasonPrompt() {
         if (!reasonPrompt) return;
         if (reasonPrompt.status === 'denied' && !reasonText.trim()) return;
-        const done = await handleAction(reasonPrompt.reservation, reasonPrompt.status, reasonText);
+        const done = await handleAction(reasonPrompt.reservation, reasonPrompt.status, reasonText, true);
         if (done) setReasonPrompt(null);
     }
 
@@ -849,8 +874,6 @@ export function Reservations() {
                                         </div>
                                     )}
                                 </section>
-
-                                {actionError && !reasonPrompt && <p className="text-sm text-destructive mb-6">{actionError}</p>}
 
                                 {(selectedRes.decided_at || selectedRes.decision_reason || selectedRes.canceled_at || selectedRes.cancel_reason) && (
                                     <div className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -329,7 +329,7 @@ projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (deci
 | `Skeleton`, `SkeletonList`, `Spinner` | `className`; `rows`, `avatar`, `label`; `size`, `label` | 20 "Carregando..." | #40 |
 | `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (`count` `null` enquanto carrega). Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. Os toggles avulsos (período do Relatório, "Sem resposta", resposta/nota interna, dia e horário da reserva) usam o mesmo `aria-pressed`. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo**, o que nenhuma tela faz hoje | `SegmentedTabs` misto | #42 |
 | `InfoDisclosure` | `children` (gatilho visível, ex.: `Badge`), `info` (explicação curta) | `title` como única explicação | #42 |
-| `Toast` (sonner) | `toast.success/error` | nenhum retorno hoje | a criar |
+| `Toaster` / `toast` (sonner) | `toast.success(título, { description, long })`, `toast.warning`, `toast.error(título, { description, onRetry })` de `@/lib/toast`; `Toaster` montado uma vez no `App` | avisos de sucesso ad hoc (Comunicados, Moradores, admin) e ações sem retorno | #48 |
 | `EmptyState`, `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; alinhar aos tokens. `EmptyState` aceita `action` (ex.: "Adicionar bloco") | — | #40, #43 |
 
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
@@ -513,6 +513,31 @@ formato conhecido (página carregando, convite do cartaz); com `label`, vira `ro
 e card usam skeleton, nunca texto "Carregando...". Contadores de abas (`SegmentedTabs`) recebem
 `count: null` enquanto carregam e mostram "(–)", nunca um "(0)" provisório (§9.5).
 
+### 8.5 Toast
+
+`src/components/ui/Toaster.tsx` (o `<Toaster>` do `sonner`, wrapper `sonner` do shadcn/ui) e
+`src/lib/toast.ts` (o `toast` que as telas chamam). As telas **não** importam o `sonner` direto: as
+durações e o "Tentar de novo" ficam num lugar só.
+
+- **Aparência:** o sonner roda sem estilo próprio (`unstyled`); o toast é um card (`bg-card`, borda,
+  `rounded-lg`, elevação 2 `shadow-md`), texto `body-sm`, título 500 e descrição em
+  `muted-foreground`. Ícone de 20 px no tom do §3.3 (`text-success`, `text-danger`, `text-warning`):
+  o ícone e o texto dizem o tipo, não só a cor. "Tentar de novo" é `Button secondary sm`; o fechar é
+  `IconButton` (44 px no celular, 32 px no desktop) com `aria-label="Fechar aviso"`.
+- **Posição:** canto inferior direito, 24 px das bordas no desktop. No celular (até 600 px) ocupa a
+  largura com 16 px de margem. Enquanto existe o bottom nav (abaixo de `md`), o toast fica 16 px
+  **acima** dele: o nav tem `data-bottom-nav` e o `index.css` sobe `--toast-offset-bottom` para
+  80 px. Sem bottom nav (login, admin), 16 px da borda.
+- **Camada:** `z-toast` (§7.3), pela variável `--z-toast`, porque o CSS do sonner fica fora das
+  camadas do Tailwind e teria de ser sobrescrito no `index.css`.
+- **Movimento:** entrada de 250 ms `ease-out` e saída de 150 ms (§7.4). Com
+  `prefers-reduced-motion`, só fade (o sonner, sozinho, cortaria toda a transição).
+- **Acessibilidade:** a região é uma `<section aria-live="polite">` ("Notificações (Alt+T)"):
+  o leitor de tela anuncia o toast sem tirar o foco de onde está. O tempo pausa com o mouse em cima
+  e com a aba escondida; Alt+T leva o foco até os toasts.
+- **Durações:** sucesso 4 s; erro, aviso e sucesso com `long` (descrição para ler, ex.: quantos vão
+  receber o comunicado) 8 s.
+
 ---
 
 ## 9. Padrões
@@ -553,7 +578,7 @@ PageContainer
 - Rodapé de `Sheet` e `Dialog`: secundário à esquerda e primário à direita; no celular, primário
   em largura total, empilhado acima.
 - Depois de salvar: o `Sheet` fecha, aparece um toast de sucesso e o item novo fica destacado na
-  lista.
+  lista. O destaque do item novo ainda não existe (só o toast e a lista recarregada).
 
 ### 9.4 Ações destrutivas
 
@@ -569,8 +594,10 @@ abas mostram skeleton enquanto carregam, nunca "(0)" provisório.
 
 | Situação | Padrão |
 |---|---|
-| Ação concluída | Toast de sucesso (4 s) |
-| Erro de ação | Toast de erro com a mensagem da API e "Tentar de novo" quando fizer sentido |
+| Ação concluída | Toast de sucesso (4 s), com o nome ou o protocolo do item ("Bloco A excluído", "Reserva aprovada · RES-…") |
+| Ação concluída com algo a saber | Toast de aviso (8 s), ex.: morador cadastrado com telefone que não é celular |
+| Erro de ação fora de formulário (excluir, desativar, reativar, aprovar, concluir) | Toast de erro (8 s) com a mensagem da API; "Tentar de novo" só quando repetir pode dar certo (sem conexão, limite de requisições, erro 5xx: `isRetryable` em `lib/apiErrors.ts`) |
+| Erro ao enviar formulário (`Sheet`, `Dialog`, compositor) | **No próprio formulário**, que continua aberto com o que foi digitado: campo com erro pelo `FormField`, erro geral acima do rodapé. Não vira toast |
 | Erro de carregamento | `ErrorState` no lugar do conteúdo |
 | Botão processando | `Button loading` (spinner + desabilitado) |
 | Alerta persistente do sistema (WhatsApp caiu) | Banner no topo, compacto no celular (uma linha + ação); **não** repetir no conteúdo |
@@ -598,6 +625,7 @@ síndico/bot à direita), com o markdown do WhatsApp renderizado (`*negrito*`, `
 | D4 | Tons 600/700 para fundo com texto branco | Os tons 500 da referência não passam AA |
 | D5 | Dark mode fora do escopo do TCC (#45) | Sem uso nem teste; manter dobra o custo de cada token |
 | D6 | Inter self-hosted | Funciona offline e na impressão; sem requisição a terceiros (LGPD) |
+| D7 | Toast (`sonner`) para o retorno das ações; erro de formulário fica no formulário (#48) | O toast não rouba o foco e some sozinho, bom para "deu certo". O erro de um formulário aberto precisa ficar junto dos campos que a pessoa vai corrigir; num toast ele sumiria e ficaria longe do campo. Erro de ação sem formulário (excluir, aprovar) não tem lugar fixo na tela: vai para o toast |
 
 ---
 
@@ -616,7 +644,7 @@ passa a seguir 100% deste documento.
 ### Fase 1: Primitivos
 - Adoção do shadcn/ui (`components.json`, alias `@/components/ui`).
 - `Button` e `IconButton` **#36** → `Dialog`, `Sheet` e `ConfirmDialog` **#37** → `FormField` e
-  inputs **#38** → `Badge` e `lib/status.ts` **#39** → `Toast` (issue a criar).
+  inputs **#38** → `Badge` e `lib/status.ts` **#39** → `Toast` **#48**.
 
 ### Fase 2: Composição e layout
 - `PageContainer`, `PageHeader`, `Card`, `StatCard`, `DataList` e `Skeleton`. **#40**

@@ -69,6 +69,24 @@
   --sidebar-active-bg: var(--primary-soft);
   --sidebar-active-fg: var(--primary);
   --sidebar-icon: var(--muted-foreground);
+
+  /* §7.3 Camada do toast como variável: o CSS do sonner (fora de camada) também a lê. */
+  --z-toast: 70;
+
+  /* §9.6 Toast: distância da borda de baixo. No celular, acima do bottom nav (64 px + 16 px). */
+  --toast-offset-bottom: 1rem;
+}
+
+@media (width >= 48rem) {
+  :root {
+    --toast-offset-bottom: 1.5rem;
+  }
+}
+
+@media (width < 48rem) {
+  :root:has([data-bottom-nav]) {
+    --toast-offset-bottom: 5rem;
+  }
 }
 
 /* Inter self-hosted via @fontsource-variable/inter (imported in main.tsx), FRONT #34. */
@@ -202,7 +220,7 @@
   z-index: 60;
 }
 @utility z-toast {
-  z-index: 70;
+  z-index: var(--z-toast);
 }
 
 @layer base {
@@ -332,6 +350,33 @@
   }
   @keyframes ds-slide-out-bottom {
     to { opacity: 0; }
+  }
+}
+
+/* §8 Toast (sonner, src/components/ui/Toaster.tsx). O CSS do sonner é injetado fora de camada,
+   então estes ajustes também ficam fora e repetem o atributo para ganhar em especificidade.
+   Camada z-toast (§7.3), fonte do app e movimento do §7.4: entrada de 250 ms ease-out, saída de
+   150 ms; com movimento reduzido, só fade (o sonner, sozinho, corta toda transição). */
+[data-sonner-toaster][data-sonner-toaster] {
+  z-index: var(--z-toast);
+  font-family: inherit;
+  transition-duration: 250ms;
+}
+[data-sonner-toaster] [data-sonner-toast] {
+  transition-duration: 250ms !important;
+  transition-timing-function: ease-out !important;
+}
+[data-sonner-toaster] [data-sonner-toast][data-removed='true'] {
+  transition-duration: 150ms !important;
+  transition-timing-function: ease-in !important;
+}
+/* Toasts empilhados atrás do primeiro: só a borda aparece (o sonner faz isso só no modo com estilo). */
+[data-sonner-toaster] [data-sonner-toast][data-expanded='false'][data-front='false'] > * {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toaster] [data-sonner-toast] {
+    transition-property: opacity !important;
   }
 }
 

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../services/apiClient';
 import * as blockService from '../../services/blockService';
 import type { BackendBlock } from '../../services/blockService';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
@@ -34,6 +35,7 @@ export function BlockFormDrawer({ condominiumId, block, onClose, onSaved }: Bloc
         try {
             if (block) await blockService.updateBlock(condominiumId, block.id, name.trim());
             else await blockService.createBlock(condominiumId, name.trim());
+            toast.success(block ? 'Bloco atualizado' : `Bloco ${name.trim()} adicionado`);
             onSaved();
         } catch (err) {
             setSubmitError(err instanceof ApiError ? err.message : 'Não foi possível salvar o bloco.');

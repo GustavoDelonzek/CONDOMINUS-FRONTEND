@@ -22,6 +22,7 @@ import { useCondo } from '../../contexts/CondoContext';
 import { usePendingCounts } from '../../contexts/DashboardSummaryContext';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { isSplitView } from '../../lib/layout';
+import { toast } from '../../lib/toast';
 import { useMasterDetailFocus } from '../../hooks/useMasterDetailFocus';
 import { UNANSWERED_FILTER_PARAM, UNANSWERED_FILTER_VALUE } from '../../lib/inboxLinks';
 import * as occurrenceService from '../../services/occurrenceService';
@@ -594,6 +595,13 @@ export function TicketsInbox() {
                 setComposerText('');
                 setNotifyOnReply(true);
             }
+            if (effectiveMode === 'public_reply') {
+                toast.success('Resposta registrada', {
+                    description: notifyOnReply ? 'O morador é avisado pelo WhatsApp.' : undefined,
+                });
+            } else {
+                toast.success('Nota interna registrada');
+            }
             refreshAll();
         } catch (err) {
             if (selectedIdRef.current === sentFor) {
@@ -664,6 +672,9 @@ export function TicketsInbox() {
             setSelected(updated);
             refreshAll();
             setStatusDrawerOpen(false);
+            toast.success('Ocorrência atualizada', {
+                description: `${updated.protocol} · ${OCCURRENCE_STATUS[updated.status].label}`,
+            });
         } catch (err) {
             const fields = fieldErrors(err);
             if (fields.close_reason || fields.close_reason_note) {

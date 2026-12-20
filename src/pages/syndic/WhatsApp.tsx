@@ -9,6 +9,7 @@ import * as membershipService from '../../services/membershipService';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import type { BackendMessageLog, WhatsAppInstanceStatusResponse } from '../../services/whatsappService';
 import { formatDate, formatDateTime } from '../../lib/format';
+import { toast } from '../../lib/toast';
 import { WHATSAPP_CONNECTION, type WhatsAppConnectionView } from '../../lib/status';
 import { WhatsAppText } from '../../components/ui/WhatsAppPreview';
 import { Badge } from '@/components/ui/Badge';
@@ -199,7 +200,10 @@ function WhatsAppPage() {
                     if (res.state === 'open') {
                         setQrCode(null);
                         setRefreshToken((t) => t + 1);
-                        if (viewOf(res) === 'open') reportConnected(activeCondoId);
+                        if (viewOf(res) === 'open') {
+                            reportConnected(activeCondoId);
+                            toast.success('WhatsApp conectado');
+                        }
                     }
                 })
                 .catch(() => {});

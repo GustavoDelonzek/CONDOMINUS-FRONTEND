@@ -3,6 +3,7 @@ import { ApiError } from '../../services/apiClient';
 import * as unitService from '../../services/unitService';
 import type { BackendUnit } from '../../services/unitService';
 import type { BackendBlock } from '../../services/blockService';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
@@ -54,6 +55,7 @@ export function UnitFormDrawer({ condominiumId, unit, blocks, onClose, onSaved }
             } else {
                 await unitService.createUnit(condominiumId, { block_id: blockId, number: number.trim(), floor: floor.trim() });
             }
+            toast.success(unit ? 'Unidade atualizada' : `Unidade ${number.trim()} adicionada`);
             onSaved();
         } catch (err) {
             setSubmitError(err instanceof ApiError ? err.message : 'Não foi possível salvar a unidade.');

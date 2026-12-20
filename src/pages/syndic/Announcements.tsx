@@ -1,10 +1,11 @@
 import { Suspense, useEffect, useState } from 'react';
-import { ChevronRight, Megaphone, Plus, RefreshCw, X } from 'lucide-react';
+import { ChevronRight, Megaphone, Plus, RefreshCw } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import * as announcementService from '../../services/announcementService';
 import type { AnnouncementListMeta, AnnouncementRecipient, BackendAnnouncement } from '../../services/announcementService';
 import { describeApiError } from '../../lib/apiErrors';
 import { formatDateTime } from '../../lib/format';
+import { toast } from '../../lib/toast';
 import { lazyModal } from '../../lib/lazyModal';
 import { ANNOUNCEMENT_RECIPIENT_STATUS } from '../../lib/status';
 import {
@@ -38,11 +39,11 @@ function plural(count: number, one: string, many: string) {
     return `${count} ${count === 1 ? one : many}`;
 }
 
-/** Notice after a creation: how many will receive it (the API tells only then). */
+/** Toast description after a creation: how many will receive it (the API tells only then). */
 function createdNotice(announcement: BackendAnnouncement) {
     const { total, opted_out: optedOut } = announcement.counts;
     const receiving = total - optedOut;
-    const parts = [`Comunicado criado: ${plural(receiving, 'pessoa vai receber', 'pessoas vão receber')}.`];
+    const parts = [`${plural(receiving, 'pessoa vai receber', 'pessoas vão receber')}.`];
     if (optedOut > 0) {
         parts.push(`${plural(optedOut, 'pessoa pediu', 'pessoas pediram')} para não receber comunicados.`);
     }
@@ -77,7 +78,6 @@ export function Announcements() {
 
     const [formOpen, setFormOpen] = useState(false);
     const [detailId, setDetailId] = useState<string | null>(null);
-    const [notice, setNotice] = useState<string | null>(null);
 
     // Another condominium: nothing of the previous one stays on screen.
     const [listedCondoId, setListedCondoId] = useState(activeCondoId);
@@ -86,7 +86,6 @@ export function Announcements() {
         setList(null);
         setFormOpen(false);
         setDetailId(null);
-        setNotice(null);
         setPage(1);
     }
 
@@ -191,13 +190,6 @@ export function Announcements() {
                 }
             />
 
-            {notice && (
-                <div role="status" className="flex items-start gap-3 bg-success-soft border border-success-accent/40 text-success-soft-foreground text-sm rounded-lg px-4 py-3">
-                    <p className="flex-1">{notice}</p>
-                    <IconButton onClick={() => setNotice(null)} title="Fechar aviso" aria-label="Fechar aviso" icon={<X />} />
-                </div>
-            )}
-
             {loadError && <ErrorState message={loadError} onRetry={refresh} />}
 
             {!(!list && loadError) && (
@@ -227,7 +219,7 @@ export function Announcements() {
                         onClose={() => setFormOpen(false)}
                         onCreated={(created) => {
                             setFormOpen(false);
-                            setNotice(createdNotice(created));
+                            toast.success('Comunicado criado', { description: createdNotice(created), long: true });
                             setPage(1);
                             refresh();
                         }}

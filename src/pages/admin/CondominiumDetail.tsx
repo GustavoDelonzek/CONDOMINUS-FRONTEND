@@ -17,6 +17,7 @@ import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { cardVariants } from '@/components/ui/cardVariants';
 import { cn } from '@/lib/utils';
+import { toast } from '@/lib/toast';
 
 function useResourceCount(id: string | undefined, fetcher: (condominiumId: string) => Promise<{ meta: { total: number } }>) {
     const [count, setCount] = useState<number | null>(null);
@@ -53,7 +54,6 @@ export function CondominiumDetail() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
-    const [saved, setSaved] = useState(false);
 
     const blocks = useResourceCount(id, (condoId) => blockService.listBlocks(condoId, 1));
     const units = useResourceCount(id, (condoId) => unitService.listUnits(condoId, { perPage: 1 }));
@@ -87,11 +87,10 @@ export function CondominiumDetail() {
         if (!id) return;
         setSaving(true);
         setSaveError(null);
-        setSaved(false);
         try {
             const updated = await condominiumService.updateCondominium(id, { name, address_full: addressFull });
             setCondominium(updated);
-            setSaved(true);
+            toast.success('Alterações salvas', { description: updated.name });
         } catch (err) {
             setSaveError(err instanceof ApiError ? err.message : 'Não foi possível salvar as alterações.');
         } finally {
@@ -161,7 +160,6 @@ export function CondominiumDetail() {
                                 </div>
 
                                 {saveError && <p className="text-xs text-destructive">{saveError}</p>}
-                                {saved && !hasChanges && <p className="text-xs text-success">Alterações salvas.</p>}
 
                                 <div className="flex items-center gap-3 pt-2 border-t border-border">
                                     <Button onClick={handleSave} disabled={!hasChanges || !name.trim()} loading={saving}>

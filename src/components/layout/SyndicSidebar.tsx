@@ -202,6 +202,8 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
 
       <nav
         aria-label="Menu principal"
+        /* data-bottom-nav: o toast sobe acima desta barra no celular (index.css, --toast-offset-bottom). */
+        data-bottom-nav
         className="print:hidden flex md:hidden fixed bottom-0 left-0 right-0 h-16 bg-sidebar border-t border-sidebar-border items-stretch justify-around px-1 z-header"
       >
         {mobileBarItems.map((item) => {

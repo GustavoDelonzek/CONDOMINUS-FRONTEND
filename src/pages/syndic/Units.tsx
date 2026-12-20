@@ -12,6 +12,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { naturalCompare } from '../../lib/sort';
+import { toast } from '../../lib/toast';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { UnitFormDrawer } from '@/components/ui/UnitFormDrawer';
@@ -59,7 +60,6 @@ export function Units() {
 
     const [deleteTarget, setDeleteTarget] = useState<BackendUnit | null>(null);
     const [deleting, setDeleting] = useState(false);
-    const [deleteError, setDeleteError] = useState<string | null>(null);
 
     useEffect(() => {
         if (!activeCondoId) return;
@@ -153,14 +153,14 @@ export function Units() {
     async function handleDelete() {
         if (!activeCondoId || !deleteTarget) return;
         setDeleting(true);
-        setDeleteError(null);
         try {
             await unitService.deleteUnit(activeCondoId, deleteTarget.id);
+            toast.success(`Unidade ${deleteTarget.number} excluída`);
             setDeleteTarget(null);
             setRefreshToken((t) => t + 1);
         } catch (err) {
             setDeleteTarget(null);
-            setDeleteError(err instanceof ApiError ? err.message : 'Não foi possível excluir a unidade.');
+            toast.error(err instanceof ApiError ? err.message : 'Não foi possível excluir a unidade.');
         } finally {
             setDeleting(false);
         }
@@ -220,11 +220,6 @@ export function Units() {
                 </FormField>
             </div>
 
-            {deleteError && (
-                <p role="alert" className="text-caption text-danger">
-                    {deleteError}
-                </p>
-            )}
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
             {residentsError && (
                 <p className="text-xs text-muted-foreground -mt-4">
@@ -275,10 +270,7 @@ export function Units() {
                                     />
                                     <IconButton
                                         variant="danger"
-                                        onClick={() => {
-                                            setDeleteError(null);
-                                            setDeleteTarget(unit);
-                                        }}
+                                        onClick={() => setDeleteTarget(unit)}
                                         title="Excluir"
                                         aria-label={`Excluir ${label} (${blockName(unit.block_id)})`}
                                         icon={<Trash2 />}

@@ -7,6 +7,7 @@ import type { BackendBlock } from '../../services/blockService';
 import * as unitService from '../../services/unitService';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { naturalCompare } from '../../lib/sort';
+import { toast } from '../../lib/toast';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
@@ -32,7 +33,6 @@ export function Blocks() {
 
     const [deleteTarget, setDeleteTarget] = useState<BackendBlock | null>(null);
     const [deleting, setDeleting] = useState(false);
-    const [deleteError, setDeleteError] = useState<string | null>(null);
 
     useEffect(() => {
         if (!activeCondoId) return;
@@ -89,14 +89,14 @@ export function Blocks() {
     async function handleDelete() {
         if (!activeCondoId || !deleteTarget) return;
         setDeleting(true);
-        setDeleteError(null);
         try {
             await blockService.deleteBlock(activeCondoId, deleteTarget.id);
+            toast.success(`Bloco ${deleteTarget.name} excluído`);
             setDeleteTarget(null);
             setRefreshToken((t) => t + 1);
         } catch (err) {
             setDeleteTarget(null);
-            setDeleteError(err instanceof ApiError ? err.message : 'Não foi possível excluir o bloco.');
+            toast.error(err instanceof ApiError ? err.message : 'Não foi possível excluir o bloco.');
         } finally {
             setDeleting(false);
         }
@@ -114,11 +114,6 @@ export function Blocks() {
                 }
             />
 
-            {deleteError && (
-                <p role="alert" className="text-caption text-danger">
-                    {deleteError}
-                </p>
-            )}
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
             {unitCountsError && !loadError && (
                 <p className="text-xs text-muted-foreground -mt-4">
@@ -157,10 +152,7 @@ export function Blocks() {
                                 />
                                 <IconButton
                                     variant="danger"
-                                    onClick={() => {
-                                        setDeleteError(null);
-                                        setDeleteTarget(block);
-                                    }}
+                                    onClick={() => setDeleteTarget(block)}
                                     title="Excluir"
                                     aria-label={`Excluir ${block.name}`}
                                     icon={<Trash2 />}

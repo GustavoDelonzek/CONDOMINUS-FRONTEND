@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, QrCode, Upload, UserCheck, UserX, Users, X } from 'lucide-react';
+import { Pencil, Plus, QrCode, Upload, UserCheck, UserX, Users } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import * as residentService from '../../services/residentService';
 import type { BackendResident, ResidentListMeta, ResidentStatus } from '../../services/residentService';
@@ -8,6 +8,7 @@ import * as blockService from '../../services/blockService';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { colorFor, initialsFor } from '../../lib/avatar';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { toast } from '../../lib/toast';
 import { lazyModal } from '../../lib/lazyModal';
 import { RESIDENT_ONBOARDING, RESIDENT_RELATIONSHIP, RESIDENT_ROLE, RESIDENT_STATUS } from '../../lib/status';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
@@ -84,11 +85,9 @@ export function Residents() {
     const [formTarget, setFormTarget] = useState<BackendResident | null | undefined>(undefined);
     const [importOpen, setImportOpen] = useState(false);
     const [posterOpen, setPosterOpen] = useState(false);
-    const [notices, setNotices] = useState<string[]>([]);
 
     const [deactivateTarget, setDeactivateTarget] = useState<BackendResident | null>(null);
     const [actioningId, setActioningId] = useState<string | null>(null);
-    const [actionError, setActionError] = useState<string | null>(null);
 
     // Another condominium: nothing of the previous one stays on screen.
     const [listedCondoId, setListedCondoId] = useState(activeCondoId);
@@ -100,8 +99,6 @@ export function Residents() {
         setImportOpen(false);
         setPosterOpen(false);
         setDeactivateTarget(null);
-        setNotices([]);
-        setActionError(null);
         setPage(1);
     }
 
@@ -181,14 +178,14 @@ export function Residents() {
     async function handleDeactivate() {
         if (!activeCondoId || !deactivateTarget) return;
         setActioningId(deactivateTarget.id);
-        setActionError(null);
         try {
             await residentService.deactivateResident(activeCondoId, deactivateTarget.id);
+            toast.success(`Cadastro de ${deactivateTarget.full_name} desativado`);
             setDeactivateTarget(null);
             refresh();
         } catch (err) {
             setDeactivateTarget(null);
-            setActionError(describeApiError(err, 'Não foi possível desativar o cadastro.'));
+            toast.error(describeApiError(err, 'Não foi possível desativar o cadastro.'));
         } finally {
             setActioningId(null);
         }
@@ -197,14 +194,14 @@ export function Residents() {
     async function handleReactivate(resident: BackendResident) {
         if (!activeCondoId) return;
         setActioningId(resident.id);
-        setActionError(null);
         try {
             await residentService.reactivateResident(activeCondoId, resident.id);
+            toast.success(`Cadastro de ${resident.full_name} reativado`);
             refresh();
         } catch (err) {
             // E.g. the person already has another active link with this unit.
             const fields = Object.values(fieldErrors(err));
-            setActionError(fields[0] ?? describeApiError(err, 'Não foi possível reativar o cadastro.'));
+            toast.error(fields[0] ?? describeApiError(err, 'Não foi possível reativar o cadastro.'));
         } finally {
             setActioningId(null);
         }
@@ -337,24 +334,6 @@ export function Residents() {
                 }
             />
 
-            {notices.length > 0 && (
-                <div className="flex items-start gap-3 bg-warning-soft border border-warning-accent/40 text-warning-soft-foreground text-sm rounded-lg px-4 py-3">
-                    <div className="flex-1 flex flex-col gap-1">
-                        {notices.map((notice, i) => (
-                            <p key={i}>{notice}</p>
-                        ))}
-                    </div>
-                    <IconButton onClick={() => setNotices([])} title="Fechar aviso" aria-label="Fechar aviso" icon={<X />} />
-                </div>
-            )}
-
-            {actionError && (
-                <div className="flex items-start gap-3 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                    <p className="flex-1">{actionError}</p>
-                    <IconButton onClick={() => setActionError(null)} title="Fechar aviso" aria-label="Fechar aviso" icon={<X />} />
-                </div>
-            )}
-
             <div className="flex flex-col md:flex-row md:items-center gap-3">
                 <div className="md:w-96">
                     <SegmentedTabs
@@ -412,9 +391,8 @@ export function Residents() {
                         units={units}
                         unitsError={unitsError}
                         onClose={() => setFormTarget(undefined)}
-                        onSaved={(messages) => {
+                        onSaved={() => {
                             setFormTarget(undefined);
-                            setNotices(messages);
                             refresh();
                         }}
                     />
