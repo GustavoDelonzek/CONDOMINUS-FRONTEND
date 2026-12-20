@@ -552,7 +552,7 @@ export function Reservations() {
                             <div className="flex items-center gap-4 lg:max-xl:gap-2">
                                 <button
                                     onClick={() => setCreating(true)}
-                                    className="bg-brand text-white px-3 lg:max-xl:px-2 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 lg:max-xl:gap-1 whitespace-nowrap hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
+                                    className="bg-brand text-white min-h-11 px-3 lg:max-xl:px-2 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 lg:max-xl:gap-1 whitespace-nowrap hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
                                 >
                                     <Plus size={16} /> Nova reserva
                                 </button>
@@ -644,7 +644,7 @@ export function Reservations() {
                                             {hasExtraFilters && (
                                                 <button
                                                     onClick={clearFilters}
-                                                    className="text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
+                                                    className="inline-flex items-center min-h-11 text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
                                                 >
                                                     Limpar filtros
                                                 </button>
@@ -657,6 +657,7 @@ export function Reservations() {
 
                         <div className="mb-4">
                             <SegmentedTabs
+                                label="Status"
                                 value={activeTab}
                                 onChange={handleTabChange}
                                 options={[
@@ -687,36 +688,38 @@ export function Reservations() {
                                 <EmptyState className="py-12" message="Nenhuma reserva encontrada." />
                             ) : (
                                 items.map((res) => (
-                                    <div
+                                    <button
                                         key={res.id}
+                                        type="button"
                                         onClick={() => setSelectedRes(res)}
-                                        className={`p-4 md:p-6 cursor-pointer transition-colors border-b border-border relative
+                                        aria-current={selectedId === res.id ? 'true' : undefined}
+                                        className={`block w-full text-left p-4 md:p-6 cursor-pointer transition-colors border-b border-border relative focus-visible:-outline-offset-2
                                             ${selectedId === res.id ? 'bg-background border-l-[3px] border-l-brand' : 'bg-card hover:bg-accent/20 border-l-[3px] border-l-transparent'}
                                         `}
                                     >
-                                        <div className="flex justify-between items-start mb-3">
-                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="flex justify-between items-start mb-3">
+                                            <span className="flex items-center gap-1.5 flex-wrap">
                                                 <span className="text-xs font-black text-foreground">{res.protocol}</span>
                                                 <StatusBadge status={res.status} />
-                                            </div>
+                                            </span>
                                             <span className="text-[11px] text-muted-foreground font-medium">
                                                 {formatDate(res.created_at)}
                                             </span>
-                                        </div>
-                                        <h4 className="font-bold text-sm text-foreground mb-1 leading-tight">
+                                        </span>
+                                        <span className="block font-bold text-sm text-foreground mb-1 leading-tight">
                                             {res.common_area?.name ?? 'Área removida'}
-                                        </h4>
-                                        <p className="text-[11px] text-muted-foreground mb-4 line-clamp-2 leading-relaxed">
+                                        </span>
+                                        <span className="text-[11px] text-muted-foreground mb-4 line-clamp-2 leading-relaxed">
                                             {isBlockReservation(res)
                                                 ? `Área bloqueada: ${formatPeriod(res.start_time, res.end_time)}.`
                                                 : `Reserva solicitada por ${res.user?.full_name ?? 'morador'} para ${formatPeriod(res.start_time, res.end_time)}.`}
-                                        </p>
-                                        <div className="flex items-center justify-between">
+                                        </span>
+                                        <span className="flex items-center justify-between">
                                             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-accent text-[10px] font-bold text-muted-foreground uppercase rounded">
                                                 {res.unit ? unitLabel(res.unit, unitBlocks) : isBlockReservation(res) ? 'Condomínio' : '—'}
                                             </span>
-                                        </div>
-                                    </div>
+                                        </span>
+                                    </button>
                                 ))
                             )}
                         </div>

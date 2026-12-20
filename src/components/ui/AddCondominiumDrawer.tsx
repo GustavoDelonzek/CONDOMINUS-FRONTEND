@@ -115,7 +115,7 @@ export function AddCondominiumDrawer({ open, onClose, onSubmit }: AddCondominium
                     <button
                         onClick={handleCancel}
                         aria-label="Fechar"
-                        className="text-muted-foreground hover:text-foreground transition-colors mt-0.5"
+                        className="inline-flex items-center justify-center min-w-11 min-h-11 -mr-3 -mt-2.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                     >
                         <X size={18} />
                     </button>

@@ -51,7 +51,7 @@ export function CondominiumTable({
                     {canCreate && (
                         <button
                             onClick={onAddCondominium}
-                            className="flex items-center gap-2 px-4 py-1.5 text-sm font-semibold text-white bg-brand rounded-lg hover:opacity-90 transition-opacity whitespace-nowrap"
+                            className="flex items-center gap-2 min-h-11 px-4 py-1.5 text-sm font-semibold text-white bg-brand rounded-lg hover:opacity-90 transition-opacity whitespace-nowrap"
                         >
                             + Novo Condomínio
                         </button>
@@ -84,7 +84,7 @@ export function CondominiumTable({
                         <p className="hidden md:block text-sm text-muted-foreground">{formatDate(condo.created_at)}</p>
                         <div className="flex items-center gap-3">
                             <button
-                                className="text-muted-foreground hover:text-foreground transition-colors"
+                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                                 title="Ver detalhe"
                                 aria-label="Ver detalhe"
                                 onClick={() => onView(condo.id)}
@@ -112,14 +112,14 @@ export function CondominiumTable({
                     <button
                         onClick={onPrev}
                         disabled={currentPage <= 1}
-                        className="px-4 py-1.5 text-sm border border-border rounded-lg text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        className="min-h-11 px-4 py-1.5 text-sm border border-border rounded-lg text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
                         Anterior
                     </button>
                     <button
                         onClick={onNext}
                         disabled={currentPage >= lastPage}
-                        className="px-4 py-1.5 text-sm bg-brand text-white rounded-lg hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+                        className="min-h-11 px-4 py-1.5 text-sm bg-brand text-white rounded-lg hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
                     >
                         Próxima
                     </button>

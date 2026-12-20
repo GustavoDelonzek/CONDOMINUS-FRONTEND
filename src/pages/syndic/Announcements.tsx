@@ -173,7 +173,16 @@ export function Announcements() {
                                         className="hover:bg-accent/30 transition-colors cursor-pointer"
                                     >
                                         <td className="px-6 py-4 max-w-xs">
-                                            <p className="font-semibold text-foreground truncate">{announcement.title}</p>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setDetailId(announcement.id);
+                                                }}
+                                                className="block max-w-full font-semibold text-foreground text-left truncate cursor-pointer"
+                                            >
+                                                {announcement.title}
+                                            </button>
                                             <p className="text-xs text-muted-foreground mt-0.5">
                                                 {plural(announcement.counts.total, 'destinatário', 'destinatários')}
                                                 {announcement.counts.opted_out > 0 &&
@@ -193,8 +202,9 @@ export function Announcements() {
                                                     e.stopPropagation();
                                                     setDetailId(announcement.id);
                                                 }}
+                                                tabIndex={-1}
+                                                aria-hidden="true"
                                                 title="Ver destinatários"
-                                                aria-label={`Ver destinatários de "${announcement.title}"`}
                                                 className="inline-flex items-center justify-center min-w-11 min-h-11 p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-lg transition-colors cursor-pointer"
                                             >
                                                 <ChevronRight size={16} />

@@ -333,7 +333,7 @@ export function SyndicDashboard() {
                     <button
                         onClick={refresh}
                         disabled={isFetching}
-                        className="flex items-center gap-1.5 font-semibold text-brand bg-brand/10 hover:bg-brand/20 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-60 cursor-pointer"
+                        className="flex items-center gap-1.5 min-h-11 font-semibold text-brand bg-brand/10 hover:bg-brand/20 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-60 cursor-pointer"
                     >
                         <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
                         Atualizar

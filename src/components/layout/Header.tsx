@@ -35,7 +35,7 @@ export function Header({ title, onLogout }: HeaderProps) {
                         onClick={onLogout}
                         title="Sair"
                         aria-label="Sair"
-                        className="text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
                     >
                         <LogOut size={18} />
                     </button>

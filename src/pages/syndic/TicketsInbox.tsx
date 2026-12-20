@@ -837,7 +837,7 @@ export function TicketsInbox() {
                                     {hasExtraFilters && (
                                         <button
                                             onClick={clearFilters}
-                                            className="text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
+                                            className="inline-flex items-center min-h-11 text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
                                         >
                                             Limpar filtros
                                         </button>
@@ -849,6 +849,7 @@ export function TicketsInbox() {
 
                     <div className="mb-4">
                         <SegmentedTabs
+                            label="Status"
                             value={activeTab}
                             onChange={handleTabChange}
                             options={[
@@ -913,19 +914,21 @@ export function TicketsInbox() {
                         items.map((occ) => {
                             const overdue = isOverdue(occ, now);
                             return (
-                                <div
+                                <button
                                     key={occ.id}
+                                    type="button"
                                     onClick={() => setSelected(occ)}
-                                    className={`p-4 md:p-5 border-b border-border cursor-pointer transition-colors relative
+                                    aria-current={selectedId === occ.id ? 'true' : undefined}
+                                    className={`block w-full text-left p-4 md:p-5 border-b border-border cursor-pointer transition-colors relative focus-visible:-outline-offset-2
                 ${selectedId === occ.id ? 'bg-brand/5 border-l-4 border-l-brand' : 'hover:bg-accent/50 border-l-4 border-l-transparent'}
               `}
                                 >
-                                    <div className="flex justify-between items-start mb-2">
-                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="flex justify-between items-start mb-2">
+                                        <span className="flex items-center gap-1.5 flex-wrap">
                                             <span className="text-xs font-black text-foreground">{occ.protocol}</span>
                                             <StatusBadge status={occ.status} />
                                             <PriorityBadge priority={occ.priority} />
-                                        </div>
+                                        </span>
                                         <span
                                             title={
                                                 overdue
@@ -934,23 +937,28 @@ export function TicketsInbox() {
                                             }
                                             className={`inline-flex items-center gap-1 text-xs font-medium shrink-0 ml-2 ${overdue ? 'text-red-500 font-bold' : 'text-muted-foreground'}`}
                                         >
-                                            {overdue && <AlertTriangle size={12} />}
+                                            {overdue && <AlertTriangle size={12} aria-hidden="true" />}
+                                            {overdue && (
+                                                <span className="sr-only">
+                                                    Sem resposta há mais de {FIRST_RESPONSE_LIMIT_HOURS} h:
+                                                </span>
+                                            )}
                                             {formatAge(occ.created_at, now)}
                                         </span>
-                                    </div>
-                                    <p className="font-bold text-sm text-foreground mb-1 leading-tight line-clamp-2">
+                                    </span>
+                                    <span className="font-bold text-sm text-foreground mb-1 leading-tight line-clamp-2">
                                         {occurrenceHeading(occ)}
-                                    </p>
+                                    </span>
 
-                                    <div className="flex items-center justify-between mt-2">
+                                    <span className="flex items-center justify-between mt-2">
                                         <span className="inline-flex items-center gap-1 bg-accent px-2 py-1 rounded text-[10px] font-bold text-muted-foreground uppercase">
                                             {occ.category_label}
                                         </span>
                                         <span className="text-xs font-semibold text-muted-foreground tracking-wide">
                                             {unitLabel(occ)}
                                         </span>
-                                    </div>
-                                </div>
+                                    </span>
+                                </button>
                             );
                         })
                     )}
@@ -1083,20 +1091,24 @@ export function TicketsInbox() {
                                 </section>
 
                                 <section aria-label="Responder" className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
-                                    <div className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
+                                    <div role="group" aria-label="Tipo de mensagem" className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
                                         <button
+                                            type="button"
                                             onClick={() => setComposerMode('public_reply')}
                                             disabled={isClosed}
+                                            aria-pressed={effectiveMode === 'public_reply'}
                                             title={isClosed ? 'Ocorrência encerrada: não aceita novas respostas' : undefined}
-                                            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                            className={`min-h-11 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                                                 effectiveMode === 'public_reply' ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
                                             }`}
                                         >
                                             Responder
                                         </button>
                                         <button
+                                            type="button"
                                             onClick={() => setComposerMode('internal_note')}
-                                            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                            aria-pressed={effectiveMode === 'internal_note'}
+                                            className={`min-h-11 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                                                 effectiveMode === 'internal_note' ? 'bg-card text-amber-600 shadow-sm' : 'text-muted-foreground hover:text-foreground'
                                             }`}
                                         >

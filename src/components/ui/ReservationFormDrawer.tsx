@@ -278,7 +278,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                             setSubmitError(null);
                                         }}
                                         disabled={submitting}
-                                        className="text-xs font-semibold text-brand hover:opacity-80 transition-opacity cursor-pointer shrink-0"
+                                        className="inline-flex items-center min-h-11 px-2 -mr-2 text-xs font-semibold text-brand hover:opacity-80 transition-opacity cursor-pointer shrink-0"
                                     >
                                         Trocar
                                     </button>
@@ -378,7 +378,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                         <button
                                             type="button"
                                             onClick={() => setAvailabilityToken((t) => t + 1)}
-                                            className="text-xs font-semibold text-brand hover:opacity-80 cursor-pointer shrink-0"
+                                            className="inline-flex items-center min-h-11 text-xs font-semibold text-brand hover:opacity-80 cursor-pointer shrink-0"
                                         >
                                             Tentar de novo
                                         </button>
@@ -388,7 +388,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                         Nenhum horário livre nos próximos {AVAILABILITY_DAYS} dias.
                                     </p>
                                 ) : (
-                                    <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto" role="group">
+                                    <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto" role="group" aria-label="Data">
                                         {days.map((d) => (
                                             <button
                                                 key={d.date}
@@ -416,7 +416,7 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
 
                         {selectedDay && currentAvailability && (
                             <Section label="Horário">
-                                <div className="flex flex-col gap-2" role="group">
+                                <div className="flex flex-col gap-2" role="group" aria-label="Horário">
                                     {selectedDay.slots.map((s) => {
                                         const active =
                                             s.start_time === selectedSlot?.start_time && s.end_time === selectedSlot?.end_time;

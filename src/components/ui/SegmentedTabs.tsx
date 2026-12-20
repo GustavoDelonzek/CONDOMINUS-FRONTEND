@@ -7,6 +7,8 @@ interface SegmentedTabsOption<T extends string> {
 }
 
 interface SegmentedTabsProps<T extends string> {
+    /** Accessible name of the group, read by screen readers (e.g. "Status"). */
+    label: string;
     value: T;
     onChange: (value: T) => void;
     options: SegmentedTabsOption<T>[];
@@ -18,7 +20,12 @@ const GRID_COLS_CLASS: Record<number, string> = {
     4: 'grid-cols-4',
 };
 
-export function SegmentedTabs<T extends string>({ value, onChange, options }: SegmentedTabsProps<T>) {
+/**
+ * Single-choice filter over the list below it. ARIA pattern of the panel (FRONT #42):
+ * a `role="group"` with a name and `aria-pressed` buttons, the same as the Reports period
+ * toggle; Tab moves between options and Enter/Space picks one (see docs/design-system.md).
+ */
+export function SegmentedTabs<T extends string>({ label, value, onChange, options }: SegmentedTabsProps<T>) {
     // Five or more do not fit side by side in the inbox column: one row that
     // scrolls sideways instead of wrapping into two (FRONT #43).
     const scrolls = options.length > 4;
@@ -39,6 +46,8 @@ export function SegmentedTabs<T extends string>({ value, onChange, options }: Se
     return (
         <div
             ref={rowRef}
+            role="group"
+            aria-label={label}
             className={`${
                 scrolls ? 'relative flex overflow-x-auto custom-scrollbar' : `grid ${GRID_COLS_CLASS[options.length] ?? 'grid-cols-2'}`
             } gap-1 bg-accent/50 rounded-xl p-1`}
@@ -46,11 +55,12 @@ export function SegmentedTabs<T extends string>({ value, onChange, options }: Se
             {options.map((opt) => (
                 <button
                     key={opt.value}
+                    type="button"
                     onClick={() => onChange(opt.value)}
                     aria-pressed={value === opt.value}
                     className={`${
                         scrolls ? 'grow shrink-0 whitespace-nowrap px-3' : 'px-1.5 lg:max-xl:px-0.5 truncate'
-                    } py-2 cursor-pointer rounded-lg text-[11px] sm:text-xs lg:max-xl:text-[11px] font-bold leading-tight text-center transition-colors ${
+                    } min-h-11 py-2 cursor-pointer rounded-lg text-[11px] sm:text-xs lg:max-xl:text-[11px] font-bold leading-tight text-center transition-colors ${
                         value === opt.value ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
                     }`}
                 >
