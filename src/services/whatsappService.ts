@@ -2,10 +2,20 @@ import { apiRequest } from './apiClient';
 
 export type WhatsAppInstanceStatus = 'not_configured' | 'connecting' | 'open' | 'close';
 
+/** The provider's state of the instance (CONDOMINUS#47); null when not configured. */
+export type WhatsAppConnectionState = 'open' | 'connecting' | 'close';
+
 export interface WhatsAppInstanceStatusResponse {
   status_code: number;
   status: WhatsAppInstanceStatus;
   phone_number_connected: string | null;
+  state: WhatsAppConnectionState | null;
+  /** The provider answered now; false: the last state known, an "open" must not be trusted. */
+  state_live: boolean;
+  /** When the provider last told the state. */
+  state_checked_at: string | null;
+  /** The bot's number masked ("+55 42 9****-9043"), only while confirmed open. */
+  phone_number_masked: string | null;
 }
 
 export interface WhatsAppConnectResponse {

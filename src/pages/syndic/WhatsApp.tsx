@@ -7,44 +7,68 @@ import { ApiError } from '../../services/apiClient';
 import * as whatsappService from '../../services/whatsappService';
 import * as membershipService from '../../services/membershipService';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
-import type { BackendMessageLog, WhatsAppInstanceStatus } from '../../services/whatsappService';
-import { formatDate } from '../../lib/format';
+import type { BackendMessageLog, WhatsAppInstanceStatusResponse } from '../../services/whatsappService';
+import { formatDate, formatDateTime } from '../../lib/format';
 
-const STATUS_LABELS: Record<WhatsAppInstanceStatus, string> = {
+/**
+ * What the screen shows (FRONT #22). "open" only when the provider confirmed
+ * it now; a stale "open" is "unconfirmed", never "Conectado".
+ */
+type ConnectionView = 'not_configured' | 'connecting' | 'open' | 'close' | 'unconfirmed';
+
+function viewOf(res: WhatsAppInstanceStatusResponse | null): ConnectionView {
+    if (!res || res.state === null) return 'not_configured';
+    if (res.state === 'open') return res.state_live ? 'open' : 'unconfirmed';
+    return res.state;
+}
+
+const STATUS_LABELS: Record<ConnectionView, string> = {
     not_configured: 'Não Configurado',
     connecting: 'Conectando',
     open: 'Conectado',
     close: 'Desconectado',
+    unconfirmed: 'Não confirmado',
 };
 
-const STATUS_STYLES: Record<WhatsAppInstanceStatus, string> = {
+const STATUS_TITLES: Record<ConnectionView, string> = {
+    not_configured: 'Nenhum número conectado',
+    connecting: 'Aguardando pareamento',
+    open: 'WhatsApp conectado',
+    close: 'WhatsApp desconectado',
+    unconfirmed: 'Conexão não confirmada',
+};
+
+const STATUS_STYLES: Record<ConnectionView, string> = {
     not_configured: 'text-muted-foreground border-border bg-accent',
     connecting: 'text-amber-600 border-amber-200 bg-amber-50',
     open: 'text-emerald-600 border-emerald-200 bg-emerald-50',
     close: 'text-destructive border-destructive/20 bg-destructive/10',
+    unconfirmed: 'text-amber-600 border-amber-200 bg-amber-50',
 };
 
-const STATUS_ICON_STYLES: Record<WhatsAppInstanceStatus, string> = {
+const STATUS_ICON_STYLES: Record<ConnectionView, string> = {
     not_configured: 'bg-accent text-muted-foreground',
     connecting: 'bg-amber-50 text-amber-600',
     open: 'bg-emerald-50 text-emerald-600',
     close: 'bg-destructive/10 text-destructive',
+    unconfirmed: 'bg-amber-50 text-amber-600',
 };
 
-const STATUS_DESCRIPTIONS: Record<WhatsAppInstanceStatus, string> = {
+const STATUS_DESCRIPTIONS: Record<ConnectionView, string> = {
     not_configured: 'Conecte um número de WhatsApp para o bot atender os moradores deste condomínio.',
     connecting: 'Escaneie o QR Code para finalizar o pareamento.',
     open: 'O bot está ativo e respondendo os moradores por este número.',
     close: 'A conexão caiu. Conecte novamente para reativar o bot.',
+    unconfirmed: 'Não conseguimos confirmar a conexão com o WhatsApp agora. Verifique novamente em instantes.',
 };
 
-function StatusBadge({ status }: { status: WhatsAppInstanceStatus }) {
+function StatusBadge({ view }: { view: ConnectionView }) {
     return (
         <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider border ${STATUS_STYLES[status]}`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider border ${STATUS_STYLES[view]}`}
         >
             <span className="w-1.5 h-1.5 rounded-full bg-current" />
-            {STATUS_LABELS[status]}
+            {STATUS_LABELS[view]}
         </span>
     );
 }
@@ -114,12 +138,13 @@ export function WhatsApp() {
     const { activeCondoId } = useCondo();
     // Seen open here: the disconnected banner goes away at once (CONDOMINUS#47).
     const { reportConnected } = useWhatsAppConnection();
-    const [status, setStatus] = useState<WhatsAppInstanceStatus>('not_configured');
-    const [phoneNumber, setPhoneNumber] = useState<string | null>(null);
+    // The last GET /v1/whatsapp/instance: the only source of "Conectado" (FRONT #22).
+    const [instance, setInstance] = useState<WhatsAppInstanceStatusResponse | null>(null);
     const [qrCode, setQrCode] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [isConnecting, setIsConnecting] = useState(false);
+    const [isChecking, setIsChecking] = useState(false);
     const [connectError, setConnectError] = useState<string | null>(null);
 
     const [messages, setMessages] = useState<BackendMessageLog[]>([]);
@@ -133,17 +158,21 @@ export function WhatsApp() {
             .getInstanceStatus(activeCondoId)
             .then((res) => {
                 if (cancelled) return;
-                setStatus(res.status);
-                setPhoneNumber(res.phone_number_connected);
+                setInstance(res);
                 setLoadError(null);
-                if (res.status === 'open') reportConnected(activeCondoId);
+                if (viewOf(res) === 'open') {
+                    setQrCode(null);
+                    reportConnected(activeCondoId);
+                }
             })
             .catch((err) => {
                 if (cancelled) return;
                 setLoadError(err instanceof ApiError ? err.message : 'Não foi possível carregar o status do WhatsApp.');
             })
             .finally(() => {
-                if (!cancelled) setIsLoading(false);
+                if (cancelled) return;
+                setIsLoading(false);
+                setIsChecking(false);
             });
         return () => {
             cancelled = true;
@@ -167,8 +196,12 @@ export function WhatsApp() {
         };
     }, [activeCondoId, refreshToken]);
 
+    const backendView = viewOf(instance);
+    // A QR code on screen means pairing, whatever the last state said.
+    const view: ConnectionView = qrCode && backendView !== 'open' ? 'connecting' : backendView;
+
     useEffect(() => {
-        if (status !== 'connecting' || !activeCondoId) return;
+        if (view !== 'connecting' || !activeCondoId) return;
         let cancelled = false;
         // Only this screen polls the instance; paused while the tab is hidden (FRONT #20).
         const interval = setInterval(() => {
@@ -177,9 +210,8 @@ export function WhatsApp() {
                 .getInstanceStatus(activeCondoId)
                 .then((res) => {
                     if (cancelled) return;
-                    setStatus(res.status);
-                    setPhoneNumber(res.phone_number_connected);
-                    if (res.status === 'open') {
+                    setInstance(res);
+                    if (viewOf(res) === 'open') {
                         setQrCode(null);
                         setRefreshToken((t) => t + 1);
                         reportConnected(activeCondoId);
@@ -191,9 +223,9 @@ export function WhatsApp() {
             cancelled = true;
             clearInterval(interval);
         };
-    }, [status, activeCondoId, reportConnected]);
+    }, [view, activeCondoId, reportConnected]);
 
-    const isAwaitingScan = status === 'connecting' && !!qrCode;
+    const isAwaitingScan = view === 'connecting' && !!qrCode;
 
     useEffect(() => {
         if (!isAwaitingScan || !activeCondoId) return;
@@ -202,10 +234,8 @@ export function WhatsApp() {
             whatsappService
                 .connectInstance(activeCondoId)
                 .then((res) => {
-                    if (cancelled) return;
-                    setStatus(res.status);
-                    setQrCode(res.status === 'open' ? null : res.qrcode);
-                    if (res.status === 'open') reportConnected(activeCondoId);
+                    // Only the QR code is taken from here: the state comes from the poll above.
+                    if (!cancelled && res.qrcode) setQrCode(res.qrcode);
                 })
                 .catch(() => {});
         }, 20000);
@@ -213,7 +243,7 @@ export function WhatsApp() {
             cancelled = true;
             clearInterval(interval);
         };
-    }, [isAwaitingScan, activeCondoId, reportConnected]);
+    }, [isAwaitingScan, activeCondoId]);
 
     async function handleConnect() {
         if (!activeCondoId) return;
@@ -221,14 +251,23 @@ export function WhatsApp() {
         setConnectError(null);
         try {
             const res = await whatsappService.connectInstance(activeCondoId);
-            setStatus(res.status);
-            setQrCode(res.qrcode);
-            if (res.status === 'open') reportConnected(activeCondoId);
+            if (res.qrcode) {
+                setQrCode(res.qrcode);
+            } else {
+                // No QR code: open, or the provider did not answer. Only the
+                // status check may say "Conectado" (FRONT #22).
+                setRefreshToken((t) => t + 1);
+            }
         } catch (err) {
             setConnectError(err instanceof ApiError ? err.message : 'Não foi possível conectar o WhatsApp.');
         } finally {
             setIsConnecting(false);
         }
+    }
+
+    function handleCheckAgain() {
+        setIsChecking(true);
+        setRefreshToken((t) => t + 1);
     }
 
     return (
@@ -302,27 +341,33 @@ export function WhatsApp() {
                                 ) : (
                                     <div className="flex flex-col items-center text-center">
                                         <div
-                                            className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 ${STATUS_ICON_STYLES[status]}`}
+                                            className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 ${STATUS_ICON_STYLES[view]}`}
                                         >
-                                            {status === 'open' ? (
+                                            {view === 'open' ? (
                                                 <CheckCircle2 size={28} strokeWidth={1.5} />
                                             ) : (
                                                 <MessageCircle size={28} strokeWidth={1.5} />
                                             )}
                                         </div>
 
-                                        <StatusBadge status={status} />
+                                        <StatusBadge view={view} />
 
-                                        <p className="text-lg font-bold text-foreground mt-3 mb-1">
-                                            {phoneNumber ?? 'Nenhum número conectado'}
-                                        </p>
+                                        <p className="text-lg font-bold text-foreground mt-3 mb-1">{STATUS_TITLES[view]}</p>
+                                        {view === 'open' && (
+                                            <p className="text-sm font-semibold text-foreground mb-1 tabular-nums">
+                                                {instance?.phone_number_masked ?? 'Número não identificado'}
+                                            </p>
+                                        )}
                                         <p className="text-xs text-muted-foreground mb-6 leading-relaxed">
-                                            {STATUS_DESCRIPTIONS[status]}
+                                            {STATUS_DESCRIPTIONS[view]}
+                                            {view === 'unconfirmed' && instance?.state_checked_at && (
+                                                <> Última confirmação: {formatDateTime(instance.state_checked_at)}.</>
+                                            )}
                                         </p>
 
                                         {connectError && <p className="text-sm text-destructive mb-4">{connectError}</p>}
 
-                                        {status === 'connecting' && qrCode ? (
+                                        {view === 'connecting' && qrCode ? (
                                             <div className="w-full">
                                                 <img
                                                     src={qrCode}
@@ -344,20 +389,33 @@ export function WhatsApp() {
                                                     Gerar novo código
                                                 </button>
                                             </div>
-                                        ) : status === 'connecting' && !qrCode ? (
-                                            <p className="text-xs text-muted-foreground">Gerando QR Code...</p>
+                                        ) : view === 'unconfirmed' ? (
+                                            <button
+                                                onClick={handleCheckAgain}
+                                                disabled={isChecking}
+                                                className="w-full flex items-center justify-center gap-2 px-5 py-2.5 bg-brand text-white text-sm font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer shadow-sm"
+                                            >
+                                                <RefreshCw size={16} strokeWidth={2.5} />
+                                                {isChecking ? 'Verificando...' : 'Verificar novamente'}
+                                            </button>
                                         ) : (
                                             <button
                                                 onClick={handleConnect}
                                                 disabled={isConnecting}
                                                 className="w-full flex items-center justify-center gap-2 px-5 py-2.5 bg-brand text-white text-sm font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer shadow-sm"
                                             >
-                                                {status === 'open' ? (
+                                                {view === 'open' ? (
                                                     <RefreshCw size={16} strokeWidth={2.5} />
                                                 ) : (
                                                     <Smartphone size={16} strokeWidth={2.5} />
                                                 )}
-                                                {isConnecting ? 'Conectando...' : status === 'open' ? 'Reconectar' : 'Conectar'}
+                                                {isConnecting
+                                                    ? 'Conectando...'
+                                                    : view === 'open'
+                                                      ? 'Reconectar'
+                                                      : view === 'connecting'
+                                                        ? 'Mostrar QR Code'
+                                                        : 'Conectar'}
                                             </button>
                                         )}
                                     </div>
