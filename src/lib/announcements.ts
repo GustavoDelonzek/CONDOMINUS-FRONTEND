@@ -1,4 +1,4 @@
-import type { AnnouncementRecipientStatus, BackendAnnouncement } from '../services/announcementService';
+import type { BackendAnnouncement } from '../services/announcementService';
 
 /** Limits of the API (CONDOMINUS#17, StoreAnnouncementRequest). */
 export const ANNOUNCEMENT_MAX_TITLE = 120;
@@ -18,20 +18,6 @@ export function announcementMessage(title: string, body: string, asksConfirmatio
     const text = `*Comunicado do condomínio*\n*${title.trim()}*\n${body.trim()}\n`;
     return `${text}${asksConfirmation ? `\n${CONFIRMATION_LINE}` : ''}\n${OPT_OUT_LINE}`;
 }
-
-export const RECIPIENT_STATUS_LABELS: Record<AnnouncementRecipientStatus, string> = {
-    pending: 'Na fila',
-    sent: 'Enviado',
-    failed: 'Falhou',
-    opted_out: 'Pediu para sair',
-};
-
-export const RECIPIENT_STATUS_STYLES: Record<AnnouncementRecipientStatus, string> = {
-    pending: 'bg-amber-50 text-amber-700',
-    sent: 'bg-emerald-50 text-emerald-700',
-    failed: 'bg-red-50 text-red-600',
-    opted_out: 'bg-gray-100 text-gray-600',
-};
 
 /** Why a message failed, from the API's short code. */
 export function recipientErrorLabel(error: string | null) {

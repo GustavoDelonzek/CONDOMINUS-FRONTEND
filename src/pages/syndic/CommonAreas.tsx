@@ -7,8 +7,10 @@ import type { BackendCommonArea, BookingRules } from '../../services/commonAreaS
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { EditCommonAreaDrawer } from '../../components/ui/EditCommonAreaDrawer';
 import { formatDate } from '../../lib/format';
+import { COMMON_AREA_STATUS } from '../../lib/status';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
@@ -156,14 +158,16 @@ export function CommonAreas() {
                                         <div className="flex items-center gap-2 flex-wrap min-h-11 sm:min-h-0 pr-24 sm:pr-0">
                                             <p className="text-sm font-semibold text-foreground truncate">{area.name}</p>
                                             {area.capacity !== null && (
-                                                <span className="flex items-center gap-1 text-caption font-medium text-muted-foreground bg-accent px-2 py-0.5 rounded-full">
-                                                    <Users size={11} /> {area.capacity}
-                                                </span>
+                                                <Badge tone="neutral" title="Capacidade">
+                                                    <Users aria-hidden="true" />
+                                                    <span className="sr-only">Capacidade: </span>
+                                                    {area.capacity}
+                                                </Badge>
                                             )}
                                             {!area.is_active && (
-                                                <span className="text-caption font-medium text-destructive bg-destructive/10 px-2 py-0.5 rounded-full">
-                                                    Inativa
-                                                </span>
+                                                <Badge tone={COMMON_AREA_STATUS.inactive.tone} dot>
+                                                    {COMMON_AREA_STATUS.inactive.label}
+                                                </Badge>
                                             )}
                                         </div>
                                         {summary.length > 0 ? (
@@ -171,12 +175,9 @@ export function CommonAreas() {
                                                 <Clock size={12} className="shrink-0 mt-1 text-muted-foreground" aria-hidden="true" />
                                                 <ul aria-label="Regras de reserva" className="flex flex-wrap gap-1.5">
                                                     {summary.map((rule, i) => (
-                                                        <li
-                                                            key={`${i}-${rule}`}
-                                                            className="text-caption font-medium text-muted-foreground bg-accent px-2 py-0.5 rounded-full"
-                                                        >
-                                                            {rule}
-                                                        </li>
+                                                        <Badge key={`${i}-${rule}`} tone="neutral" asChild>
+                                                            <li>{rule}</li>
+                                                        </Badge>
                                                     ))}
                                                 </ul>
                                             </div>

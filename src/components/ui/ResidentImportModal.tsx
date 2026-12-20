@@ -157,7 +157,7 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                             <div
                                 className={`text-sm rounded-lg px-4 py-3 border ${
                                     committed
-                                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                        ? 'bg-success-soft border-success-accent/40 text-success-soft-foreground'
                                         : 'bg-accent/50 border-border text-foreground'
                                 }`}
                             >
@@ -180,7 +180,7 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                                     </p>
                                 )}
                                 {report.summary.warning > 0 && (
-                                    <p className="text-amber-700 mt-1">{report.summary.warning} linha(s) com aviso.</p>
+                                    <p className="text-warning-soft-foreground mt-1">{report.summary.warning} linha(s) com aviso.</p>
                                 )}
                             </div>
 
@@ -209,7 +209,7 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                                         {rows.map((row) => (
                                             <tr
                                                 key={row.line}
-                                                className={row.status === 'error' ? 'bg-red-50/60' : row.status === 'warning' ? 'bg-amber-50/60' : ''}
+                                                className={row.status === 'error' ? 'bg-danger-soft' : row.status === 'warning' ? 'bg-warning-soft' : ''}
                                             >
                                                 <td className="px-3 py-2 text-muted-foreground font-medium">{row.line}</td>
                                                 <td className="px-3 py-2 text-foreground">{row.data.nome || '—'}</td>
@@ -259,7 +259,7 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
 function RowResult({ row }: { row: ImportRow }) {
     const label = row.status === 'error' ? 'Erro' : row.action ? ACTION_LABELS[row.action] : '—';
     const color =
-        row.status === 'error' ? 'text-destructive' : row.status === 'warning' ? 'text-amber-700' : 'text-emerald-700';
+        row.status === 'error' ? 'text-destructive' : row.status === 'warning' ? 'text-warning-soft-foreground' : 'text-success-soft-foreground';
 
     return (
         <div>

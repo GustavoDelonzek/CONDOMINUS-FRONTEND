@@ -109,6 +109,22 @@ tons 500 da referência original (`#10B981`, `#EF4444`, `#F59E0B`) não passam A
 Exemplos de uso: `bg-success-soft text-success-soft-foreground`, `bg-danger text-white`, ponto
 `bg-warning-accent`. **Use o componente `Badge`** (§8) em vez de combinar à mão.
 
+**Contraste da `Badge`** (texto, medido com a fórmula da WCAG). Todas as 18 combinações passam AA:
+
+| Tom | `solid` (branco sobre `solid`) | `soft` (`soft-foreground` sobre `soft`) | `outline` (`soft-foreground` sobre card / fundo / muted) |
+|---|---|---|---|
+| success | 5,5:1 | 5,2:1 | 5,5 / 5,1 / 5,0:1 |
+| warning | 5,0:1 | 4,8:1 | 5,0 / 4,7 / 4,6:1 |
+| danger | 4,8:1 | 5,9:1 | 6,5 / 6,0 / 5,9:1 |
+| info | 5,2:1 | 6,2:1 | 6,7 / 6,2 / 6,1:1 |
+| neutral | 7,6:1 | 9,4:1 | 10,4 / 9,7 / 9,4:1 |
+| brand | 5,6:1 | 7,0:1 | 7,8 / 7,3 / 7,1:1 |
+
+A borda da `outline` e o ponto (`dot`) usam `accent` e são decorativos: o texto identifica o
+status. O mapa tom → classes fica só em `src/components/ui/badgeVariants.ts` (`softToneClasses`,
+`solidToneClasses`, `borderToneClasses`, `accentToneClasses`); superfícies que não são badge (círculo
+de ícone, segmento da barra de disponibilidade, ponto da linha do tempo) reaproveitam esses mapas.
+
 ### 3.4 Significado fixo
 
 - **Marca (azul):** ação, seleção, item ativo. "Selecionado" é sempre marca, nunca âmbar.
@@ -118,7 +134,20 @@ Exemplos de uso: `bg-success-soft text-success-soft-foreground`, `bg-danger text
 - **Info:** informativo e neutro-positivo (em andamento).
 - **Neutral:** encerrado, inativo, categoria.
 
-O mapa enum → `{ label, tone }` fica **só** em `src/lib/status.ts`.
+O mapa enum → `{ label, tone }` fica **só** em `src/lib/status.ts`. As telas e o Relatório leem
+os rótulos e os tons dali; nenhuma página guarda mapa próprio. Tabela tom → uso:
+
+| Tom | Onde aparece hoje |
+|---|---|
+| brand | Reserva selecionada na barra de disponibilidade (`solid`); unidade do solicitante; contadores; eventos comuns da linha do tempo |
+| danger | Ocorrência de prioridade alta; reserva recusada; horário ocupado na barra (confirmada ou bloqueada); WhatsApp desconectado; comunicado que falhou; falha ao notificar o morador; prazo de resposta estourado |
+| warning | Ocorrência aberta; prioridade média; reserva aguardando aprovação; horário que pode entrar em conflito na barra; WhatsApp conectando ou não confirmado; morador que contestou a unidade; nota interna |
+| success | Ocorrência resolvida; reserva confirmada; WhatsApp conectado; morador ativo; comunicado enviado; morador notificado |
+| info | Ocorrência em andamento; comunicado na fila; informação pedida ao morador |
+| neutral | Ocorrência encerrada; prioridade baixa; reserva cancelada, concluída, expirada ou bloqueada; morador inativo; vínculo (proprietário, inquilino, dependente, porteiro); categoria; área comum inativa; comunicado com pedido de saída |
+
+Na lista, o status vai em `soft` com `dot` e a prioridade em `outline`, para não confundir os dois
+quando aparecem lado a lado.
 
 ### 3.5 Gráficos
 
@@ -289,7 +318,7 @@ projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (deci
 | `Sheet` | `side: right \| bottom`, `size: sm (400) \| md (480) \| lg (640)`, largura total no celular | drawers à mão | #37 |
 | `FormField` / `Form` / `FieldGroup` | `label`, `hint`, `error`, `required \| optional`, `counter`, `name` (react-hook-form); gera id e aria | 5 `Field` locais | #38 |
 | `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `SearchInput`, `Label` | `invalid`, `size` (`Input`, `Select`); `label` e `description` (`Checkbox`, `Switch`) | 11 `inputClass` | #38 |
-| `Badge` | `tone`, `variant: soft \| solid \| outline`, `dot` | 4 formatos | #39 |
+| `Badge` | `tone: neutral \| brand \| success \| warning \| danger \| info`, `variant: soft \| solid \| outline`, `size: sm (12 px) \| md (14 px)`, `dot`, `asChild`; raio `rounded-sm`, sem caixa alta | 4 formatos | #39 |
 | `PageContainer`, `PageHeader` | `title`, `description`, `actions`, `breadcrumb` | 5 estilos de título | #40 |
 | `Card`, `StatCard` | `padding`; `label`, `value`, `delta`, `icon`, `tone` | 3 receitas | #40 |
 | `DataList` | colunas declaradas uma vez; tabela em `md+`, cards no celular | tabelas com scroll horizontal | #40 |
@@ -583,6 +612,7 @@ Fontes consultadas em 2026-12-20.
 | Mínimo de 12 px para texto | Escolha | A WCAG não define tamanho mínimo; 12 px é o menor passo da escala do Tailwind (`text-xs`) e o menor que usamos | — |
 | Escala tipográfica 30/24/20/16/14/12 | Escolha | Passos da escala padrão do Tailwind; H1 em 24 px (D3) | [12] |
 | Cores de superfície, raio (6/8/12/16), elevação e z-index (10–70) | Escolha | Valores da paleta e das escalas do Tailwind, organizados em papéis | — |
+| Contraste das 18 combinações da `Badge` | Medição | Script com a fórmula da WCAG sobre os valores do §3.3 (2026-12-20, #39) | §3.3 |
 | `--primary-soft-foreground #2742C7` | Escolha | Tom escurecido da marca para texto sobre `#EEF2FF` (7,0:1, medido) | — |
 
 ### 12.2 Referências

@@ -38,6 +38,7 @@ import type {
     OccurrencePriority,
 } from '../../services/occurrenceService';
 import { formatAge, formatDate, formatDateTime } from '../../lib/format';
+import { OCCURRENCE_EVENT_TONE, OCCURRENCE_PRIORITY, OCCURRENCE_STATUS, statusLabel } from '../../lib/status';
 import { initialsFor, colorFor } from '../../lib/avatar';
 import { useDebouncedValue, useNow } from '../../hooks/useDebouncedValue';
 import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
@@ -46,6 +47,8 @@ import { Pagination } from '../../components/ui/Pagination';
 import { OccurrenceMediaGallery } from '../../components/ui/OccurrenceMediaGallery';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Badge } from '@/components/ui/Badge';
+import { softToneClasses } from '@/components/ui/badgeVariants';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { FormField } from '@/components/ui/FormField';
@@ -64,32 +67,6 @@ const PER_PAGE = 20;
  * per-condominium limit yet.
  */
 const FIRST_RESPONSE_LIMIT_HOURS = 48;
-
-const STATUS_LABELS: Record<OccurrenceStatus, string> = {
-    open: 'Aberta',
-    in_progress: 'Em andamento',
-    resolved: 'Resolvida',
-    closed: 'Encerrada',
-};
-
-const STATUS_STYLES: Record<OccurrenceStatus, string> = {
-    open: 'text-brand border-brand/20 bg-brand/10',
-    in_progress: 'text-amber-600 border-amber-200 bg-amber-50',
-    resolved: 'text-emerald-600 border-emerald-200 bg-emerald-50',
-    closed: 'text-muted-foreground border-border bg-accent',
-};
-
-const PRIORITY_LABELS: Record<OccurrencePriority, string> = {
-    low: 'Baixa',
-    medium: 'Média',
-    high: 'Alta',
-};
-
-const PRIORITY_STYLES: Record<OccurrencePriority, string> = {
-    low: 'bg-emerald-50 text-emerald-600 border border-emerald-500/20',
-    medium: 'bg-amber-50 text-amber-600 border border-amber-500/20',
-    high: 'bg-red-50 text-red-500 border border-red-500/20',
-};
 
 const STATUS_OPTIONS: OccurrenceStatus[] = ['open', 'in_progress', 'resolved', 'closed'];
 const PRIORITY_OPTIONS: OccurrencePriority[] = ['low', 'medium', 'high'];
@@ -119,21 +96,21 @@ const TAB_DEFAULT_SORT: Record<InboxTab, OccurrenceSort> = {
 };
 
 function StatusBadge({ status }: { status: OccurrenceStatus }) {
+    const info = OCCURRENCE_STATUS[status];
     return (
-        <span
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-overline border ${STATUS_STYLES[status]}`}
-        >
-            <span className="w-1.5 h-1.5 rounded-full bg-current" />
-            {STATUS_LABELS[status]}
-        </span>
+        <Badge tone={info.tone} dot>
+            {info.label}
+        </Badge>
     );
 }
 
 function PriorityBadge({ priority }: { priority: OccurrencePriority }) {
+    const info = OCCURRENCE_PRIORITY[priority];
     return (
-        <span className={`inline-block px-2 py-0.5 rounded text-overline ${PRIORITY_STYLES[priority]}`}>
-            {PRIORITY_LABELS[priority]}
-        </span>
+        <Badge tone={info.tone} variant="outline">
+            <span className="sr-only">Prioridade </span>
+            {info.label}
+        </Badge>
     );
 }
 
@@ -169,10 +146,6 @@ function isOverdue(occ: BackendOccurrence, now: number) {
     return now - new Date(occ.created_at).getTime() > FIRST_RESPONSE_LIMIT_HOURS * 3_600_000;
 }
 
-function statusLabel(value: unknown) {
-    return typeof value === 'string' && value in STATUS_LABELS ? STATUS_LABELS[value as OccurrenceStatus] : String(value);
-}
-
 /** "Motivo: Duplicada — Duplicada da OC-12", from a direct close's payload (CONDOMINUS#74). */
 function closeReasonText(payload: OccurrenceEvent['payload'], reasons: CloseReasonOption[]) {
     if (typeof payload.reason !== 'string') return null;
@@ -199,7 +172,7 @@ function describeEvent(
         case 'status_changed': {
             const lines = [closeReasonText(event.payload, reasons), who ? `Por ${who}.` : null].filter(Boolean);
             return {
-                title: `Status: ${statusLabel(event.payload.from)} → ${statusLabel(event.payload.to)}${event.payload.reopened ? ' (reaberta)' : ''}`,
+                title: `Status: ${statusLabel(OCCURRENCE_STATUS, event.payload.from)} → ${statusLabel(OCCURRENCE_STATUS, event.payload.to)}${event.payload.reopened ? ' (reaberta)' : ''}`,
                 detail: lines.length ? lines.join('\n') : null,
             };
         }
@@ -225,13 +198,6 @@ function describeEvent(
     }
 }
 
-const EVENT_DOT_STYLES: Partial<Record<OccurrenceEvent['type'], string>> = {
-    internal_note: 'bg-amber-100 text-amber-500',
-    notification_sent: 'bg-emerald-100 text-emerald-500',
-    notification_failed: 'bg-red-100 text-red-500',
-    resident_info: 'bg-sky-100 text-sky-500',
-};
-
 function TimelineItem({
     event,
     occurrence,
@@ -247,16 +213,16 @@ function TimelineItem({
     return (
         <li className="flex items-start gap-4">
             <div
-                className={`flex items-center justify-center w-6 h-6 rounded-full shrink-0 mt-0.5 ${EVENT_DOT_STYLES[event.type] ?? 'bg-brand/10 text-brand'}`}
+                className={`flex items-center justify-center w-6 h-6 rounded-full shrink-0 mt-0.5 ${softToneClasses[OCCURRENCE_EVENT_TONE[event.type] ?? 'brand']}`}
             >
                 <div className="w-2 h-2 rounded-full bg-current" />
             </div>
             <div
-                className={`flex-1 min-w-0 ${isInternal ? 'bg-amber-50 border border-amber-200 rounded-lg px-3 py-2' : ''}`}
+                className={`flex-1 min-w-0 ${isInternal ? 'bg-warning-soft border border-warning-accent/40 rounded-lg px-3 py-2' : ''}`}
             >
                 <div className="flex justify-between items-start gap-4">
                     <h4 className="font-bold text-sm text-foreground flex items-center gap-1.5">
-                        {isInternal && <Lock size={12} className="text-amber-500 shrink-0" />}
+                        {isInternal && <Lock size={12} className="text-warning-soft-foreground shrink-0" aria-hidden="true" />}
                         {title}
                     </h4>
                     <span className="text-caption font-medium text-muted-foreground whitespace-nowrap">
@@ -769,7 +735,7 @@ export function TicketsInbox() {
                                                 <option value="">Todos os status</option>
                                                 {STATUS_OPTIONS.map((s) => (
                                                     <option key={s} value={s}>
-                                                        {STATUS_LABELS[s]}
+                                                        {OCCURRENCE_STATUS[s].label}
                                                     </option>
                                                 ))}
                                             </Select>
@@ -798,7 +764,7 @@ export function TicketsInbox() {
                                             <option value="">Todas as prioridades</option>
                                             {PRIORITY_OPTIONS.map((p) => (
                                                 <option key={p} value={p}>
-                                                    {PRIORITY_LABELS[p]}
+                                                    {OCCURRENCE_PRIORITY[p].label}
                                                 </option>
                                             ))}
                                         </Select>
@@ -927,7 +893,7 @@ export function TicketsInbox() {
                                                     ? `Sem resposta há mais de ${FIRST_RESPONSE_LIMIT_HOURS} h`
                                                     : `Registrada em ${formatDateTime(occ.created_at)}`
                                             }
-                                            className={`inline-flex items-center gap-1 text-xs font-medium shrink-0 ml-2 ${overdue ? 'text-red-500 font-bold' : 'text-muted-foreground'}`}
+                                            className={`inline-flex items-center gap-1 text-xs font-medium shrink-0 ml-2 ${overdue ? 'text-danger font-semibold' : 'text-muted-foreground'}`}
                                         >
                                             {overdue && <AlertTriangle size={12} aria-hidden="true" />}
                                             {overdue && (
@@ -943,9 +909,7 @@ export function TicketsInbox() {
                                     </span>
 
                                     <span className="flex items-center justify-between mt-2">
-                                        <span className="inline-flex items-center gap-1 bg-accent px-2 py-1 rounded text-overline text-muted-foreground">
-                                            {occ.category_label}
-                                        </span>
+                                        <Badge tone="neutral">{occ.category_label}</Badge>
                                         <span className="text-xs font-semibold text-muted-foreground tracking-wide">
                                             {unitLabel(occ)}
                                         </span>
@@ -991,7 +955,7 @@ export function TicketsInbox() {
                                             {occurrenceHeading(selected)}
                                         </h2>
                                         <span
-                                            className={`flex items-center gap-1 text-xs ${isOverdue(selected, now) ? 'text-red-500 font-bold' : 'text-muted-foreground'}`}
+                                            className={`flex items-center gap-1 text-xs ${isOverdue(selected, now) ? 'text-danger font-semibold' : 'text-muted-foreground'}`}
                                         >
                                             <Clock size={12} /> Registrada em {formatDateTime(selected.created_at)} (
                                             {formatAge(selected.created_at, now)})
@@ -1023,9 +987,9 @@ export function TicketsInbox() {
                                         <p className="text-overline text-muted-foreground mb-0.5">Solicitante</p>
                                         <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                         {(selected.unit || !selected.unit_id) && (
-                                            <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-overline">
+                                            <Badge tone="brand" className="mt-1">
                                                 {unitLabel(selected)}
-                                            </span>
+                                            </Badge>
                                         )}
                                     </div>
                                     {selected.user?.phone_masked && (
@@ -1104,7 +1068,7 @@ export function TicketsInbox() {
                                             onClick={() => setComposerMode('internal_note')}
                                             aria-pressed={effectiveMode === 'internal_note'}
                                             className={`min-h-11 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                                                effectiveMode === 'internal_note' ? 'bg-card text-amber-600 shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                                                effectiveMode === 'internal_note' ? 'bg-card text-warning-soft-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                                             }`}
                                         >
                                             Nota interna
@@ -1133,7 +1097,7 @@ export function TicketsInbox() {
                                                 description={hasPhone ? undefined : 'Morador sem telefone cadastrado.'}
                                             />
                                         ) : (
-                                            <p className="flex items-center gap-1.5 text-xs text-amber-600">
+                                            <p className="flex items-center gap-1.5 text-xs text-warning-soft-foreground">
                                                 <Lock size={12} /> O morador não vê notas internas.
                                             </p>
                                         )}
@@ -1159,9 +1123,9 @@ export function TicketsInbox() {
                                     <h3 className="text-overline text-muted-foreground">Solicitante</h3>
                                     <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                     {(selected.unit || !selected.unit_id) && (
-                                        <span className="inline-block px-2 py-0.5 bg-brand/10 text-brand rounded text-overline">
+                                        <Badge tone="brand">
                                             {unitLabel(selected)}
-                                        </span>
+                                        </Badge>
                                     )}
                                     {selected.user?.phone_masked && (
                                         <RequesterPhone
@@ -1244,9 +1208,9 @@ export function TicketsInbox() {
                             <div>
                                 <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                 {(selected.unit || !selected.unit_id) && (
-                                    <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-overline">
+                                    <Badge tone="brand" className="mt-1">
                                         {unitLabel(selected)}
-                                    </span>
+                                    </Badge>
                                 )}
                             </div>
                         </div>
@@ -1326,7 +1290,7 @@ export function TicketsInbox() {
                                 >
                                     {statusChoices.map((s) => (
                                         <option key={s} value={s}>
-                                            {STATUS_LABELS[s]}
+                                            {OCCURRENCE_STATUS[s].label}
                                         </option>
                                     ))}
                                 </Select>
@@ -1338,7 +1302,7 @@ export function TicketsInbox() {
                                 >
                                     {PRIORITY_OPTIONS.map((p) => (
                                         <option key={p} value={p}>
-                                            {PRIORITY_LABELS[p]}
+                                            {OCCURRENCE_PRIORITY[p].label}
                                         </option>
                                     ))}
                                 </Select>

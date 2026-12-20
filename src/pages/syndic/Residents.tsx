@@ -9,6 +9,7 @@ import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { colorFor, initialsFor } from '../../lib/avatar';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { lazyModal } from '../../lib/lazyModal';
+import { RESIDENT_ONBOARDING, RESIDENT_RELATIONSHIP, RESIDENT_ROLE, RESIDENT_STATUS } from '../../lib/status';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
@@ -17,6 +18,7 @@ import type { UnitOption } from '../../components/ui/ResidentFormDrawer';
 import { ResidentImportModal } from '../../components/ui/ResidentImportModal';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -30,24 +32,6 @@ const BotPosterModal = lazyModal(() => import('../../components/ui/BotPosterModa
 const PER_PAGE = 15;
 
 type Tab = ResidentStatus | 'all';
-
-type BadgeVariant = 'owner' | 'tenant' | 'dependent' | 'porter' | 'active' | 'inactive' | 'disputed';
-
-const BADGE_STYLES: Record<BadgeVariant, string> = {
-    owner: 'bg-blue-50 text-blue-600',
-    tenant: 'bg-purple-50 text-purple-600',
-    dependent: 'bg-sky-50 text-sky-700',
-    porter: 'bg-amber-50 text-amber-700',
-    active: 'bg-emerald-50 text-emerald-600',
-    inactive: 'bg-red-50 text-red-600',
-    disputed: 'bg-amber-50 text-amber-700',
-};
-
-function Badge({ variant, children }: { variant: BadgeVariant; children: React.ReactNode }) {
-    return (
-        <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${BADGE_STYLES[variant]}`}>{children}</span>
-    );
-}
 
 function unitLabel(resident: BackendResident) {
     if (!resident.unit) return null;
@@ -244,7 +228,7 @@ export function Residents() {
             </div>
 
             {notices.length > 0 && (
-                <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-4 py-3">
+                <div className="flex items-start gap-3 bg-warning-soft border border-warning-accent/40 text-warning-soft-foreground text-sm rounded-lg px-4 py-3">
                     <div className="flex-1 flex flex-col gap-1">
                         {notices.map((notice, i) => (
                             <p key={i}>{notice}</p>
@@ -341,24 +325,26 @@ export function Residents() {
                                             </td>
                                             <td className="px-6 py-4">
                                                 {resident.role === 'porter' ? (
-                                                    <Badge variant="porter">Porteiro</Badge>
+                                                    <Badge tone={RESIDENT_ROLE.porter.tone}>{RESIDENT_ROLE.porter.label}</Badge>
                                                 ) : resident.relationship ? (
-                                                    <Badge variant={resident.relationship}>
-                                                        {resident.relationship_label ?? resident.relationship}
+                                                    <Badge tone={RESIDENT_RELATIONSHIP[resident.relationship].tone}>
+                                                        {RESIDENT_RELATIONSHIP[resident.relationship].label}
                                                     </Badge>
                                                 ) : (
-                                                    <span className="text-xs text-muted-foreground">Morador</span>
+                                                    <span className="text-xs text-muted-foreground">{RESIDENT_ROLE.resident.label}</span>
                                                 )}
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div className="flex flex-wrap items-center gap-1.5">
-                                                    <Badge variant={resident.status}>
-                                                        {resident.status === 'active' ? 'Ativo' : 'Inativo'}
+                                                    <Badge tone={RESIDENT_STATUS[resident.status].tone} dot>
+                                                        {RESIDENT_STATUS[resident.status].label}
                                                     </Badge>
                                                     {/* Said in the bot the unit is not theirs (CONDOMINUS#44); saving the record clears it. */}
                                                     {resident.onboarding?.status === 'disputed' && (
                                                         <span title="No WhatsApp, a pessoa disse que a unidade não é dela. Confira o cadastro e salve para o bot perguntar de novo.">
-                                                            <Badge variant="disputed">Contestou a unidade</Badge>
+                                                            <Badge tone={RESIDENT_ONBOARDING.disputed.tone}>
+                                                                {RESIDENT_ONBOARDING.disputed.label}
+                                                            </Badge>
                                                         </span>
                                                     )}
                                                 </div>

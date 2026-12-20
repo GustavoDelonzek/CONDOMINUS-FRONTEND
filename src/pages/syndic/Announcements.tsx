@@ -6,10 +6,9 @@ import type { AnnouncementListMeta, BackendAnnouncement } from '../../services/a
 import { describeApiError } from '../../lib/apiErrors';
 import { formatDateTime } from '../../lib/format';
 import { lazyModal } from '../../lib/lazyModal';
+import { ANNOUNCEMENT_RECIPIENT_STATUS } from '../../lib/status';
 import {
     GRADUAL_SENDING_NOTICE,
-    RECIPIENT_STATUS_LABELS,
-    RECIPIENT_STATUS_STYLES,
     announcementMessage,
     audienceLabel,
     recipientErrorLabel,
@@ -18,6 +17,7 @@ import { Pagination } from '../../components/ui/Pagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { WhatsAppPreview } from '../../components/ui/WhatsAppPreview';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Sheet, SheetBody, SheetContent, SheetHeader } from '@/components/ui/Sheet';
@@ -125,7 +125,7 @@ export function Announcements() {
             </div>
 
             {notice && (
-                <div role="status" className="flex items-start gap-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm rounded-lg px-4 py-3">
+                <div role="status" className="flex items-start gap-3 bg-success-soft border border-success-accent/40 text-success-soft-foreground text-sm rounded-lg px-4 py-3">
                     <p className="flex-1">{notice}</p>
                     <IconButton onClick={() => setNotice(null)} title="Fechar aviso" aria-label="Fechar aviso" icon={<X />} />
                 </div>
@@ -186,10 +186,10 @@ export function Announcements() {
                                         </td>
                                         <td className="px-4 py-4 text-muted-foreground">{formatDateTime(announcement.created_at)}</td>
                                         <td className="px-4 py-4 text-foreground">{audienceLabel(announcement)}</td>
-                                        <CountCell value={announcement.counts.sent} tone="text-emerald-700" />
+                                        <CountCell value={announcement.counts.sent} tone="text-success-soft-foreground" />
                                         <CountCell value={announcement.counts.failed} tone="text-destructive" />
                                         <CountCell value={announcement.counts.confirmed} tone="text-brand" />
-                                        <CountCell value={announcement.counts.pending} tone="text-amber-700" />
+                                        <CountCell value={announcement.counts.pending} tone="text-warning-soft-foreground" />
                                         <td className="px-4 py-4 text-right">
                                             <button
                                                 type="button"
@@ -370,12 +370,13 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                                                         </td>
                                                         <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{r.phone_masked ?? '—'}</td>
                                                         <td className="px-4 py-3">
-                                                            <span
+                                                            <Badge
+                                                                tone={ANNOUNCEMENT_RECIPIENT_STATUS[r.status].tone}
+                                                                dot
                                                                 title={r.status === 'failed' ? recipientErrorLabel(r.error) : undefined}
-                                                                className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${RECIPIENT_STATUS_STYLES[r.status]}`}
                                                             >
-                                                                {RECIPIENT_STATUS_LABELS[r.status]}
-                                                            </span>
+                                                                {ANNOUNCEMENT_RECIPIENT_STATUS[r.status].label}
+                                                            </Badge>
                                                             {r.status === 'failed' && (
                                                                 <p className="text-caption text-muted-foreground mt-1">{recipientErrorLabel(r.error)}</p>
                                                             )}

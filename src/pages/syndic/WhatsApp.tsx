@@ -9,32 +9,21 @@ import * as membershipService from '../../services/membershipService';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import type { BackendMessageLog, WhatsAppInstanceStatusResponse } from '../../services/whatsappService';
 import { formatDate, formatDateTime } from '../../lib/format';
+import { WHATSAPP_CONNECTION, type WhatsAppConnectionView } from '../../lib/status';
 import { WhatsAppText } from '../../components/ui/WhatsAppPreview';
+import { Badge } from '@/components/ui/Badge';
+import { softToneClasses } from '@/components/ui/badgeVariants';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Switch';
 
-/**
- * What the screen shows (FRONT #22). "open" only when the provider confirmed
- * it now; a stale "open" is "unconfirmed", never "Conectado".
- */
-type ConnectionView = 'not_configured' | 'connecting' | 'open' | 'close' | 'unconfirmed';
-
-function viewOf(res: WhatsAppInstanceStatusResponse | null): ConnectionView {
+function viewOf(res: WhatsAppInstanceStatusResponse | null): WhatsAppConnectionView {
     // A missing state (older backend) is treated as not configured too.
     if (!res || res.state == null) return 'not_configured';
     if (res.state === 'open') return res.state_live ? 'open' : 'unconfirmed';
     return res.state;
 }
 
-const STATUS_LABELS: Record<ConnectionView, string> = {
-    not_configured: 'Não Configurado',
-    connecting: 'Conectando',
-    open: 'Conectado',
-    close: 'Desconectado',
-    unconfirmed: 'Não confirmado',
-};
-
-const STATUS_TITLES: Record<ConnectionView, string> = {
+const STATUS_TITLES: Record<WhatsAppConnectionView, string> = {
     not_configured: 'Nenhum número conectado',
     connecting: 'Aguardando pareamento',
     open: 'WhatsApp conectado',
@@ -42,23 +31,7 @@ const STATUS_TITLES: Record<ConnectionView, string> = {
     unconfirmed: 'Conexão não confirmada',
 };
 
-const STATUS_STYLES: Record<ConnectionView, string> = {
-    not_configured: 'text-muted-foreground border-border bg-accent',
-    connecting: 'text-amber-600 border-amber-200 bg-amber-50',
-    open: 'text-emerald-600 border-emerald-200 bg-emerald-50',
-    close: 'text-destructive border-destructive/20 bg-destructive/10',
-    unconfirmed: 'text-amber-600 border-amber-200 bg-amber-50',
-};
-
-const STATUS_ICON_STYLES: Record<ConnectionView, string> = {
-    not_configured: 'bg-accent text-muted-foreground',
-    connecting: 'bg-amber-50 text-amber-600',
-    open: 'bg-emerald-50 text-emerald-600',
-    close: 'bg-destructive/10 text-destructive',
-    unconfirmed: 'bg-amber-50 text-amber-600',
-};
-
-const STATUS_DESCRIPTIONS: Record<ConnectionView, string> = {
+const STATUS_DESCRIPTIONS: Record<WhatsAppConnectionView, string> = {
     not_configured: 'Conecte um número de WhatsApp para o bot atender os moradores deste condomínio.',
     connecting: 'Escaneie o QR Code para finalizar o pareamento.',
     open: 'O bot está ativo e respondendo os moradores por este número.',
@@ -66,14 +39,12 @@ const STATUS_DESCRIPTIONS: Record<ConnectionView, string> = {
     unconfirmed: 'Não conseguimos confirmar a conexão com o WhatsApp agora. Verifique novamente em instantes.',
 };
 
-function StatusBadge({ view }: { view: ConnectionView }) {
+function StatusBadge({ view }: { view: WhatsAppConnectionView }) {
+    const info = WHATSAPP_CONNECTION[view];
     return (
-        <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-overline border ${STATUS_STYLES[view]}`}
-        >
-            <span className="w-1.5 h-1.5 rounded-full bg-current" />
-            {STATUS_LABELS[view]}
-        </span>
+        <Badge tone={info.tone} size="md" dot>
+            {info.label}
+        </Badge>
     );
 }
 
@@ -206,7 +177,7 @@ function WhatsAppPage() {
     // A QR code on screen means pairing, whatever the last state said: the
     // backend only returns one when the provider is not open, so it wins over
     // a stale "open" (Reconectar). The poll below clears it.
-    const view: ConnectionView = qrCode ? 'connecting' : backendView;
+    const view: WhatsAppConnectionView = qrCode ? 'connecting' : backendView;
 
     useEffect(() => {
         if (view !== 'connecting' || !activeCondoId) return;
@@ -314,7 +285,7 @@ function WhatsAppPage() {
                                         <div key={msg.id} className="p-4 flex items-start gap-3">
                                             <div
                                                 className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-                                                    msg.direction === 'inbound' ? 'bg-brand/10 text-brand' : 'bg-emerald-50 text-emerald-600'
+                                                    softToneClasses[msg.direction === 'inbound' ? 'brand' : 'success']
                                                 }`}
                                             >
                                                 {msg.direction === 'inbound' ? (
@@ -369,7 +340,7 @@ function WhatsAppPage() {
                                 ) : (
                                     <div className="flex flex-col items-center text-center">
                                         <div
-                                            className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 ${STATUS_ICON_STYLES[view]}`}
+                                            className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 ${softToneClasses[WHATSAPP_CONNECTION[view].tone]}`}
                                         >
                                             {view === 'open' ? (
                                                 <CheckCircle2 size={28} strokeWidth={1.5} />

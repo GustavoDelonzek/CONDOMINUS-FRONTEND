@@ -11,12 +11,15 @@ import * as blockService from '../../services/blockService';
 import * as unitService from '../../services/unitService';
 import type { BackendCommonArea, BookingRules } from '../../services/commonAreaService';
 import { formatDate, formatDateTime, toLocalDateString } from '../../lib/format';
+import { RESERVATION_AVAILABILITY_TONE, RESERVATION_STATUS } from '../../lib/status';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { lazyModal } from '../../lib/lazyModal';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Badge } from '@/components/ui/Badge';
+import { borderToneClasses, softToneClasses } from '@/components/ui/badgeVariants';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { IconButton } from '@/components/ui/IconButton';
@@ -31,41 +34,14 @@ const ReservationFormDrawer = lazyModal(() =>
     import('../../components/ui/ReservationFormDrawer').then((m) => m.ReservationFormDrawer),
 );
 
-const STATUS_LABELS: Record<ReservationStatus, string> = {
-    pending: 'Aguardando Aprovação',
-    confirmed: 'Confirmado',
-    denied: 'Recusado',
-    canceled: 'Cancelado',
-    completed: 'Concluído',
-    expired: 'Expirado',
-    blocked: 'Bloqueado',
-};
+/** Availability bar (FRONT #39): the selected reservation is brand, solid with white text (5,6:1). */
+const SELECTED_BAR_COLORS = 'bg-brand border-brand text-primary-foreground';
 
-const STATUS_STYLES: Record<ReservationStatus, string> = {
-    pending: 'text-amber-600 border-amber-200 bg-amber-50',
-    confirmed: 'text-emerald-600 border-emerald-200 bg-emerald-50',
-    denied: 'text-destructive border-destructive/20 bg-destructive/10',
-    canceled: 'text-muted-foreground border-border bg-accent',
-    completed: 'text-muted-foreground border-border bg-accent',
-    expired: 'text-orange-700 border-orange-200 bg-orange-50',
-    blocked: 'text-slate-700 border-slate-300 bg-slate-100',
-};
-
-/**
- * Availability bar (FRONT #39): the selected reservation is brand; the others show whether the
- * time is taken (danger), may conflict (warning) or is free again (neutral). Text passes AA.
- */
-const SELECTED_BAR_COLORS = 'bg-brand border-brand text-white';
-
-const STATUS_BAR_COLORS: Record<ReservationStatus, string> = {
-    pending: 'bg-amber-100 border-amber-300 text-amber-800',
-    confirmed: 'bg-red-100 border-red-300 text-red-800',
-    blocked: 'bg-red-100 border-red-300 text-red-800',
-    denied: 'bg-accent border-border text-foreground',
-    canceled: 'bg-accent border-border text-foreground',
-    completed: 'bg-accent border-border text-foreground',
-    expired: 'bg-accent border-border text-foreground',
-};
+/** The others: soft surface with the tone's text (AA, see badgeVariants.ts) and an accent border. */
+function availabilityBarClasses(status: ReservationStatus) {
+    const tone = RESERVATION_AVAILABILITY_TONE[status];
+    return `${softToneClasses[tone]} ${borderToneClasses[tone]}`;
+}
 
 function parseHM(time: string) {
     const [h, m] = time.split(':').map(Number);
@@ -197,13 +173,11 @@ function buildTimeMarks(
 }
 
 function StatusBadge({ status }: { status: ReservationStatus }) {
+    const info = RESERVATION_STATUS[status];
     return (
-        <span
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-overline border ${STATUS_STYLES[status]}`}
-        >
-            <span className="w-1.5 h-1.5 rounded-full bg-current" />
-            {STATUS_LABELS[status]}
-        </span>
+        <Badge tone={info.tone} dot>
+            {info.label}
+        </Badge>
     );
 }
 
@@ -602,7 +576,7 @@ export function Reservations() {
                                                         <option value="">Todos os status</option>
                                                         {STATUS_OPTIONS.map((s) => (
                                                             <option key={s} value={s}>
-                                                                {STATUS_LABELS[s]}
+                                                                {RESERVATION_STATUS[s].label}
                                                             </option>
                                                         ))}
                                                     </Select>
@@ -827,10 +801,10 @@ export function Reservations() {
                                                 (isBlockReservation(selectedRes) ? 'Síndico' : 'Morador')}
                                         </p>
                                         {selectedRes.unit && (
-                                            <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-overline">
+                                            <Badge tone="brand" className="mt-1">
                                                 {unitLabel(selectedRes.unit, unitBlocks)}
                                                 {selectedRes.unit.floor ? ` · ${selectedRes.unit.floor}º andar` : ''}
-                                            </span>
+                                            </Badge>
                                         )}
                                     </div>
                                     {selectedRes.user?.phone_masked && (
@@ -963,14 +937,14 @@ export function Reservations() {
                                             {dayReservations.map((res) => (
                                                 <div
                                                     key={res.id}
-                                                    title={`${res.unit ? `${unitLabel(res.unit, unitBlocks)} · ` : ''}${formatPeriod(res.start_time, res.end_time)} · ${STATUS_LABELS[res.status]}`}
+                                                    title={`${res.unit ? `${unitLabel(res.unit, unitBlocks)} · ` : ''}${formatPeriod(res.start_time, res.end_time)} · ${RESERVATION_STATUS[res.status].label}`}
                                                     style={timelineBlockStyle(res, day, timelineRange)}
                                                     className={`absolute top-0.5 bottom-0.5 rounded-md border flex items-center justify-center px-1 transition-all
-                                                        ${res.id === selectedRes.id ? `${SELECTED_BAR_COLORS} z-10` : STATUS_BAR_COLORS[res.status]}
+                                                        ${res.id === selectedRes.id ? `${SELECTED_BAR_COLORS} z-10` : availabilityBarClasses(res.status)}
                                                     `}
                                                 >
-                                                    <span className="text-xs font-bold uppercase tracking-wide truncate">
-                                                        {res.id === selectedRes.id ? 'Selecionada' : STATUS_LABELS[res.status]}
+                                                    <span className="text-caption font-medium truncate">
+                                                        {res.id === selectedRes.id ? 'Selecionada' : RESERVATION_STATUS[res.status].label}
                                                     </span>
                                                 </div>
                                             ))}
@@ -1068,10 +1042,10 @@ export function Reservations() {
                                             (isBlockReservation(selectedRes) ? 'Síndico' : 'Morador')}
                                     </p>
                                     {selectedRes.unit && (
-                                        <span className="inline-block px-2 py-0.5 bg-brand/10 text-brand rounded text-overline">
+                                        <Badge tone="brand">
                                             {unitLabel(selectedRes.unit, unitBlocks)}
                                             {selectedRes.unit.floor ? ` · ${selectedRes.unit.floor}º andar` : ''}
-                                        </span>
+                                        </Badge>
                                     )}
                                 </div>
                             </div>

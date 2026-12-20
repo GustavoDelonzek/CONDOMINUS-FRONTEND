@@ -18,10 +18,12 @@ import { isWhatsAppDropped, useWhatsAppConnection } from '../contexts/WhatsAppCo
 import { useDashboardSummary } from '../contexts/DashboardSummaryContext';
 import { UNANSWERED_INBOX_QUERY } from '../lib/inboxLinks';
 import { formatAge, formatDateTime, formatDuration, toLocalDateString } from '../lib/format';
+import { OCCURRENCE_PRIORITY } from '../lib/status';
 import { useNow } from '../hooks/useDebouncedValue';
 import type { DashboardSummary, DashboardWhatsApp, PendingOccurrence, PendingReservation } from '../services/dashboardService';
 import { CATEGORY_LABELS } from '../services/occurrenceService';
 import { ErrorState } from '../components/ui/ErrorState';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 
 const WHATSAPP_ALERTS: Record<string, { title: string; text: string }> = {
@@ -111,7 +113,7 @@ function PendingGroup({
                 <h3 className="flex items-center gap-2 text-body-sm font-semibold text-foreground">
                     {icon}
                     {title}
-                    <span className="text-xs font-bold text-brand bg-brand/10 px-2 py-0.5 rounded-full">{total}</span>
+                    <Badge tone="brand">{total}</Badge>
                 </h3>
                 {total > shown && (
                     <Link to={allTo} className="text-xs font-semibold text-brand hover:underline shrink-0">
@@ -133,9 +135,9 @@ function OccurrenceItem({ item, now }: { item: PendingOccurrence; now: number })
                     {item.title ?? CATEGORY_LABELS[item.category] ?? item.category}
                 </span>
                 {item.priority === 'high' && (
-                    <span className="text-xs font-bold text-red-600 bg-red-50 border border-red-500/20 px-2 py-0.5 rounded">
+                    <Badge tone={OCCURRENCE_PRIORITY.high.tone} variant="outline">
                         Prioridade alta
-                    </span>
+                    </Badge>
                 )}
             </div>
             <p className="text-xs text-muted-foreground mt-1">Aberta {formatAge(item.created_at, now)}</p>
@@ -162,9 +164,7 @@ function ReservationItem({ item, now }: { item: PendingReservation; now: number 
                     {item.common_area?.name ?? item.title ?? 'Reserva'}
                 </span>
                 {isPast && (
-                    <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-500/20 px-2 py-0.5 rounded">
-                        Data já passou
-                    </span>
+                    <Badge tone="warning">Data já passou</Badge>
                 )}
             </div>
             <p className="text-xs text-muted-foreground mt-1">

@@ -183,7 +183,7 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
 
                                 <div
                                     role="note"
-                                    className="flex items-start gap-3 bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-lg px-4 py-3"
+                                    className="flex items-start gap-3 bg-warning-soft border border-warning-accent/40 text-warning-soft-foreground text-sm rounded-lg px-4 py-3"
                                 >
                                     <Clock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                                     <p>{GRADUAL_SENDING_NOTICE}</p>

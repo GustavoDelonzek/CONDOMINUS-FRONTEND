@@ -7,18 +7,12 @@ import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { formatDateTime, formatDuration } from '../../lib/format';
 import { getOccurrenceReport, REPORT_MAX_DAYS, type OccurrenceReport, type ReportTime } from '../../services/reportService';
 import { CATEGORY_LABELS, type OccurrenceCategory, type OccurrenceStatus } from '../../services/occurrenceService';
+import { OCCURRENCE_STATUS } from '../../lib/status';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
-
-const STATUS_LABELS: Record<OccurrenceStatus, string> = {
-    open: 'Aberta',
-    in_progress: 'Em andamento',
-    resolved: 'Resolvida',
-    closed: 'Encerrada',
-};
 
 /** Status in the order of the occurrence's life, not by count. */
 const STATUS_ORDER: OccurrenceStatus[] = ['open', 'in_progress', 'resolved', 'closed'];
@@ -42,6 +36,8 @@ interface Period {
 const BAR_COLOR = 'var(--chart-1)';
 const AXIS_COLOR = 'var(--muted-foreground)';
 const GRID_COLOR = 'var(--border)';
+/** Hover band behind the bar: the brand tint of list hover (--accent). */
+const CURSOR_COLOR = 'var(--accent)';
 /** Width of the charts on paper: the screen width would overflow an A4 page. */
 const PRINT_CHART_WIDTH = 640;
 
@@ -152,7 +148,7 @@ function BarsCard({
                 tickLine={false}
             />
             <Tooltip
-                cursor={{ fill: 'rgba(49, 87, 242, 0.06)' }}
+                cursor={{ fill: CURSOR_COLOR }}
                 formatter={(value) => [String(value), 'Ocorrências']}
             />
             <Bar dataKey="value" fill={BAR_COLOR} radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={!printing}>
@@ -199,7 +195,7 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
         .map(([category, value]) => ({ label: CATEGORY_LABELS[category] ?? category, value }))
         .sort((a, b) => b.value - a.value);
     const byStatus: BarDatum[] = STATUS_ORDER.map((status) => ({
-        label: STATUS_LABELS[status],
+        label: OCCURRENCE_STATUS[status].label,
         value: opened.by_status[status] ?? 0,
     }));
 
