@@ -80,6 +80,12 @@ export interface ListReservationsParams {
   /** Days of the reservation (YYYY-MM-DD) in the condominium's time zone, both inclusive. */
   dateFrom?: string;
   dateTo?: string;
+  /**
+   * Reservations whose period overlaps these days (YYYY-MM-DD, condominium's
+   * time zone, both inclusive), including those that start before or end after
+   * them. Both ends go together: one alone leaves the other side open.
+   */
+  overlaps?: { from: string; to: string };
   /** Protocol ("RS-17", "17") or unit number. */
   search?: string;
   /** By the date of the reservation: newest (default) or oldest first. */
@@ -94,6 +100,10 @@ function toQueryString(params: ListReservationsParams) {
   if (params.commonAreaId) query.set('common_area_id', params.commonAreaId);
   if (params.dateFrom) query.set('date_from', params.dateFrom);
   if (params.dateTo) query.set('date_to', params.dateTo);
+  if (params.overlaps) {
+    query.set('overlaps_from', params.overlaps.from);
+    query.set('overlaps_to', params.overlaps.to);
+  }
   if (params.search?.trim()) query.set('search', params.search.trim());
   if (params.sort) query.set('sort', params.sort);
   query.set('per_page', String(params.perPage ?? 20));

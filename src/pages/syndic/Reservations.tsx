@@ -53,11 +53,34 @@ function minutesToHM(totalMinutes: number) {
     return `${h}:${m}`;
 }
 
-function relativeMinutes(baseIso: string, targetIso: string) {
-    const base = new Date(baseIso);
-    const target = new Date(targetIso);
-    const baseMidnight = new Date(base.getFullYear(), base.getMonth(), base.getDate()).getTime();
-    return Math.round((target.getTime() - baseMidnight) / 60000);
+/** Midnight of `day` (YYYY-MM-DD) and of the next day, in the browser's time zone. */
+function dayWindow(day: string) {
+    const [y, m, d] = day.split('-').map(Number);
+    const start = new Date(y, m - 1, d).getTime();
+    const end = new Date(y, m - 1, d + 1).getTime();
+    return { start, end };
+}
+
+/** Whether the period overlaps `day` (its end is exclusive). */
+function overlapsDay(res: BackendReservation, day: string) {
+    const { start, end } = dayWindow(day);
+    return new Date(res.start_time).getTime() < end && new Date(res.end_time).getTime() > start;
+}
+
+/**
+ * Start and end of the period in minutes from the start of `day`, cut to the
+ * day: a period that began on an earlier day starts at 00:00 and one that ends
+ * on a later day goes to the end of the day.
+ */
+function minutesInDay(res: BackendReservation, day: string) {
+    const { start, end } = dayWindow(day);
+    const clip = (iso: string) => Math.round((Math.min(Math.max(new Date(iso).getTime(), start), end) - start) / 60000);
+    return {
+        startMin: clip(res.start_time),
+        endMin: clip(res.end_time),
+        startsBefore: new Date(res.start_time).getTime() < start,
+        endsAfter: new Date(res.end_time).getTime() > end,
+    };
 }
 
 function timelineBounds(bookingRules: BookingRules | null | undefined) {
@@ -66,10 +89,11 @@ function timelineBounds(bookingRules: BookingRules | null | undefined) {
     return closes > opens ? { opens, closes } : { opens: 6 * 60, closes: 22 * 60 };
 }
 
-function timelineBlockStyle(res: BackendReservation, bounds: { opens: number; closes: number }) {
+function timelineBlockStyle(res: BackendReservation, day: string, bounds: { opens: number; closes: number }) {
     const total = bounds.closes - bounds.opens;
-    const startMin = Math.min(Math.max(relativeMinutes(res.start_time, res.start_time), bounds.opens), bounds.closes);
-    const endMin = Math.min(Math.max(relativeMinutes(res.start_time, res.end_time), bounds.opens), bounds.closes);
+    const period = minutesInDay(res, day);
+    const startMin = Math.min(Math.max(period.startMin, bounds.opens), bounds.closes);
+    const endMin = Math.min(Math.max(period.endMin, bounds.opens), bounds.closes);
     const left = ((startMin - bounds.opens) / total) * 100;
     const width = Math.max(((endMin - startMin) / total) * 100, 4);
     return { left: `${left}%`, width: `${width}%` };
@@ -80,13 +104,22 @@ function tickPercent(minute: number, bounds: { opens: number; closes: number }) 
     return ((clamped - bounds.opens) / (bounds.closes - bounds.opens)) * 100;
 }
 
-function buildTimeMarks(dayReservations: BackendReservation[], selectedId: string, bounds: { opens: number; closes: number }) {
+function buildTimeMarks(
+    dayReservations: BackendReservation[],
+    selectedId: string,
+    day: string,
+    bounds: { opens: number; closes: number },
+) {
     const marks = new Map<number, boolean>();
     for (const res of dayReservations) {
         const isSelected = res.id === selectedId;
-        const startMin = relativeMinutes(res.start_time, res.start_time);
-        const endMin = relativeMinutes(res.start_time, res.end_time);
-        for (const minute of [startMin, endMin]) {
+        const period = minutesInDay(res, day);
+        // A side cut at the edge of the day is not a time of this day.
+        const minutes = [
+            ...(period.startsBefore ? [] : [period.startMin]),
+            ...(period.endsAfter ? [] : [period.endMin]),
+        ];
+        for (const minute of minutes) {
             if (minute === bounds.opens || minute === bounds.closes) continue;
             marks.set(minute, (marks.get(minute) ?? false) || isSelected);
         }
@@ -283,9 +316,11 @@ export function Reservations() {
     }, [activeCondoId, params, refreshToken]);
 
     // The day of the selected reservation in its area, asked to the API (it may
-    // not be on the current page). A day holds few reservations. The API reads
-    // date_from/date_to in the condominium's time zone and `day` is in the
-    // browser's, so ask for the days around it and keep the browser's day here.
+    // not be on the current page). A day holds few reservations. It keeps what
+    // overlaps the day, so a block that began on an earlier day shows too. The
+    // API reads overlaps_from/overlaps_to in the condominium's time zone and
+    // `day` is in the browser's, so ask for the days around it and keep what
+    // overlaps the browser's day here.
     const selectedId = selectedRes?.id ?? null;
     const dayAreaId = selectedRes?.common_area_id ?? null;
     const day = selectedRes ? toLocalDateString(selectedRes.start_time) : null;
@@ -298,13 +333,12 @@ export function Reservations() {
         reservationService
             .listReservations(activeCondoId, {
                 commonAreaId: dayAreaId,
-                dateFrom: shiftDay(day, -1),
-                dateTo: shiftDay(day, 1),
+                overlaps: { from: shiftDay(day, -1), to: shiftDay(day, 1) },
                 perPage: 100,
             })
             .then((result) => {
                 if (cancelled) return;
-                const items = result.items.filter((r) => toLocalDateString(r.start_time) === day);
+                const items = result.items.filter((r) => overlapsDay(r, day));
                 setDayList({ key, items, failed: false });
             })
             .catch(() => {
@@ -332,7 +366,7 @@ export function Reservations() {
     const otherSameDay = dayReservations.filter((r) => r.id !== selectedId);
     const timelineRange = selectedRes ? timelineBounds(selectedRes.common_area?.booking_rules) : null;
     const timeMarks =
-        selectedRes && timelineRange ? buildTimeMarks(dayReservations, selectedRes.id, timelineRange) : [];
+        selectedRes && timelineRange && day ? buildTimeMarks(dayReservations, selectedRes.id, day, timelineRange) : [];
 
     function changeFilter<T>(setter: (value: T) => void) {
         return (value: T) => {
@@ -780,7 +814,7 @@ export function Reservations() {
                                     </div>
                                 </div>
 
-                                {timelineRange && (
+                                {timelineRange && day && (
                                     <div className="mb-12 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
                                         <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-6">
                                             Disponibilidade do Dia ({formatDate(selectedRes.start_time)})
@@ -794,8 +828,8 @@ export function Reservations() {
                                             {dayReservations.map((res) => (
                                                 <div
                                                     key={res.id}
-                                                    title={`${res.unit ? `Unidade ${res.unit.number} · ` : ''}${formatTimeRange(res.start_time, res.end_time)} · ${STATUS_LABELS[res.status]}`}
-                                                    style={timelineBlockStyle(res, timelineRange)}
+                                                    title={`${res.unit ? `Unidade ${res.unit.number} · ` : ''}${formatPeriod(res.start_time, res.end_time)} · ${STATUS_LABELS[res.status]}`}
+                                                    style={timelineBlockStyle(res, day, timelineRange)}
                                                     className={`absolute top-0.5 bottom-0.5 rounded-md flex items-center justify-center px-1 transition-all
                                                         ${STATUS_BAR_COLORS[res.status]}
                                                         ${res.id === selectedRes.id ? 'ring-2 ring-brand z-10' : ''}
@@ -853,7 +887,9 @@ export function Reservations() {
                                                 >
                                                     <div>
                                                         <h4 className="font-bold text-base text-foreground mb-1.5">
-                                                            {formatTimeRange(other.start_time, other.end_time)}
+                                                            {spansDays(other.start_time, other.end_time)
+                                                                ? formatPeriod(other.start_time, other.end_time)
+                                                                : formatTimeRange(other.start_time, other.end_time)}
                                                         </h4>
                                                         <p className="text-[13px] text-muted-foreground font-medium">
                                                             {other.unit ? `Unidade ${other.unit.number}` : '—'}
