@@ -57,6 +57,29 @@ function storedToken(): string | null {
   }
 }
 
+/** The JWT `sub` claim (user id), or null when the token cannot be read. */
+function tokenSubject(token: string): string | null {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+    const sub = JSON.parse(json)?.sub;
+    return sub === undefined || sub === null ? null : String(sub);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A token saved by another tab may belong to someone else (logout and login
+ * as another user there): only adopt it if it is the same user, otherwise
+ * this tab would keep showing the old user's data with the new user's token.
+ */
+function isSameUser(token: string, failedToken: string): boolean {
+  const subject = tokenSubject(token);
+  return subject !== null && subject === tokenSubject(failedToken);
+}
+
 function adoptToken(token: string) {
   authToken = token;
   tokenRefreshedHandler?.(token);
@@ -88,6 +111,7 @@ function renewToken(failedToken: string): Promise<string | null> {
   if (authToken && authToken !== failedToken) return Promise.resolve(authToken);
   const fromStorage = storedToken();
   if (fromStorage && fromStorage !== failedToken) {
+    if (!isSameUser(fromStorage, failedToken)) return Promise.resolve(null);
     adoptToken(fromStorage);
     return Promise.resolve(fromStorage);
   }
@@ -95,10 +119,14 @@ function renewToken(failedToken: string): Promise<string | null> {
   if (!refreshInFlight) {
     refreshInFlight = callRefresh(failedToken)
       .then((token) => {
+        if (token) {
+          adoptToken(token);
+          return token;
+        }
         // A refused refresh may mean another tab refreshed this same token
         // first; its new token is in localStorage.
-        const next = token ?? storedToken();
-        if (!next || next === failedToken) return null;
+        const next = storedToken();
+        if (!next || next === failedToken || !isSameUser(next, failedToken)) return null;
         adoptToken(next);
         return next;
       })

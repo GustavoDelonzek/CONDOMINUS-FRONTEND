@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AuthContext, type AuthUser, type Membership, type UserRole } from './AuthContext';
 import * as authService from '../services/authService';
 import type { BackendMembership, BackendUser } from '../services/authService';
@@ -34,26 +34,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(!!token);
   const [sessionExpired, setSessionExpired] = useState(false);
 
+  // Latest token for the handlers registered once below.
+  const tokenRef = useRef(token);
+
   useEffect(() => {
+    tokenRef.current = token;
     setAuthToken(token);
   }, [token]);
 
-  function clearSession() {
+  function clearSession({ keepOtherTabSession = false } = {}) {
+    // localStorage is shared by the tabs: when it already holds another
+    // tab's token (a newer refresh or another login), leave it there.
+    const stored = localStorage.getItem(TOKEN_STORAGE_KEY);
+    const otherTabSession = keepOtherTabSession && stored !== null && stored !== tokenRef.current;
     setToken(null);
     setUser(null);
     setMemberships([]);
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    localStorage.removeItem(ACTIVE_CONDO_STORAGE_KEY);
+    if (!otherTabSession) {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem(ACTIVE_CONDO_STORAGE_KEY);
+    }
   }
 
   useEffect(() => {
     function handleUnauthorized() {
-      clearSession();
+      clearSession({ keepOtherTabSession: true });
       setSessionExpired(true);
     }
     // Silent refresh (#5): the API client renewed the JWT; keep it for the
     // next page load too.
     function handleTokenRefreshed(newToken: string) {
+      tokenRef.current = newToken;
       setToken(newToken);
       localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
     }
