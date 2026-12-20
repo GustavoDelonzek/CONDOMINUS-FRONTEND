@@ -21,6 +21,9 @@ const DEFAULT_MIN_ADVANCE_HOURS = 24;
 const DEFAULT_MAX_ADVANCE_DAYS = 60;
 const MAX_SLOTS = 8;
 const MAX_SLOT_LABEL = 24;
+/** Same limits as UpdateCommonAreaRequest.php. */
+const MAX_CAPACITY = 10000;
+const MAX_ADVANCE_DAYS_LIMIT = 365;
 
 interface FormRules {
     slots: BookingSlot[];
@@ -62,6 +65,11 @@ function toNumber(value: string): number | null {
     return value ? Number(value) : null;
 }
 
+/** Empty (null) is valid: the API falls back to its default. */
+function isIntegerInRange(value: number | null, min: number, max: number): boolean {
+    return value === null || (Number.isInteger(value) && value >= min && value <= max);
+}
+
 export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonAreaDrawerProps) {
     const [name, setName] = useState('');
     const [capacity, setCapacity] = useState<number | null>(null);
@@ -100,11 +108,17 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
     const usesSlots = rules.slots.length > 0;
     const incompleteSlot = rules.slots.some((slot) => !slot.start || !slot.end);
     const missingHours = !usesSlots && (!rules.opens_at || !rules.closes_at);
-    const formError = incompleteSlot
-        ? 'Preencha o início e o fim de cada período.'
-        : missingHours
-          ? 'Preencha os horários de abertura e fechamento.'
-          : null;
+    const invalidCapacity = !isIntegerInRange(capacity, 1, MAX_CAPACITY);
+    const invalidMaxAdvance = !isIntegerInRange(rules.max_advance_days, 1, MAX_ADVANCE_DAYS_LIMIT);
+    const formError = invalidCapacity
+        ? `A capacidade deve ser um número inteiro de 1 a ${MAX_CAPACITY}.`
+        : incompleteSlot
+          ? 'Preencha o início e o fim de cada período.'
+          : missingHours
+            ? 'Preencha os horários de abertura e fechamento.'
+            : invalidMaxAdvance
+              ? `A antecedência máxima deve ser um número inteiro de 1 a ${MAX_ADVANCE_DAYS_LIMIT} dias.`
+              : null;
 
     async function handleSubmit() {
         if (formError) return;
@@ -186,6 +200,8 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                             <input
                                 type="number"
                                 min={1}
+                                max={MAX_CAPACITY}
+                                step={1}
                                 value={capacity ?? ''}
                                 onChange={(e) => setCapacity(toNumber(e.target.value))}
                                 className={inputClass}
@@ -292,7 +308,8 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                                 <input
                                     type="number"
                                     min={1}
-                                    max={365}
+                                    max={MAX_ADVANCE_DAYS_LIMIT}
+                                    step={1}
                                     placeholder={String(DEFAULT_MAX_ADVANCE_DAYS)}
                                     value={rules.max_advance_days ?? ''}
                                     onChange={(e) => updateRule('max_advance_days', toNumber(e.target.value))}
