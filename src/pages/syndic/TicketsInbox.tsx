@@ -739,7 +739,7 @@ export function TicketsInbox() {
         <div className="flex flex-col lg:flex-row h-full bg-background overflow-hidden relative">
             <div
                 className={`
-        w-full lg:w-[380px] flex flex-col bg-card border-r border-border shrink-0 z-10 shadow-[2px_0_8px_rgba(0,0,0,0.02)]
+        w-full lg:w-[320px] xl:w-[380px] flex flex-col bg-card border-r border-border shrink-0 z-10 shadow-[2px_0_8px_rgba(0,0,0,0.02)]
         ${selectedId ? 'hidden lg:flex' : 'flex'}
       `}
             >
@@ -997,12 +997,12 @@ export function TicketsInbox() {
                     &lsaquo; Voltar
                 </button>
 
-                <div className="flex-1 overflow-y-auto p-6 md:p-8 lg:p-12 mt-10 lg:mt-0 custom-scrollbar">
+                <div className="flex-1 overflow-y-auto p-6 md:p-8 2xl:p-12 mt-10 lg:mt-0 custom-scrollbar">
                     <div className="w-full">
                         {selected ? (
                             <>
-                                <div className="flex flex-col md:flex-row md:items-start justify-between mb-8 gap-4">
-                                    <div>
+                                <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row md:items-start justify-between mb-8 gap-4">
+                                    <div className="min-w-0">
                                         <div className="flex items-center gap-3 mb-3 flex-wrap">
                                             <span className="font-black text-foreground text-sm">{selected.protocol}</span>
                                             <StatusBadge status={selected.status} />
@@ -1033,6 +1033,63 @@ export function TicketsInbox() {
                                         <MessageSquare size={16} strokeWidth={2.5} /> Atualizar status
                                     </button>
                                 </div>
+
+                                {/* Notebooks (lg to 2xl): the requester column is hidden, so its data sits under the title. */}
+                                <section
+                                    aria-label="Solicitante e prazos"
+                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-2xl px-6 py-4 shadow-sm"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">Solicitante</p>
+                                        <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
+                                        {(selected.unit || !selected.unit_id) && (
+                                            <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                                {unitLabel(selected)}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {selected.user?.phone_masked && (
+                                        <RequesterPhone
+                                            masked={selected.user.phone_masked}
+                                            reveal={currentPhoneReveal}
+                                            canReveal={canRevealPhone}
+                                            onReveal={() => void revealPhone()}
+                                            onHide={() => setPhoneReveal(null)}
+                                        />
+                                    )}
+                                    {selected.user?.email && (
+                                        <div className="flex items-start gap-3 text-sm min-w-0">
+                                            <Mail size={16} className="text-muted-foreground mt-0.5 shrink-0" />
+                                            <div className="min-w-0">
+                                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                                    Email
+                                                </p>
+                                                <p className="font-medium text-foreground break-all">{selected.user.email}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                    <div className="text-xs space-y-1">
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Prazos</p>
+                                        <p className="text-muted-foreground">
+                                            Primeira resposta:{' '}
+                                            <span className="font-medium text-foreground">
+                                                {selected.first_response_at ? formatDateTime(selected.first_response_at) : 'pendente'}
+                                            </span>
+                                        </p>
+                                        {selected.resolved_at && (
+                                            <p className="text-muted-foreground">
+                                                Resolvida em:{' '}
+                                                <span className="font-medium text-foreground">{formatDate(selected.resolved_at)}</span>
+                                            </p>
+                                        )}
+                                        {selected.closed_at && (
+                                            <p className="text-muted-foreground">
+                                                Encerrada em:{' '}
+                                                <span className="font-medium text-foreground">{formatDate(selected.closed_at)}</span>
+                                            </p>
+                                        )}
+                                    </div>
+                                </section>
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                                     <InfoCard icon={<Tag size={22} strokeWidth={1.5} />} label="Categoria" value={selected.category_label} />
@@ -1226,7 +1283,7 @@ export function TicketsInbox() {
             </div>
 
             {selected && (
-                <div className="w-[300px] bg-card border-l border-border p-6 shrink-0 overflow-y-auto custom-scrollbar shadow-[0_0_8px_rgba(0,0,0,0.02)] hidden lg:block">
+                <div className="w-[300px] bg-card border-l border-border p-6 shrink-0 overflow-y-auto custom-scrollbar shadow-[0_0_8px_rgba(0,0,0,0.02)] hidden 2xl:block">
                     <div className="space-y-6">
                         <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2">Solicitante</h3>
 

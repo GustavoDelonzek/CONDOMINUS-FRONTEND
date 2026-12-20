@@ -542,17 +542,17 @@ export function Reservations() {
             <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
                 <div
                     className={`
-                    w-full lg:w-[340px] flex flex-col bg-card border-r border-border shrink-0 z-10
+                    w-full lg:w-[320px] xl:w-[380px] flex flex-col bg-card border-r border-border shrink-0 z-10
                     ${selectedId ? 'hidden lg:flex' : 'flex'}
                 `}
                 >
                     <div className="p-4 md:p-6 flex flex-col h-full overflow-hidden">
                         <div className="flex items-center justify-between mb-6">
                             <h3 className="font-bold text-xl text-foreground">Reservas</h3>
-                            <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-4 lg:max-xl:gap-2">
                                 <button
                                     onClick={() => setCreating(true)}
-                                    className="bg-brand text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
+                                    className="bg-brand text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 whitespace-nowrap hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
                                 >
                                     <Plus size={16} /> Nova reserva
                                 </button>
@@ -742,11 +742,11 @@ export function Reservations() {
                         &lsaquo; Voltar
                     </button>
 
-                    <div className="flex-1 min-h-0 overflow-y-auto p-6 md:p-8 lg:p-12 custom-scrollbar bg-background">
+                    <div className="flex-1 min-h-0 overflow-y-auto p-6 md:p-8 2xl:p-12 custom-scrollbar bg-background">
                         {selectedRes ? (
                             <div className="w-full">
-                                <div className="flex flex-col md:flex-row md:items-start justify-between mb-10 gap-6">
-                                    <div>
+                                <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row md:items-start justify-between mb-10 gap-6">
+                                    <div className="min-w-0">
                                         <span className="block font-black text-foreground text-sm mb-2">{selectedRes.protocol}</span>
                                         <h1 className="text-3xl font-black text-foreground mb-4 tracking-tight">
                                             {selectedRes.common_area?.name ?? 'Área removida'}
@@ -803,6 +803,39 @@ export function Reservations() {
                                     </div>
                                 </div>
 
+                                {/* Notebooks (lg to 2xl): the requester column is hidden, so its data sits under the title. */}
+                                <section
+                                    aria-label={isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
+                                    className="hidden lg:flex 2xl:hidden flex-wrap items-start gap-x-8 gap-y-3 mb-8 bg-background border-2 border-slate-100 rounded-2xl px-6 py-4 shadow-sm"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                            {isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
+                                        </p>
+                                        <p className="font-bold text-sm text-foreground">
+                                            {selectedRes.user?.full_name ??
+                                                (isBlockReservation(selectedRes) ? 'Síndico' : 'Morador')}
+                                        </p>
+                                        {selectedRes.unit && (
+                                            <span className="inline-block mt-1 px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                                {unitLabel(selectedRes.unit, unitBlocks)}
+                                                {selectedRes.unit.floor ? ` · ${selectedRes.unit.floor}º andar` : ''}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {selectedRes.user?.phone_masked && (
+                                        <div className="flex items-start gap-3 text-sm">
+                                            <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
+                                            <div>
+                                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
+                                                    Telefone
+                                                </p>
+                                                <p className="font-medium text-foreground">{selectedRes.user.phone_masked}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </section>
+
                                 {actionError && !reasonPrompt && <p className="text-sm text-destructive mb-6">{actionError}</p>}
 
                                 {(selectedRes.decided_at || selectedRes.decision_reason || selectedRes.canceled_at || selectedRes.cancel_reason) && (
@@ -840,7 +873,7 @@ export function Reservations() {
                                     </div>
                                 )}
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:max-xl:grid-cols-1 gap-6 mb-8">
                                     <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 flex items-center gap-5 shadow-sm">
                                         <div className="w-12 h-12 rounded-full bg-brand/5 text-brand flex items-center justify-center shrink-0">
                                             <CalendarIcon size={24} strokeWidth={1.5} />
@@ -1005,7 +1038,7 @@ export function Reservations() {
                 </div>
 
                 {selectedRes && (
-                    <div className="w-[300px] bg-card p-6 shrink-0 overflow-y-auto custom-scrollbar hidden lg:block border-l border-border">
+                    <div className="w-[300px] bg-card p-6 shrink-0 overflow-y-auto custom-scrollbar hidden 2xl:block border-l border-border">
                         <div className="space-y-6">
                             <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-6">
                                 {isBlockReservation(selectedRes) ? 'Bloqueio da área' : 'Solicitante'}
