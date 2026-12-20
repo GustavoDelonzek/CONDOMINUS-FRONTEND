@@ -110,10 +110,11 @@ export function AddCondominiumDrawer({ open, onClose, onSubmit }: AddCondominium
                 <div className="flex items-start justify-between px-6 pt-6 pb-5 border-b border-border">
                     <div>
                         <h2 className="text-base font-semibold text-foreground">Novo Condomínio</h2>
-                        <p className="text-xs text-muted-foreground mt-0.5">Add a new property to the system.</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">Cadastre um novo condomínio no sistema.</p>
                     </div>
                     <button
                         onClick={handleCancel}
+                        aria-label="Fechar"
                         className="text-muted-foreground hover:text-foreground transition-colors mt-0.5"
                     >
                         <X size={18} />
@@ -178,7 +179,7 @@ export function AddCondominiumDrawer({ open, onClose, onSubmit }: AddCondominium
                     <Field label="Bairro">
                         <input
                             type="text"
-                            placeholder="e.g. Centro"
+                            placeholder="ex.: Centro"
                             value={form.bairro}
                             onChange={(e) => handleChange('bairro', e.target.value)}
                             className={inputClass}
@@ -189,7 +190,7 @@ export function AddCondominiumDrawer({ open, onClose, onSubmit }: AddCondominium
                         <Field label="Cidade">
                             <input
                                 type="text"
-                                placeholder="City"
+                                placeholder="ex.: Curitiba"
                                 value={form.cidade}
                                 onChange={(e) => handleChange('cidade', e.target.value)}
                                 className={inputClass}
@@ -221,14 +222,14 @@ export function AddCondominiumDrawer({ open, onClose, onSubmit }: AddCondominium
                         disabled={submitting || !form.name.trim()}
                         className="flex-1 py-2.5 bg-brand text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                        {submitting ? 'Criando...' : 'Create Condominium'}
+                        {submitting ? 'Criando...' : 'Criar condomínio'}
                     </button>
                     <button
                         onClick={handleCancel}
                         disabled={submitting}
                         className="px-5 py-2.5 border border-border text-sm font-medium text-foreground rounded-lg hover:bg-accent transition-colors disabled:opacity-50"
                     >
-                        Cancel
+                        Cancelar
                     </button>
                 </div>
             </aside>
