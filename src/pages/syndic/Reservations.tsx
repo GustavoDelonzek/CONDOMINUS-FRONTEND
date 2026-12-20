@@ -684,9 +684,9 @@ export function Reservations() {
                                                 : `Reserva solicitada por ${res.user?.full_name ?? 'morador'} para ${formatPeriod(res.start_time, res.end_time)}.`}
                                         </span>
                                         <span className="flex items-center justify-between">
-                                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-accent text-overline text-muted-foreground rounded">
+                                            <Badge tone="neutral">
                                                 {res.unit ? unitLabel(res.unit, unitBlocks) : isBlockReservation(res) ? 'Condomínio' : '—'}
-                                            </span>
+                                            </Badge>
                                         </span>
                                     </button>
                                 ))

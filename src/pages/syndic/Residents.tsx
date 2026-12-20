@@ -327,8 +327,8 @@ export function Residents() {
                                                 {resident.role === 'porter' ? (
                                                     <Badge tone={RESIDENT_ROLE.porter.tone}>{RESIDENT_ROLE.porter.label}</Badge>
                                                 ) : resident.relationship ? (
-                                                    <Badge tone={RESIDENT_RELATIONSHIP[resident.relationship].tone}>
-                                                        {RESIDENT_RELATIONSHIP[resident.relationship].label}
+                                                    <Badge tone={RESIDENT_RELATIONSHIP[resident.relationship]?.tone ?? 'neutral'}>
+                                                        {RESIDENT_RELATIONSHIP[resident.relationship]?.label ?? resident.relationship_label ?? resident.relationship}
                                                     </Badge>
                                                 ) : (
                                                     <span className="text-xs text-muted-foreground">{RESIDENT_ROLE.resident.label}</span>

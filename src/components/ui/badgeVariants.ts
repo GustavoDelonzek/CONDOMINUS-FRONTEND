@@ -82,9 +82,9 @@ export const badgeVariants = cva(
             tone: { neutral: '', brand: '', success: '', warning: '', danger: '', info: '' },
             variant: { soft: '', solid: '', outline: '' },
             size: {
-                /* 20 px de altura, texto de 12 px (mínimo do §1): listas densas e tabelas. */
+                /* 22 px de altura (com a borda de 1 px), texto de 12 px (mínimo do §1): listas densas e tabelas. */
                 sm: 'gap-1 px-1.5 py-0.5 text-caption',
-                /* 24 px de altura, texto de 14 px: cabeçalho de detalhe e destaque. */
+                /* 26 px de altura (com a borda de 1 px), texto de 14 px: cabeçalho de detalhe e destaque. */
                 md: 'gap-1.5 px-2 py-0.5 text-body-sm',
             },
         },

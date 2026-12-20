@@ -893,7 +893,7 @@ export function TicketsInbox() {
                                                     ? `Sem resposta há mais de ${FIRST_RESPONSE_LIMIT_HOURS} h`
                                                     : `Registrada em ${formatDateTime(occ.created_at)}`
                                             }
-                                            className={`inline-flex items-center gap-1 text-xs font-medium shrink-0 ml-2 ${overdue ? 'text-danger font-semibold' : 'text-muted-foreground'}`}
+                                            className={`inline-flex items-center gap-1 text-xs font-medium shrink-0 ml-2 ${overdue ? 'text-danger-soft-foreground font-semibold' : 'text-muted-foreground'}`}
                                         >
                                             {overdue && <AlertTriangle size={12} aria-hidden="true" />}
                                             {overdue && (
@@ -955,7 +955,7 @@ export function TicketsInbox() {
                                             {occurrenceHeading(selected)}
                                         </h2>
                                         <span
-                                            className={`flex items-center gap-1 text-xs ${isOverdue(selected, now) ? 'text-danger font-semibold' : 'text-muted-foreground'}`}
+                                            className={`flex items-center gap-1 text-xs ${isOverdue(selected, now) ? 'text-danger-soft-foreground font-semibold' : 'text-muted-foreground'}`}
                                         >
                                             <Clock size={12} /> Registrada em {formatDateTime(selected.created_at)} (
                                             {formatAge(selected.created_at, now)})
