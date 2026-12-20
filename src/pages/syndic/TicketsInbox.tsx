@@ -287,13 +287,31 @@ export function TicketsInbox() {
     const search = useDebouncedValue(searchText.trim());
     const [page, setPage] = useState(1);
     // The badge may be clicked with the inbox already open, so the filter
-    // param is read on every change, not only on the first render.
+    // param is read on every change, not only on the first render. Search and
+    // extra filters are cleared too, so the list matches the badge count.
     const wantsUnanswered = searchParams.get(UNANSWERED_FILTER_PARAM) === UNANSWERED_FILTER_VALUE;
-    if (wantsUnanswered && (activeTab !== 'open' || !onlyUnanswered)) {
+    if (
+        wantsUnanswered &&
+        (activeTab !== 'open' ||
+            !onlyUnanswered ||
+            sort !== TAB_DEFAULT_SORT.open ||
+            page !== 1 ||
+            searchText !== '' ||
+            filterStatus !== '' ||
+            filterPriority !== '' ||
+            filterCategory !== '' ||
+            filterDateFrom !== '' ||
+            filterDateTo !== '')
+    ) {
         setActiveTab('open');
         setOnlyUnanswered(true);
         setSort(TAB_DEFAULT_SORT.open);
+        setSearchText('');
         setFilterStatus('');
+        setFilterPriority('');
+        setFilterCategory('');
+        setFilterDateFrom('');
+        setFilterDateTo('');
         setPage(1);
     }
     const [refreshToken, setRefreshToken] = useState(0);
