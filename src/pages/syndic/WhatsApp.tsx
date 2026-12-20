@@ -207,8 +207,10 @@ function WhatsAppPage() {
     }, [activeCondoId, refreshToken]);
 
     const backendView = viewOf(instance);
-    // A QR code on screen means pairing, whatever the last state said.
-    const view: ConnectionView = qrCode && backendView !== 'open' ? 'connecting' : backendView;
+    // A QR code on screen means pairing, whatever the last state said: the
+    // backend only returns one when the provider is not open, so it wins over
+    // a stale "open" (Reconectar). The poll below clears it.
+    const view: ConnectionView = qrCode ? 'connecting' : backendView;
 
     useEffect(() => {
         if (view !== 'connecting' || !activeCondoId) return;
@@ -221,10 +223,12 @@ function WhatsAppPage() {
                 .then((res) => {
                     if (cancelled) return;
                     setInstance(res);
-                    if (viewOf(res) === 'open') {
+                    // Paired, even if not confirmed live: drop the QR so the
+                    // screen shows the backend's view ("Não confirmado" or open).
+                    if (res.state === 'open') {
                         setQrCode(null);
                         setRefreshToken((t) => t + 1);
-                        reportConnected(activeCondoId);
+                        if (viewOf(res) === 'open') reportConnected(activeCondoId);
                     }
                 })
                 .catch(() => {});
