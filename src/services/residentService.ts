@@ -4,6 +4,7 @@ import { apiRequest } from './apiClient';
 export type ResidentRole = 'resident' | 'porter';
 export type ResidentRelationship = 'owner' | 'tenant' | 'dependent';
 export type ResidentStatus = 'active' | 'inactive';
+export type ResidentOnboardingStatus = 'pending' | 'confirmed' | 'disputed';
 
 /** A resident or porter: a membership of the condominium (#15). */
 export interface BackendResident {
@@ -27,6 +28,12 @@ export interface BackendResident {
     floor: string | null;
     block: { id: string; name: string } | null;
   } | null;
+  /** Bot onboarding (CONDOMINUS#44): "disputed" = the person said the unit is not theirs. */
+  onboarding?: {
+    status: ResidentOnboardingStatus;
+    unit_confirmed_at: string | null;
+    unit_disputed_at: string | null;
+  };
   created_at: string;
   updated_at: string;
 }
@@ -62,6 +69,7 @@ export interface ListResidentsParams {
   search?: string;
   status?: ResidentStatus;
   role?: ResidentRole;
+  unitId?: string;
   page?: number;
   perPage?: number;
 }
@@ -79,6 +87,7 @@ export async function listResidents(condominiumId: string, params: ListResidents
   if (params.search) query.set('search', params.search);
   if (params.status) query.set('status', params.status);
   if (params.role) query.set('role', params.role);
+  if (params.unitId) query.set('unit_id', params.unitId);
   query.set('per_page', String(params.perPage ?? 15));
   if (params.page) query.set('page', String(params.page));
 
@@ -195,4 +204,20 @@ export async function listAllResidents(
     residents.push(...(await listResidents(condominiumId, { ...params, perPage: 100, page })).items);
   }
   return residents;
+}
+
+/**
+ * Full phone of the person behind an occurrence (FRONT #28). The occurrence
+ * brings only the masked number and the user/unit ids, so the link is found
+ * among the residents of that unit (the active one first) and its detail,
+ * which carries the full number for the syndic, is read. Null when the
+ * person has no link to that unit any more or no phone.
+ */
+export async function findResidentPhone(condominiumId: string, unitId: string, userId: string) {
+  const links = (await listAllResidents(condominiumId, { unitId, role: 'resident' })).filter(
+    (r) => r.user_id === userId,
+  );
+  const link = links.find((r) => r.status === 'active') ?? links[0];
+  if (!link) return null;
+  return (await getResident(condominiumId, link.id)).phone_number ?? null;
 }

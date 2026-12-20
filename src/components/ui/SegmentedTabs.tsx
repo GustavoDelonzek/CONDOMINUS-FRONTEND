@@ -14,6 +14,8 @@ const GRID_COLS_CLASS: Record<number, string> = {
     2: 'grid-cols-2',
     3: 'grid-cols-3',
     4: 'grid-cols-4',
+    // Five do not fit side by side in the inbox column: two rows of three.
+    5: 'grid-cols-3',
 };
 
 export function SegmentedTabs<T extends string>({ value, onChange, options }: SegmentedTabsProps<T>) {

@@ -14,6 +14,8 @@ import {
     Lock,
     Send,
     AlertTriangle,
+    Eye,
+    EyeOff,
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
@@ -22,6 +24,7 @@ import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { isSplitView } from '../../lib/layout';
 import { UNANSWERED_FILTER_PARAM, UNANSWERED_FILTER_VALUE } from '../../lib/inboxLinks';
 import * as occurrenceService from '../../services/occurrenceService';
+import { findResidentPhone } from '../../services/residentService';
 import { CATEGORY_LABELS } from '../../services/occurrenceService';
 import type {
     BackendOccurrence,
@@ -94,13 +97,15 @@ const NOTIFICATION_FAILURE_REASONS: Record<string, string> = {
     send_failed: 'o WhatsApp não aceitou a mensagem',
 };
 
-type InboxTab = 'open' | 'in_progress' | 'all';
+type InboxTab = 'open' | 'in_progress' | 'resolved' | 'closed' | 'all';
 type ComposerMode = 'public_reply' | 'internal_note';
 
 const TAB_DEFAULT_SORT: Record<InboxTab, OccurrenceSort> = {
-    // The queue tabs show the oldest first; "Todas" the newest.
+    // The queue tabs show the oldest first; the finished ones and "Todas" the newest.
     open: 'oldest',
     in_progress: 'oldest',
+    resolved: 'newest',
+    closed: 'newest',
     all: 'newest',
 };
 
@@ -256,6 +261,60 @@ function TimelineItem({
     );
 }
 
+/** The full number, fetched only when the syndic asks for it (FRONT #28). */
+type PhoneReveal =
+    | { id: string; state: 'loading' }
+    | { id: string; state: 'shown'; phone: string }
+    | { id: string; state: 'missing' }
+    | { id: string; state: 'error' };
+
+function RequesterPhone({
+    masked,
+    reveal,
+    canReveal,
+    onReveal,
+    onHide,
+}: {
+    masked: string;
+    reveal: PhoneReveal | null;
+    canReveal: boolean;
+    onReveal: () => void;
+    onHide: () => void;
+}) {
+    const shown = reveal?.state === 'shown' ? reveal.phone : null;
+    return (
+        <div className="flex items-start gap-3 text-sm">
+            <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
+            <div className="min-w-0">
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">Telefone</p>
+                <div className="flex items-center gap-1 flex-wrap">
+                    <p className="font-medium text-foreground">{shown ?? masked}</p>
+                    {canReveal && (
+                        <button
+                            type="button"
+                            onClick={shown ? onHide : onReveal}
+                            disabled={reveal?.state === 'loading'}
+                            aria-label={shown ? 'Ocultar telefone' : 'Mostrar telefone completo'}
+                            className="inline-flex items-center gap-1 min-h-11 px-2 text-xs font-bold text-brand hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer"
+                        >
+                            {shown ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+                            {reveal?.state === 'loading' ? 'Carregando...' : shown ? 'Ocultar' : 'Mostrar'}
+                        </button>
+                    )}
+                </div>
+                {reveal?.state === 'missing' && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                        Número completo indisponível: o morador não está mais vinculado a esta unidade.
+                    </p>
+                )}
+                {reveal?.state === 'error' && (
+                    <p className="text-xs text-destructive mt-1">Não foi possível carregar o telefone.</p>
+                )}
+            </div>
+        </div>
+    );
+}
+
 export function TicketsInbox() {
     const { activeCondoId } = useCondo();
     const now = useNow();
@@ -337,6 +396,9 @@ export function TicketsInbox() {
     const [notifyOnReply, setNotifyOnReply] = useState(true);
     const [isSending, setIsSending] = useState(false);
     const [sendError, setSendError] = useState<string | null>(null);
+    // Status to move to with the reply: answer and status change in one step (FRONT #28).
+    const [replyStatus, setReplyStatus] = useState<OccurrenceStatus | ''>('');
+    const [phoneReveal, setPhoneReveal] = useState<PhoneReveal | null>(null);
 
     const [statusDrawerOpen, setStatusDrawerOpen] = useState(false);
     const [pendingStatus, setPendingStatus] = useState<OccurrenceStatus>('open');
@@ -470,6 +532,7 @@ export function TicketsInbox() {
         setComposerMode('public_reply');
         setComposerText('');
         setNotifyOnReply(true);
+        setReplyStatus('');
         setSendError(null);
         setSaveError(null);
         setStatusDrawerOpen(false);
@@ -492,6 +555,15 @@ export function TicketsInbox() {
     const needsReason = !!selected && (selected.transitions_requiring_reason ?? []).includes(pendingStatus);
     const selectedReason = closeReasons.find((r) => r.value === closeReason) ?? null;
     const hasPhone = !!selected?.user?.phone_masked;
+    // A direct close needs a reason: that stays in the "Atualizar status" drawer.
+    const replyStatusChoices = selected
+        ? selected.allowed_transitions.filter((s) => !(selected.transitions_requiring_reason ?? []).includes(s))
+        : [];
+    const nextStatus =
+        effectiveMode === 'public_reply' && replyStatus && replyStatusChoices.includes(replyStatus) ? replyStatus : null;
+    const canSend = !!composerText.trim() || !!nextStatus;
+    const currentPhoneReveal = phoneReveal?.id === selectedId ? phoneReveal : null;
+    const canRevealPhone = !!selected?.user && !!selected.unit_id;
 
     function changeFilter<T>(setter: (value: T) => void) {
         return (value: T) => {
@@ -528,43 +600,76 @@ export function TicketsInbox() {
     }
 
     async function handleSend() {
-        if (!activeCondoId || !selected || !composerText.trim()) return;
+        if (!activeCondoId || !selected || !canSend) return;
         const sentFor = selected.id;
+        const body = composerText.trim();
         setIsSending(true);
         setSendError(null);
         try {
-            const body = composerText.trim();
-            const event = await occurrenceService.createOccurrenceEvent(activeCondoId, sentFor, {
-                type: effectiveMode,
-                body,
-                ...(effectiveMode === 'public_reply' ? { notify_resident: notifyOnReply } : {}),
-            });
+            if (nextStatus) {
+                // Reply and status change together: one save, one message to the resident (CONDOMINUS#16).
+                const updated = await occurrenceService.updateOccurrence(activeCondoId, sentFor, {
+                    status: nextStatus,
+                    ...(body ? { admin_response: body } : {}),
+                    notify_resident: notifyOnReply,
+                });
+                setSelected((current) => (current && current.id === updated.id ? updated : current));
+            } else {
+                const event = await occurrenceService.createOccurrenceEvent(activeCondoId, sentFor, {
+                    type: effectiveMode,
+                    body,
+                    ...(effectiveMode === 'public_reply' ? { notify_resident: notifyOnReply } : {}),
+                });
+                // A public reply changes first_response_at/admin_response on the occurrence.
+                // Mirror it here: the refetch below only refreshes the selected one
+                // when it is on the current page (there is no GET /occurrences/{id}).
+                if (effectiveMode === 'public_reply') {
+                    setSelected((current) =>
+                        current && current.id === event.occurrence_id
+                            ? {
+                                  ...current,
+                                  admin_response: body,
+                                  responded_at: event.created_at,
+                                  first_response_at: current.first_response_at ?? event.created_at,
+                              }
+                            : current,
+                    );
+                }
+            }
             if (selectedIdRef.current === sentFor) {
                 setComposerText('');
                 setNotifyOnReply(true);
-            }
-            // A public reply changes first_response_at/admin_response on the occurrence.
-            // Mirror it here: the refetch below only refreshes the selected one
-            // when it is on the current page (there is no GET /occurrences/{id}).
-            if (effectiveMode === 'public_reply') {
-                setSelected((current) =>
-                    current && current.id === event.occurrence_id
-                        ? {
-                              ...current,
-                              admin_response: body,
-                              responded_at: event.created_at,
-                              first_response_at: current.first_response_at ?? event.created_at,
-                          }
-                        : current,
-                );
+                setReplyStatus('');
             }
             refreshAll();
         } catch (err) {
             if (selectedIdRef.current === sentFor) {
-                setSendError(describeApiError(err, 'Não foi possível registrar a mensagem.'));
+                const fields = fieldErrors(err);
+                setSendError(
+                    fields.close_reason || fields.close_reason_note
+                        ? 'A ocorrência mudou. Atualize a página e tente novamente.'
+                        : describeApiError(err, 'Não foi possível registrar a mensagem.'),
+                );
             }
         } finally {
             setIsSending(false);
+        }
+    }
+
+    async function revealPhone() {
+        if (!activeCondoId || !selected?.user || !selected.unit_id) return;
+        const forId = selected.id;
+        setPhoneReveal({ id: forId, state: 'loading' });
+        try {
+            // libphonenumber-js is loaded only here, out of the inbox bundle.
+            const [phone, { formatPhone }] = await Promise.all([
+                findResidentPhone(activeCondoId, selected.unit_id, selected.user.id),
+                import('../../lib/phone'),
+            ]);
+            if (selectedIdRef.current !== forId) return;
+            setPhoneReveal(phone ? { id: forId, state: 'shown', phone: formatPhone(phone) } : { id: forId, state: 'missing' });
+        } catch {
+            if (selectedIdRef.current === forId) setPhoneReveal({ id: forId, state: 'error' });
         }
     }
 
@@ -769,6 +874,8 @@ export function TicketsInbox() {
                             options={[
                                 { value: 'open', label: 'Abertas', count: counts?.open ?? 0 },
                                 { value: 'in_progress', label: 'Andamento', count: counts?.in_progress ?? 0 },
+                                { value: 'resolved', label: 'Resolvidas', count: counts?.resolved ?? 0 },
+                                { value: 'closed', label: 'Encerradas', count: counts?.closed ?? 0 },
                                 { value: 'all', label: 'Todas', count: totalCount },
                             ]}
                         />
@@ -929,6 +1036,21 @@ export function TicketsInbox() {
                                     <InfoCard icon={<MapPin size={22} strokeWidth={1.5} />} label="Unidade" value={unitLabel(selected)} />
                                 </div>
 
+                                {/* The requester column is only on wide screens: here the contact stays reachable. */}
+                                <section className="lg:hidden mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm space-y-3">
+                                    <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Solicitante</h3>
+                                    <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
+                                    {selected.user?.phone_masked && (
+                                        <RequesterPhone
+                                            masked={selected.user.phone_masked}
+                                            reveal={currentPhoneReveal}
+                                            canReveal={canRevealPhone}
+                                            onReveal={() => void revealPhone()}
+                                            onHide={() => setPhoneReveal(null)}
+                                        />
+                                    )}
+                                </section>
+
                                 <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
                                     <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-3">
                                         Detalhes da Ocorrência
@@ -936,6 +1058,105 @@ export function TicketsInbox() {
                                     <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
                                         {selected.description ?? 'Sem descrição.'}
                                     </p>
+                                </section>
+
+                                <section aria-label="Responder" className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
+                                    <div className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
+                                        <button
+                                            onClick={() => setComposerMode('public_reply')}
+                                            disabled={isClosed}
+                                            title={isClosed ? 'Ocorrência encerrada: não aceita novas respostas' : undefined}
+                                            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                                effectiveMode === 'public_reply' ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            Responder
+                                        </button>
+                                        <button
+                                            onClick={() => setComposerMode('internal_note')}
+                                            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                                effectiveMode === 'internal_note' ? 'bg-card text-amber-600 shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            Nota interna
+                                        </button>
+                                    </div>
+
+                                    <textarea
+                                        value={composerText}
+                                        onChange={(e) => setComposerText(e.target.value)}
+                                        maxLength={5000}
+                                        placeholder={
+                                            effectiveMode === 'public_reply'
+                                                ? 'Escreva uma resposta para o morador...'
+                                                : 'Anotação visível só para a administração...'
+                                        }
+                                        className={`w-full h-28 p-3 border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 transition-colors placeholder:text-muted-foreground ${
+                                            effectiveMode === 'internal_note'
+                                                ? 'bg-amber-50 border-amber-200 focus:ring-amber-300/40'
+                                                : 'bg-input-background border-border focus:ring-brand/30 focus:border-brand/60'
+                                        }`}
+                                    />
+
+                                    {effectiveMode === 'public_reply' && replyStatusChoices.length > 0 && (
+                                        <div className="flex flex-wrap items-center gap-2 mt-3">
+                                            <label htmlFor="reply-status" className="text-sm font-medium text-foreground">
+                                                Status
+                                            </label>
+                                            <select
+                                                id="reply-status"
+                                                value={nextStatus ?? ''}
+                                                onChange={(e) => setReplyStatus(e.target.value as OccurrenceStatus | '')}
+                                                className={`${selectClass} min-h-11`}
+                                            >
+                                                <option value="">Manter como {STATUS_LABELS[selected.status]}</option>
+                                                {replyStatusChoices.map((s) => (
+                                                    <option key={s} value={s}>
+                                                        Mudar para {STATUS_LABELS[s]}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    )}
+
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3">
+                                        {effectiveMode === 'public_reply' ? (
+                                            <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={notifyOnReply}
+                                                    onChange={(e) => setNotifyOnReply(e.target.checked)}
+                                                    className="w-4 h-4 rounded border border-border"
+                                                />
+                                                Notificar morador via WhatsApp
+                                                {!hasPhone && (
+                                                    <span className="text-xs text-muted-foreground">(morador sem telefone)</span>
+                                                )}
+                                            </label>
+                                        ) : (
+                                            <p className="flex items-center gap-1.5 text-xs text-amber-600">
+                                                <Lock size={12} /> O morador não vê notas internas.
+                                            </p>
+                                        )}
+                                        <button
+                                            onClick={handleSend}
+                                            disabled={isSending || !canSend}
+                                            className="flex items-center justify-center gap-2 px-5 py-2 bg-brand text-white text-sm font-bold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                        >
+                                            <Send size={14} />
+                                            {isSending
+                                                ? 'Enviando...'
+                                                : effectiveMode === 'internal_note'
+                                                  ? 'Salvar nota'
+                                                  : nextStatus && composerText.trim()
+                                                    ? 'Enviar e mudar status'
+                                                    : nextStatus
+                                                      ? 'Mudar status'
+                                                      : 'Enviar resposta'}
+                                        </button>
+                                    </div>
+
+                                    {sendError && <p className="text-xs text-destructive mt-2">{sendError}</p>}
                                 </section>
 
                                 {selected.occurrence_media.length > 0 && activeCondoId && (
@@ -984,79 +1205,6 @@ export function TicketsInbox() {
                                     )}
                                 </section>
 
-                                <section className="mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
-                                    <div className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
-                                        <button
-                                            onClick={() => setComposerMode('public_reply')}
-                                            disabled={isClosed}
-                                            title={isClosed ? 'Ocorrência encerrada: não aceita novas respostas' : undefined}
-                                            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                                                effectiveMode === 'public_reply' ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                                            }`}
-                                        >
-                                            Responder
-                                        </button>
-                                        <button
-                                            onClick={() => setComposerMode('internal_note')}
-                                            className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                                                effectiveMode === 'internal_note' ? 'bg-card text-amber-600 shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                                            }`}
-                                        >
-                                            Nota interna
-                                        </button>
-                                    </div>
-
-                                    <textarea
-                                        value={composerText}
-                                        onChange={(e) => setComposerText(e.target.value)}
-                                        maxLength={5000}
-                                        placeholder={
-                                            effectiveMode === 'public_reply'
-                                                ? 'Escreva uma resposta para o morador...'
-                                                : 'Anotação visível só para a administração...'
-                                        }
-                                        className={`w-full h-28 p-3 border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 transition-colors placeholder:text-muted-foreground ${
-                                            effectiveMode === 'internal_note'
-                                                ? 'bg-amber-50 border-amber-200 focus:ring-amber-300/40'
-                                                : 'bg-input-background border-border focus:ring-brand/30 focus:border-brand/60'
-                                        }`}
-                                    />
-
-                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3">
-                                        {effectiveMode === 'public_reply' ? (
-                                            <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={notifyOnReply}
-                                                    onChange={(e) => setNotifyOnReply(e.target.checked)}
-                                                    className="w-4 h-4 rounded border border-border"
-                                                />
-                                                Notificar morador via WhatsApp
-                                                {!hasPhone && (
-                                                    <span className="text-xs text-muted-foreground">(morador sem telefone)</span>
-                                                )}
-                                            </label>
-                                        ) : (
-                                            <p className="flex items-center gap-1.5 text-xs text-amber-600">
-                                                <Lock size={12} /> O morador não vê notas internas.
-                                            </p>
-                                        )}
-                                        <button
-                                            onClick={handleSend}
-                                            disabled={isSending || !composerText.trim()}
-                                            className="flex items-center justify-center gap-2 px-5 py-2 bg-brand text-white text-sm font-bold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                                        >
-                                            <Send size={14} />
-                                            {isSending
-                                                ? 'Enviando...'
-                                                : effectiveMode === 'public_reply'
-                                                  ? 'Enviar resposta'
-                                                  : 'Salvar nota'}
-                                        </button>
-                                    </div>
-
-                                    {sendError && <p className="text-xs text-destructive mt-2">{sendError}</p>}
-                                </section>
                             </>
                         ) : (
                             <div className="h-full flex flex-col items-center justify-center text-center p-12 opacity-50">
@@ -1092,14 +1240,14 @@ export function TicketsInbox() {
 
                         <div className="space-y-4">
                             {selected.user?.phone_masked && (
-                                <div className="flex items-start gap-3 text-sm border-t border-border pt-4">
-                                    <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
-                                    <div>
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">
-                                            Telefone
-                                        </p>
-                                        <p className="font-medium text-foreground">{selected.user.phone_masked}</p>
-                                    </div>
+                                <div className="border-t border-border pt-4">
+                                    <RequesterPhone
+                                        masked={selected.user.phone_masked}
+                                        reveal={currentPhoneReveal}
+                                        canReveal={canRevealPhone}
+                                        onReveal={() => void revealPhone()}
+                                        onHide={() => setPhoneReveal(null)}
+                                    />
                                 </div>
                             )}
                             {selected.user?.email && (

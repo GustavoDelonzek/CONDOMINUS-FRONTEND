@@ -50,7 +50,7 @@ const PER_PAGE = 15;
 
 type Tab = ResidentStatus | 'all';
 
-type BadgeVariant = 'owner' | 'tenant' | 'dependent' | 'porter' | 'active' | 'inactive';
+type BadgeVariant = 'owner' | 'tenant' | 'dependent' | 'porter' | 'active' | 'inactive' | 'disputed';
 
 const BADGE_STYLES: Record<BadgeVariant, string> = {
     owner: 'bg-blue-50 text-blue-600',
@@ -59,6 +59,7 @@ const BADGE_STYLES: Record<BadgeVariant, string> = {
     porter: 'bg-amber-50 text-amber-700',
     active: 'bg-emerald-50 text-emerald-600',
     inactive: 'bg-red-50 text-red-600',
+    disputed: 'bg-amber-50 text-amber-700',
 };
 
 function Badge({ variant, children }: { variant: BadgeVariant; children: React.ReactNode }) {
@@ -381,9 +382,17 @@ export function Residents() {
                                                 )}
                                             </td>
                                             <td className="px-6 py-4">
-                                                <Badge variant={resident.status}>
-                                                    {resident.status === 'active' ? 'Ativo' : 'Inativo'}
-                                                </Badge>
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <Badge variant={resident.status}>
+                                                        {resident.status === 'active' ? 'Ativo' : 'Inativo'}
+                                                    </Badge>
+                                                    {/* Said in the bot the unit is not theirs (CONDOMINUS#44); saving the record clears it. */}
+                                                    {resident.onboarding?.status === 'disputed' && (
+                                                        <span title="No WhatsApp, a pessoa disse que a unidade não é dela. Confira o cadastro e salve para o bot perguntar de novo.">
+                                                            <Badge variant="disputed">Contestou a unidade</Badge>
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div className="flex items-center justify-end gap-1">
