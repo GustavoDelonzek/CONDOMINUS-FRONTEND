@@ -89,6 +89,12 @@ function timelineBounds(bookingRules: BookingRules | null | undefined) {
     return closes > opens ? { opens, closes } : { opens: 6 * 60, closes: 22 * 60 };
 }
 
+/** Whether the period, cut to `day`, has any time inside the opening hours. */
+function touchesOpenHours(res: BackendReservation, day: string, bounds: { opens: number; closes: number }) {
+    const period = minutesInDay(res, day);
+    return period.endMin > bounds.opens && period.startMin < bounds.closes;
+}
+
 function timelineBlockStyle(res: BackendReservation, day: string, bounds: { opens: number; closes: number }) {
     const total = bounds.closes - bounds.opens;
     const period = minutesInDay(res, day);
@@ -120,7 +126,8 @@ function buildTimeMarks(
             ...(period.endsAfter ? [] : [period.endMin]),
         ];
         for (const minute of minutes) {
-            if (minute === bounds.opens || minute === bounds.closes) continue;
+            // Only times strictly inside the opening hours; the edges have their own labels.
+            if (minute <= bounds.opens || minute >= bounds.closes) continue;
             marks.set(minute, (marks.get(minute) ?? false) || isSelected);
         }
     }
@@ -825,7 +832,13 @@ export function Reservations() {
                                             </p>
                                         )}
                                         <div className="relative w-full h-12 bg-accent/40 rounded-xl overflow-hidden">
-                                            {dayReservations.map((res) => (
+                                            {dayReservations
+                                                .filter(
+                                                    (res) =>
+                                                        res.id === selectedRes.id ||
+                                                        touchesOpenHours(res, day, timelineRange),
+                                                )
+                                                .map((res) => (
                                                 <div
                                                     key={res.id}
                                                     title={`${res.unit ? `Unidade ${res.unit.number} · ` : ''}${formatPeriod(res.start_time, res.end_time)} · ${STATUS_LABELS[res.status]}`}
