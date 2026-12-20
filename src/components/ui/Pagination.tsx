@@ -12,7 +12,7 @@ export function Pagination({ page, lastPage, total, onChange }: PaginationProps)
     if (lastPage <= 1) return null;
 
     return (
-        <div className="flex items-center justify-between px-4 md:px-6 py-3 border-t border-border text-xs text-muted-foreground">
+        <div className="flex items-center justify-between px-4 md:px-6 py-3 border-t border-border text-caption text-muted-foreground">
             <span>
                 Página {page} de {lastPage} · {total} {total === 1 ? 'registro' : 'registros'}
             </span>

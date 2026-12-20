@@ -57,13 +57,13 @@ export function Login() {
           <div className="flex flex-col items-center mb-8">
             <img src="/logo.png" alt="Condominus" className="w-14 h-14 object-contain mb-4" />
             <h1 className="text-h1 text-foreground text-center">Entrar no Condominus</h1>
-            <p className="text-sm text-muted-foreground mt-1 text-center">
+            <p className="text-body-sm text-muted-foreground mt-1 text-center">
               Gerencie condomínios, moradores e ocorrências em um só lugar.
             </p>
           </div>
 
           {sessionExpired && (
-            <div className="bg-warning/10 border border-warning/20 text-warning text-sm rounded-lg px-4 py-3 mb-5 text-center">
+            <div className="bg-warning/10 border border-warning/20 text-warning text-body-sm rounded-lg px-4 py-3 mb-5 text-center">
               Sua sessão expirou. Faça login novamente.
             </div>
           )}
@@ -113,7 +113,7 @@ export function Login() {
 
         <StepIndicator currentStep={1} />
 
-        <p className="text-xs text-muted-foreground text-center">
+        <p className="text-caption text-muted-foreground text-center">
           Recuperação de senha ainda não disponível — fale com o administrador do seu condomínio.
         </p>
       </div>

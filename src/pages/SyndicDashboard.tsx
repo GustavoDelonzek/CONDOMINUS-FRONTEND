@@ -23,6 +23,7 @@ import type { DashboardSummary, DashboardWhatsApp, PendingOccurrence, PendingRes
 import { CATEGORY_LABELS } from '../services/occurrenceService';
 import { ErrorState } from '../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
+import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -117,7 +118,7 @@ function OccurrenceItem({ item, now }: { item: PendingOccurrence; now: number })
                     </Badge>
                 )}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">Aberta {formatAge(item.created_at, now)}</p>
+            <p className="text-caption text-muted-foreground mt-1">Aberta {formatAge(item.created_at, now)}</p>
         </PendingRow>
     );
 }
@@ -144,7 +145,7 @@ function ReservationItem({ item, now }: { item: PendingReservation; now: number 
                     <Badge tone="warning">Data já passou</Badge>
                 )}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-caption text-muted-foreground mt-1">
                 {event ? `${event} · ` : ''}pedida {formatAge(item.created_at, now)}
             </p>
         </PendingRow>
@@ -157,21 +158,24 @@ function WhatsAppAlert({ whatsapp, now }: { whatsapp: DashboardWhatsApp; now: nu
     const dropped = isWhatsAppDropped(whatsapp);
     const alert = dropped ? WHATSAPP_ALERTS.close : (WHATSAPP_ALERTS[whatsapp.status] ?? WHATSAPP_ALERT_FALLBACK);
     return (
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-destructive/10 border border-destructive/20 rounded-lg px-4 py-3">
-            <AlertTriangle size={20} className="text-destructive shrink-0" />
-            <div className="flex-1">
-                <p className="text-sm font-semibold text-destructive">{alert.title}</p>
-                {dropped && (
-                    <p className="text-sm text-foreground">
-                        Desde {formatDateTime(whatsapp.disconnected_since)} ({formatAge(whatsapp.disconnected_since, now)}).
-                    </p>
-                )}
-                <p className="text-sm text-foreground">{alert.text}</p>
-            </div>
-            <Button asChild variant="danger" size="sm" className="self-start sm:self-auto">
-                <Link to="/syndic/whatsapp">{dropped ? 'Reconectar' : 'Abrir WhatsApp'}</Link>
-            </Button>
-        </div>
+        <Alert
+            tone="danger"
+            icon={AlertTriangle}
+            live="none"
+            title={alert.title}
+            action={
+                <Button asChild variant="danger" size="sm">
+                    <Link to="/syndic/whatsapp">{dropped ? 'Reconectar' : 'Abrir WhatsApp'}</Link>
+                </Button>
+            }
+        >
+            {dropped && (
+                <p>
+                    Desde {formatDateTime(whatsapp.disconnected_since)} ({formatAge(whatsapp.disconnected_since, now)}).
+                </p>
+            )}
+            <p>{alert.text}</p>
+        </Alert>
     );
 }
 

@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
+import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
 import { Pencil, Plus, QrCode, Upload, UserCheck, UserX, Users } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import * as residentService from '../../services/residentService';
@@ -96,8 +97,11 @@ export function Residents() {
 
     // undefined: closed; null: new resident.
     const [formTarget, setFormTarget] = useState<BackendResident | null | undefined>(undefined);
+    const form = useOverlayPresence(formTarget, formTarget !== undefined);
     const [importOpen, setImportOpen] = useState(false);
     const [posterOpen, setPosterOpen] = useState(false);
+    const importPresence = useOverlayPresence(true, importOpen);
+    const posterPresence = useOverlayPresence(true, posterOpen);
 
     const [deactivateTarget, setDeactivateTarget] = useState<BackendResident | null>(null);
     const [actioningId, setActioningId] = useState<string | null>(null);
@@ -428,11 +432,12 @@ export function Residents() {
             )}
 
             <Suspense fallback={null}>
-                {activeCondoId && formTarget !== undefined && (
+                {activeCondoId && form.mounted && (
                     <ResidentFormDrawer
-                        key={formTarget?.id ?? 'new'}
+                        key={form.value?.id ?? 'new'}
+                        open={form.open}
                         condominiumId={activeCondoId}
-                        resident={formTarget}
+                        resident={form.value ?? null}
                         units={units}
                         unitsError={unitsError}
                         onClose={() => setFormTarget(undefined)}
@@ -444,8 +449,9 @@ export function Residents() {
                 )}
             </Suspense>
 
-            {activeCondoId && importOpen && (
+            {activeCondoId && importPresence.mounted && (
                 <ResidentImportModal
+                    open={importPresence.open}
                     condominiumId={activeCondoId}
                     onClose={() => setImportOpen(false)}
                     onImported={refresh}
@@ -453,8 +459,9 @@ export function Residents() {
             )}
 
             <Suspense fallback={null}>
-                {activeCondoId && posterOpen && (
+                {activeCondoId && posterPresence.mounted && (
                     <BotPosterModal
+                        open={posterPresence.open}
                         condominiumId={activeCondoId}
                         condominiumName={activeMembership?.condominiumName ?? 'Condomínio'}
                         onClose={() => setPosterOpen(false)}

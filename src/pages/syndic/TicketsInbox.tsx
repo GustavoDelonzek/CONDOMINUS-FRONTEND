@@ -141,7 +141,7 @@ function RequesterPhone({
 }) {
     const shown = reveal?.state === 'shown' ? reveal.phone : null;
     return (
-        <div className="flex items-start gap-3 text-sm">
+        <div className="flex items-start gap-3 text-body-sm">
             <Phone size={16} className="text-muted-foreground mt-0.5 shrink-0" />
             <div className="min-w-0">
                 <p className="text-overline text-muted-foreground mb-0.5">Telefone</p>
@@ -163,12 +163,12 @@ function RequesterPhone({
                     )}
                 </div>
                 {reveal?.state === 'missing' && (
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-caption text-muted-foreground mt-1">
                         Número completo indisponível: o morador não está mais vinculado a esta unidade.
                     </p>
                 )}
                 {reveal?.state === 'error' && (
-                    <p className="text-xs text-destructive mt-1">Não foi possível carregar o telefone.</p>
+                    <p className="text-caption text-destructive mt-1">Não foi possível carregar o telefone.</p>
                 )}
             </div>
         </div>
@@ -852,7 +852,7 @@ export function TicketsInbox() {
                                 onClick={toggleUnanswered}
                                 aria-pressed={onlyUnanswered}
                                 title="Abertas que ainda não receberam resposta: o mesmo número do menu"
-                                className={`mt-2 inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                                className={`mt-2 inline-flex items-center gap-2 min-h-11 px-3 rounded-lg border text-caption font-semibold cursor-pointer transition-colors ${
                                     onlyUnanswered
                                         ? 'bg-brand/10 border-brand/30 text-brand'
                                         : 'bg-card border-border text-muted-foreground hover:text-foreground'
@@ -999,7 +999,7 @@ export function TicketsInbox() {
                                 <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row md:items-start justify-between mb-8 gap-4">
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-3 mb-3 flex-wrap">
-                                            <span className="font-semibold text-foreground text-sm">{selected.protocol}</span>
+                                            <span className="font-semibold text-foreground text-body-sm">{selected.protocol}</span>
                                             <StatusBadge status={selected.status} />
                                             <PriorityBadge priority={selected.priority} />
                                         </div>
@@ -1037,7 +1037,7 @@ export function TicketsInbox() {
                                 >
                                     <div className="min-w-0">
                                         <p className="text-overline text-muted-foreground mb-0.5">Solicitante</p>
-                                        <p className="font-semibold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
+                                        <p className="font-semibold text-body-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                         {(selected.unit || !selected.unit_id) && (
                                             <Badge tone="brand" className="mt-1">
                                                 {unitLabel(selected)}
@@ -1054,7 +1054,7 @@ export function TicketsInbox() {
                                         />
                                     )}
                                     {selected.user?.email && (
-                                        <div className="flex items-start gap-3 text-sm min-w-0">
+                                        <div className="flex items-start gap-3 text-body-sm min-w-0">
                                             <Mail size={16} className="text-muted-foreground mt-0.5 shrink-0" />
                                             <div className="min-w-0">
                                                 <p className="text-overline text-muted-foreground mb-0.5">
@@ -1064,7 +1064,7 @@ export function TicketsInbox() {
                                             </div>
                                         </div>
                                     )}
-                                    <div className="text-xs space-y-1">
+                                    <div className="text-caption space-y-1">
                                         <p className="text-overline text-muted-foreground">Prazos</p>
                                         <p className="text-muted-foreground">
                                             Primeira resposta:{' '}
@@ -1115,7 +1115,7 @@ export function TicketsInbox() {
                                 {/* The requester column is only on wide screens: here the contact stays reachable. */}
                                 <Card as="section" flat className="lg:hidden mb-8 space-y-3">
                                     <h3 className="text-overline text-muted-foreground">Solicitante</h3>
-                                    <p className="font-semibold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
+                                    <p className="font-semibold text-body-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                     {(selected.unit || !selected.unit_id) && (
                                         <Badge tone="brand">
                                             {unitLabel(selected)}
@@ -1178,7 +1178,7 @@ export function TicketsInbox() {
                                                 aria-pressed={effectiveMode === 'public_reply'}
                                                 title={isClosed ? 'Ocorrência encerrada: não aceita novas respostas' : undefined}
                                                 className={`min-h-11 px-4 py-2 rounded-lg text-caption font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                                                    effectiveMode === 'public_reply' ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                                                    effectiveMode === 'public_reply' ? 'bg-card text-brand shadow-xs' : 'text-muted-foreground hover:text-foreground'
                                                 }`}
                                             >
                                                 Responder
@@ -1188,7 +1188,7 @@ export function TicketsInbox() {
                                                 onClick={() => setComposerMode('internal_note')}
                                                 aria-pressed={effectiveMode === 'internal_note'}
                                                 className={`min-h-11 px-4 py-2 rounded-lg text-caption font-semibold transition-colors cursor-pointer ${
-                                                    effectiveMode === 'internal_note' ? 'bg-card text-warning-soft-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                                                    effectiveMode === 'internal_note' ? 'bg-card text-warning-soft-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
                                                 }`}
                                             >
                                                 Nota interna
@@ -1246,7 +1246,7 @@ export function TicketsInbox() {
                             <div className="h-full flex flex-col items-center justify-center text-center p-12 opacity-50">
                                 <FileText size={48} className="mb-4 text-muted-foreground" />
                                 <h2 className="text-h2">Selecione uma ocorrência</h2>
-                                <p className="text-sm">Escolha uma ocorrência na lista para visualizar os detalhes.</p>
+                                <p className="text-body-sm">Escolha uma ocorrência na lista para visualizar os detalhes.</p>
                             </div>
                         )}
                     </div>
@@ -1265,7 +1265,7 @@ export function TicketsInbox() {
                                 size="md"
                             />
                             <div>
-                                <p className="font-semibold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
+                                <p className="font-semibold text-body-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
                                 {(selected.unit || !selected.unit_id) && (
                                     <Badge tone="brand" className="mt-1">
                                         {unitLabel(selected)}
@@ -1287,7 +1287,7 @@ export function TicketsInbox() {
                                 </div>
                             )}
                             {selected.user?.email && (
-                                <div className="flex items-start gap-3 text-sm">
+                                <div className="flex items-start gap-3 text-body-sm">
                                     <Mail size={16} className="text-muted-foreground mt-0.5 shrink-0" />
                                     <div>
                                         <p className="text-overline text-muted-foreground mb-0.5">
@@ -1299,7 +1299,7 @@ export function TicketsInbox() {
                             )}
                         </div>
 
-                        <div className="space-y-2 border-t border-border pt-4 text-xs">
+                        <div className="space-y-2 border-t border-border pt-4 text-caption">
                             <p className="text-overline text-muted-foreground">Prazos</p>
                             <p className="text-muted-foreground">
                                 Primeira resposta:{' '}

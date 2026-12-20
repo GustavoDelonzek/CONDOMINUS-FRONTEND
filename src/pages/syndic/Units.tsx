@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
+import { Alert } from '@/components/ui/Alert';
 import { Link } from 'react-router-dom';
 import { Plus, Pencil, Trash2, DoorOpen, Layers } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
@@ -52,6 +54,7 @@ export function Units() {
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [refreshToken, setRefreshToken] = useState(0);
+    const [blocksRetry, setBlocksRetry] = useState(0);
 
     const [filterBlockId, setFilterBlockId] = useState('');
     const [filterNumber, setFilterNumber] = useState('');
@@ -75,6 +78,7 @@ export function Units() {
 
     /** undefined: fechado; null: nova unidade. */
     const [formTarget, setFormTarget] = useState<BackendUnit | null | undefined>(undefined);
+    const form = useOverlayPresence(formTarget, formTarget !== undefined);
 
     const [deleteTarget, setDeleteTarget] = useState<BackendUnit | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -97,7 +101,7 @@ export function Units() {
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId]);
+    }, [activeCondoId, blocksRetry]);
 
     useEffect(() => {
         if (!activeCondoId) return;
@@ -245,9 +249,9 @@ export function Units() {
 
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
             {residentsError && (
-                <p className="text-xs text-muted-foreground -mt-4">
-                    Não foi possível carregar os moradores de cada unidade.
-                </p>
+                <Alert tone="warning">
+                    <p>Não foi possível carregar os moradores de cada unidade.</p>
+                </Alert>
             )}
 
             <Card padding="none">
@@ -294,11 +298,11 @@ export function Units() {
                             return (
                                 <div key={unit.id} className="flex items-center gap-3 px-4 py-4 sm:px-6">
                                     <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-semibold text-foreground truncate">
+                                        <p className="text-body-sm font-semibold text-foreground truncate">
                                             {label}
                                             {unit.floor ? ` · ${unit.floor}º andar` : ''}
                                         </p>
-                                        <p className="text-xs text-muted-foreground truncate">
+                                        <p className="text-caption text-muted-foreground truncate">
                                             {blockName(unit.block_id)}
                                             {residentsByUnit && ` · ${residentsLabel(residentsByUnit.get(unit.id) ?? [])}`}
                                         </p>
@@ -325,12 +329,18 @@ export function Units() {
                 <Pagination page={currentPage} lastPage={lastPage} total={sorted.length} onChange={setPage} />
             </Card>
 
-            {activeCondoId && formTarget !== undefined && (
+            {activeCondoId && form.mounted && (
                 <UnitFormDrawer
-                    key={formTarget?.id ?? 'new'}
+                    key={form.value?.id ?? 'new'}
+                    open={form.open}
                     condominiumId={activeCondoId}
-                    unit={formTarget}
+                    unit={form.value ?? null}
                     blocks={blocks}
+                    blocksStatus={!blocksState ? 'loading' : blocksState.ok ? 'ready' : 'error'}
+                    onRetryBlocks={() => {
+                        setBlocksLoaded(null);
+                        setBlocksRetry((t) => t + 1);
+                    }}
                     onClose={() => setFormTarget(undefined)}
                     onSaved={() => {
                         setFormTarget(undefined);

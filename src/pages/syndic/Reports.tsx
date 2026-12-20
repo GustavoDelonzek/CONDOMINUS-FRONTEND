@@ -309,7 +309,7 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
                 </div>
             )}
 
-            <section className="text-xs text-muted-foreground flex flex-col gap-1 break-inside-avoid">
+            <section className="text-caption text-muted-foreground flex flex-col gap-1 break-inside-avoid">
                 <h2 className="text-caption font-semibold text-foreground">Como os números são calculados</h2>
                 <p>Ocorrências registradas: criadas no período, com o status de hoje.</p>
                 <p>1ª resposta: tempo entre a abertura e a primeira resposta ao morador, das ocorrências respondidas pela primeira vez no período.</p>
@@ -433,8 +433,8 @@ export function Reports() {
                             type="button"
                             aria-pressed={preset === option.value}
                             onClick={() => choosePreset(option.value)}
-                            className={`min-h-11 px-3 cursor-pointer rounded-lg text-sm font-semibold transition-colors ${
-                                preset === option.value ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                            className={`min-h-11 px-3 cursor-pointer rounded-lg text-body-sm font-semibold transition-colors ${
+                                preset === option.value ? 'bg-card text-brand shadow-xs' : 'text-muted-foreground hover:text-foreground'
                             }`}
                         >
                             {option.label}

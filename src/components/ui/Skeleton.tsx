@@ -37,7 +37,7 @@ export function SkeletonList({ rows = 5, avatar = false, label = 'Carregando...'
             <span className="sr-only">{label}</span>
             {Array.from({ length: rows }, (_, i) => (
                 <div key={i} className="flex items-center gap-3 px-4 py-4 md:px-6">
-                    {avatar && <Skeleton className="size-9 shrink-0 rounded-full" />}
+                    {avatar && <Skeleton className="size-8 shrink-0 rounded-full" />}
                     <div className="flex flex-1 flex-col gap-2">
                         <Skeleton className={cn('h-4', i % 2 === 0 ? 'w-2/5' : 'w-1/3')} />
                         <Skeleton className={cn('h-3', i % 2 === 0 ? 'w-1/4' : 'w-1/5')} />

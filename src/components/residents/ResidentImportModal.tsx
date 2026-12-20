@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent } from 'react';
+import { Alert } from '@/components/ui/Alert';
 import { Download, FileSpreadsheet } from 'lucide-react';
 import * as residentService from '../../services/residentService';
 import type { ImportReport, ImportRow } from '../../services/residentService';
@@ -9,6 +10,8 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
 
 interface ResidentImportModalProps {
+    /** Aberto; `false` durante a animação de saída (`useOverlayPresence`). Padrão: `true`. */
+    open?: boolean;
     condominiumId: string;
     onClose: () => void;
     /** Called after a commit, to reload the list. */
@@ -38,7 +41,7 @@ function downloadTemplate() {
     URL.revokeObjectURL(url);
 }
 
-export function ResidentImportModal({ condominiumId, onClose, onImported }: ResidentImportModalProps) {
+export function ResidentImportModal({ open = true, condominiumId, onClose, onImported }: ResidentImportModalProps) {
     const [file, setFile] = useState<File | null>(null);
     const [report, setReport] = useState<ImportReport | null>(null);
     const [onlyProblems, setOnlyProblems] = useState(false);
@@ -93,7 +96,7 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
 
     return (
         <Dialog
-            open
+            open={open}
             onOpenChange={(open) => {
                 if (!open && !busy) onClose();
             }}
@@ -106,7 +109,7 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                 />
 
                 <DialogBody className="flex flex-col gap-4">
-                    <div className="text-xs text-muted-foreground bg-accent/50 rounded-lg px-4 py-3 leading-relaxed">
+                    <div className="text-caption text-muted-foreground bg-accent/50 rounded-lg px-4 py-3 leading-relaxed">
                         A primeira linha deve ter os nomes das colunas: <strong>nome</strong>, <strong>telefone</strong>,{' '}
                         <strong>bloco</strong>, <strong>unidade</strong> e, se quiser, <strong>vinculo</strong>{' '}
                         (proprietário, inquilino ou dependente). Separador ponto e vírgula ou vírgula. Até 1000 moradores
@@ -147,15 +150,15 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                     </div>
 
                     {error && (
-                        <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                            {error}
-                        </div>
+                        <Alert tone="danger">
+                            <p>{error}</p>
+                        </Alert>
                     )}
 
                     {report && (
                         <>
                             <div
-                                className={`text-sm rounded-lg px-4 py-3 border ${
+                                className={`text-body-sm rounded-lg px-4 py-3 border ${
                                     committed
                                         ? 'bg-success-soft border-success-accent/40 text-success-soft-foreground'
                                         : 'bg-accent/50 border-border text-foreground'
@@ -194,7 +197,7 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                             )}
 
                             <div className="border border-border rounded-xl overflow-x-auto">
-                                <table className="w-full text-left text-xs">
+                                <table className="w-full text-left text-caption">
                                     <thead className="bg-accent/50 text-overline text-muted-foreground border-b border-border">
                                         <tr>
                                             <th className="px-3 py-2">Linha</th>
@@ -220,7 +223,7 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                                                     {[row.data.bloco, row.data.unidade].filter(Boolean).join(' / ') || '—'}
                                                 </td>
                                                 <td className="px-3 py-2 text-muted-foreground">{row.data.vinculo || '—'}</td>
-                                                <td className="px-3 py-2 min-w-[200px]">
+                                                <td className="px-3 py-2 min-w-48">
                                                     <RowResult row={row} />
                                                 </td>
                                             </tr>

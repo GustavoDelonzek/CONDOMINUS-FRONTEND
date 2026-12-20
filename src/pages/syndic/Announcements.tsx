@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
+import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
 import { ChevronRight, Megaphone, Plus, RefreshCw, Users } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import * as announcementService from '../../services/announcementService';
@@ -78,6 +79,8 @@ export function Announcements() {
 
     const [formOpen, setFormOpen] = useState(false);
     const [detailId, setDetailId] = useState<string | null>(null);
+    const formPresence = useOverlayPresence(true, formOpen);
+    const detailPresence = useOverlayPresence(detailId, detailId !== null);
 
     // Another condominium: nothing of the previous one stays on screen.
     const [listedCondoId, setListedCondoId] = useState(activeCondoId);
@@ -219,8 +222,9 @@ export function Announcements() {
             )}
 
             <Suspense fallback={null}>
-                {activeCondoId && formOpen && (
+                {activeCondoId && formPresence.mounted && (
                     <AnnouncementFormDrawer
+                        open={formPresence.open}
                         condominiumId={activeCondoId}
                         onClose={() => setFormOpen(false)}
                         onCreated={(created) => {
@@ -234,11 +238,12 @@ export function Announcements() {
                 )}
             </Suspense>
 
-            {activeCondoId && detailId && (
+            {activeCondoId && detailPresence.mounted && detailPresence.value && (
                 <AnnouncementDetailDrawer
-                    key={detailId}
+                    key={detailPresence.value}
+                    open={detailPresence.open}
                     condominiumId={activeCondoId}
-                    announcementId={detailId}
+                    announcementId={detailPresence.value}
                     onClose={() => setDetailId(null)}
                 />
             )}
@@ -247,6 +252,8 @@ export function Announcements() {
 }
 
 interface AnnouncementDetailDrawerProps {
+    /** Aberto; `false` durante a animação de saída (`useOverlayPresence`). Padrão: `true`. */
+    open?: boolean;
     condominiumId: string;
     announcementId: string;
     onClose: () => void;
@@ -295,7 +302,7 @@ const recipientColumns: DataListColumn<AnnouncementRecipient>[] = [
 ];
 
 /** The announcement and where it stands for each person (the phone always masked). */
-function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: AnnouncementDetailDrawerProps) {
+function AnnouncementDetailDrawer({ open = true, condominiumId, announcementId, onClose }: AnnouncementDetailDrawerProps) {
     const [refreshToken, setRefreshToken] = useState(0);
     const [detail, setDetail] = useState<{ token: number; data: BackendAnnouncement } | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -326,7 +333,7 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
     }
 
     return (
-        <Sheet open onOpenChange={(open) => !open && onClose()}>
+        <Sheet open={open} onOpenChange={(open) => !open && onClose()}>
             <SheetContent size="lg">
                 <SheetHeader
                     title={announcement?.title ?? 'Comunicado'}
@@ -376,18 +383,18 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                             </dl>
 
                             {announcement.counts.pending > 0 && (
-                                <p className="text-xs text-muted-foreground">{GRADUAL_SENDING_NOTICE}</p>
+                                <p className="text-caption text-muted-foreground">{GRADUAL_SENDING_NOTICE}</p>
                             )}
 
                             <details className="group">
-                                <summary className="text-xs font-medium text-foreground cursor-pointer min-h-11 flex items-center">
+                                <summary className="text-caption font-medium text-foreground cursor-pointer min-h-11 flex items-center">
                                     Mensagem enviada
                                 </summary>
                                 <WhatsAppPreview text={announcementMessage(announcement.title, announcement.body, false)} />
                             </details>
 
                             <div className="flex flex-col gap-2">
-                                <h3 className="text-sm font-semibold text-foreground">Destinatários</h3>
+                                <h3 className="text-body-sm font-semibold text-foreground">Destinatários</h3>
                                 {recipients.length === 0 ? (
                                     <EmptyState
                                         size="sm"

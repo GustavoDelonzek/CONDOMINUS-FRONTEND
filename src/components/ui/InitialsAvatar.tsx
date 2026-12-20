@@ -9,7 +9,7 @@ interface InitialsAvatarProps {
  * lido. A cor vem de `lib/avatar.ts` (exceção do §3.6).
  */
 export function InitialsAvatar({ initials, color, size = 'sm' }: InitialsAvatarProps) {
-  const sizeClass = size === 'md' ? 'size-14 text-h3' : 'size-9 text-caption';
+  const sizeClass = size === 'md' ? 'size-10 text-body-sm' : 'size-8 text-caption';
   return (
     <span
       aria-hidden="true"

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AlertTriangle, CalendarDays, Clock, Layers, Pencil, Plus, Star, Tag, Ticket, Trash2 } from 'lucide-react';
+import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -267,8 +268,8 @@ export function FeedbackCatalog() {
     return (
         <CatalogItem
             id="empty-error"
-            title="EmptyState e ErrorState"
-            description="Vazio com ilustração, orientação e ação, em três variantes; erro de carregamento com Tentar de novo no lugar do conteúdo."
+            title="EmptyState, ErrorState e Alert"
+            description="Vazio com ilustração, orientação e ação, em três variantes; erro de carregamento com Tentar de novo no lugar do conteúdo; aviso no conteúdo, no formulário ou em faixa no topo do layout."
             doc={{ anchor: '910-estados-vazios', section: '§9.10' }}
         >
             <Example title="EmptyState: primeiro uso, sem resultado e tudo resolvido" className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3">
@@ -315,6 +316,35 @@ export function FeedbackCatalog() {
             <Example title="ErrorState" className="flex flex-col items-stretch gap-3">
                 <ErrorState message="Não foi possível carregar os moradores." onRetry={() => toast.success('Nova tentativa feita (exemplo)')} />
                 <ErrorState message="Sem o botão: erro que repetir não resolve." />
+            </Example>
+            <Example title="Alert: tons, com título e ação, e banner" className="flex flex-col items-stretch gap-3">
+                <Alert tone="info" live="none">
+                    <p>O envio é gradual: os moradores recebem ao longo de alguns minutos.</p>
+                </Alert>
+                <Alert tone="success" live="none" title="Importação concluída">
+                    <p>12 novos cadastros e 3 atualizações.</p>
+                </Alert>
+                <Alert tone="warning" live="none">
+                    <p>Não foi possível carregar o nº de unidades de cada bloco.</p>
+                </Alert>
+                <Alert
+                    tone="danger"
+                    live="none"
+                    title="WhatsApp desconectado"
+                    action={
+                        <Button variant="danger" size="sm" onClick={() => toast.success('Ação do aviso (exemplo)')}>
+                            Reconectar
+                        </Button>
+                    }
+                >
+                    <p>O bot não está respondendo os moradores.</p>
+                </Alert>
+                <Alert variant="banner" tone="danger" live="none" icon={AlertTriangle}>
+                    <p>
+                        <span className="font-semibold text-danger-soft-foreground">WhatsApp desconectado</span> (variant=&quot;banner&quot;,
+                        faixa no topo do layout).
+                    </p>
+                </Alert>
             </Example>
         </CatalogItem>
     );

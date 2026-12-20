@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
+import { Alert } from '@/components/ui/Alert';
 import { Plus, Pencil, Trash2, Layers } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
@@ -30,6 +32,7 @@ export function Blocks() {
 
     /** undefined: fechado; null: novo bloco. */
     const [formTarget, setFormTarget] = useState<BackendBlock | null | undefined>(undefined);
+    const form = useOverlayPresence(formTarget, formTarget !== undefined);
 
     const [deleteTarget, setDeleteTarget] = useState<BackendBlock | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -116,9 +119,9 @@ export function Blocks() {
 
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
             {unitCountsError && !loadError && (
-                <p className="text-xs text-muted-foreground -mt-4">
-                    Não foi possível carregar o nº de unidades de cada bloco.
-                </p>
+                <Alert tone="warning">
+                    <p>Não foi possível carregar o nº de unidades de cada bloco.</p>
+                </Alert>
             )}
 
             <Card padding="none">
@@ -140,9 +143,9 @@ export function Blocks() {
                         {items.map((block) => (
                             <div key={block.id} className="flex items-center gap-3 px-4 py-4 sm:px-6">
                                 <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-semibold text-foreground truncate">{block.name}</p>
+                                    <p className="text-body-sm font-semibold text-foreground truncate">{block.name}</p>
                                     {unitCounts && (
-                                        <p className="text-xs text-muted-foreground">{unitCountLabel(block.id)}</p>
+                                        <p className="text-caption text-muted-foreground">{unitCountLabel(block.id)}</p>
                                     )}
                                 </div>
                                 <IconButton
@@ -164,11 +167,12 @@ export function Blocks() {
                 )}
             </Card>
 
-            {activeCondoId && formTarget !== undefined && (
+            {activeCondoId && form.mounted && (
                 <BlockFormDrawer
-                    key={formTarget?.id ?? 'new'}
+                    key={form.value?.id ?? 'new'}
+                    open={form.open}
                     condominiumId={activeCondoId}
-                    block={formTarget}
+                    block={form.value ?? null}
                     onClose={() => setFormTarget(undefined)}
                     onSaved={() => {
                         setFormTarget(undefined);

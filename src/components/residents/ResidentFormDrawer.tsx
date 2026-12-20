@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Alert } from '@/components/ui/Alert';
 import { useForm, useWatch, type Path } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as residentService from '../../services/residentService';
@@ -23,6 +24,8 @@ export interface UnitOption {
 }
 
 interface ResidentFormDrawerProps {
+    /** Aberto; `false` durante a animação de saída (`useOverlayPresence`). Padrão: `true`. */
+    open?: boolean;
     condominiumId: string;
     /** null: new resident. */
     resident: BackendResident | null;
@@ -49,6 +52,7 @@ const API_FIELDS: Record<string, Path<ResidentFormInput>> = {
 };
 
 export function ResidentFormDrawer({
+    open = true,
     condominiumId,
     resident,
     units,
@@ -154,7 +158,7 @@ export function ResidentFormDrawer({
 
     return (
         <Sheet
-            open
+            open={open}
             onOpenChange={(open) => {
                 if (!open && !submitting) onClose();
             }}
@@ -170,10 +174,12 @@ export function ResidentFormDrawer({
 
                         <SheetBody className="flex flex-col gap-5">
                             {detailError && (
-                                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                                    {detailError} Você ainda pode alterar nome, papel e unidade; deixe o telefone em
-                                    branco para manter o atual.
-                                </div>
+                                <Alert tone="warning">
+                                    <p>
+                                        {detailError} Você ainda pode alterar nome, papel e unidade; deixe o telefone em
+                                        branco para manter o atual.
+                                    </p>
+                                </Alert>
                             )}
 
                             <FormField label="Nome" name="name" required>

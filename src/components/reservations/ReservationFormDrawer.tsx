@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Alert } from '@/components/ui/Alert';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as residentService from '../../services/residentService';
@@ -29,6 +30,8 @@ export interface ReservationFormInitial {
 }
 
 interface ReservationFormDrawerProps {
+    /** Aberto; `false` durante a animação de saída (`useOverlayPresence`). Padrão: `true`. */
+    open?: boolean;
     condominiumId: string;
     initial?: ReservationFormInitial;
     onClose: () => void;
@@ -77,7 +80,7 @@ function residentUnitLabel(resident: BackendResident) {
     return [resident.unit.block?.name, `Unidade ${resident.unit.number}`].filter(Boolean).join(' · ');
 }
 
-export function ReservationFormDrawer({ condominiumId, initial, onClose, onCreated }: ReservationFormDrawerProps) {
+export function ReservationFormDrawer({ open = true, condominiumId, initial, onClose, onCreated }: ReservationFormDrawerProps) {
     // Only active areas take reservations.
     const [areas, setAreas] = useState<BackendCommonArea[] | null>(null);
     const [areasError, setAreasError] = useState<string | null>(null);
@@ -257,7 +260,7 @@ export function ReservationFormDrawer({ condominiumId, initial, onClose, onCreat
 
     return (
         <Sheet
-            open
+            open={open}
             onOpenChange={(open) => {
                 if (!open && !submitting) onClose();
             }}
@@ -465,9 +468,9 @@ export function ReservationFormDrawer({ condominiumId, initial, onClose, onCreat
                             </FormField>
 
                             {submitError && (
-                                <div role="alert" className="bg-danger-soft border border-danger-accent text-danger-soft-foreground text-body-sm rounded-lg px-4 py-3">
-                                    {submitError}
-                                </div>
+                                <Alert tone="danger">
+                                    <p>{submitError}</p>
+                                </Alert>
                             )}
                         </SheetBody>
 

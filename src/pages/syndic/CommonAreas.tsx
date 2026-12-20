@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
 import { Plus, Pencil, Trash2, MapPin, Users, Clock } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
@@ -45,6 +46,7 @@ export function CommonAreas() {
     const [refreshToken, setRefreshToken] = useState(0);
 
     const [createOpen, setCreateOpen] = useState(false);
+    const createPresence = useOverlayPresence(true, createOpen);
     const [editTarget, setEditTarget] = useState<BackendCommonArea | null>(null);
 
     const [deleteTarget, setDeleteTarget] = useState<BackendCommonArea | null>(null);
@@ -132,8 +134,9 @@ export function CommonAreas() {
                                 <div key={area.id} className="relative flex items-center gap-3 px-4 sm:px-6 py-4">
                                     <div className="flex-1 min-w-0">
                                         {/* On the phone the buttons sit at the top right and the rules take the whole width (FRONT #43). */}
+                                        {/* eslint-disable-next-line design/spacing-scale -- pr-24 reserva o lugar dos dois IconButton absolutos (2 × 44 px + 8 px) no celular. */}
                                         <div className="flex items-center gap-2 flex-wrap min-h-11 sm:min-h-0 pr-24 sm:pr-0">
-                                            <p className="text-sm font-semibold text-foreground truncate">{area.name}</p>
+                                            <p className="text-body-sm font-semibold text-foreground truncate">{area.name}</p>
                                             {area.capacity !== null && (
                                                 <Badge tone="neutral" title="Capacidade">
                                                     <Users aria-hidden="true" />
@@ -159,9 +162,9 @@ export function CommonAreas() {
                                                 </ul>
                                             </div>
                                         ) : (
-                                            <p className="text-xs text-muted-foreground mt-1">Sem regras de reserva configuradas.</p>
+                                            <p className="text-caption text-muted-foreground mt-1">Sem regras de reserva configuradas.</p>
                                         )}
-                                        <p className="text-xs text-muted-foreground">Criado em {formatDate(area.created_at)}</p>
+                                        <p className="text-caption text-muted-foreground">Criado em {formatDate(area.created_at)}</p>
                                     </div>
                                     <div className="absolute top-4 right-2 sm:static flex sm:gap-3 shrink-0">
                                         <IconButton
@@ -187,8 +190,9 @@ export function CommonAreas() {
 
             <EditCommonAreaDrawer area={editTarget} onClose={() => setEditTarget(null)} onSubmit={handleSaveEdit} />
 
-            {activeCondoId && createOpen && (
+            {activeCondoId && createPresence.mounted && (
                 <AddCommonAreaDrawer
+                    open={createPresence.open}
                     condominiumId={activeCondoId}
                     onClose={() => setCreateOpen(false)}
                     onCreated={(area) => {

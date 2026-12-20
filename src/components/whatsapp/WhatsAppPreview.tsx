@@ -27,7 +27,7 @@ export function WhatsAppText({ text }: { text: string }) {
 export function WhatsAppPreview({ text, className = '' }: { text: string; className?: string }) {
     return (
         <div className={`rounded-xl bg-[#e5ddd5] p-3 ${className}`}>
-            <div className="max-w-full rounded-lg rounded-tl-none bg-white px-3 py-2 text-sm text-gray-900 shadow-sm whitespace-pre-wrap break-words">
+            <div className="max-w-full rounded-lg rounded-tl-none bg-white px-3 py-2 text-body-sm text-gray-900 shadow-xs whitespace-pre-wrap break-words">
                 <WhatsAppText text={text} />
             </div>
         </div>

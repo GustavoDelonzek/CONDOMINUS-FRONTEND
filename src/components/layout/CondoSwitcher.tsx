@@ -43,13 +43,13 @@ export function CondoSwitcher() {
         aria-label={`Condomínio ${activeMembership.condominiumName}. Trocar condomínio`}
         aria-haspopup="true"
         aria-expanded={open}
-        className="min-h-11 flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 hover:border-brand/30 transition-colors cursor-pointer"
+        className="min-h-11 flex items-center gap-2 rounded-lg border border-border px-2 py-1 hover:border-brand/30 transition-colors cursor-pointer"
       >
         <div className="w-7 h-7 rounded-full bg-brand/10 flex items-center justify-center text-brand shrink-0">
           <Building2 size={14} aria-hidden="true" />
         </div>
         <div className="min-w-0 hidden sm:block text-left">
-          <p className="text-xs font-bold text-foreground truncate max-w-[140px]">
+          <p className="text-caption font-semibold text-foreground truncate max-w-36">
             {activeMembership.condominiumName}
           </p>
           <p className="text-overline text-muted-foreground">
@@ -60,7 +60,7 @@ export function CondoSwitcher() {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-64 bg-card border border-border rounded-xl shadow-lg py-2 z-dropdown">
+        <div className="absolute right-0 mt-2 w-64 bg-card border border-border rounded-xl shadow-md py-2 z-dropdown">
           <p className="px-3 pb-1 text-overline text-muted-foreground">
             Trocar condomínio
           </p>
@@ -77,7 +77,7 @@ export function CondoSwitcher() {
                 }`}
               >
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold text-foreground truncate">{m.condominiumName}</p>
+                  <p className="text-caption font-semibold text-foreground truncate">{m.condominiumName}</p>
                   <p className="text-caption text-muted-foreground">{ROLE_LABELS[m.role]}</p>
                 </div>
                 {selected && <Check size={14} className="text-brand shrink-0" />}

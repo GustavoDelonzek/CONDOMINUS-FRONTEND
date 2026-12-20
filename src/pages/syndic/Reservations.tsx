@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
 import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Plus, ChevronLeft, MapPin } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
@@ -324,8 +325,11 @@ export function Reservations() {
     const [actionError, setActionError] = useState<string | null>(null);
     const [actioningId, setActioningId] = useState<string | null>(null);
     const [reasonPrompt, setReasonPrompt] = useState<ReasonPrompt | null>(null);
+    // Mantém o diálogo do motivo montado na saída, com o texto da reserva que estava aberta (§7.4).
+    const promptPresence = useOverlayPresence(reasonPrompt, reasonPrompt !== null);
     const [reasonText, setReasonText] = useState('');
     const [creating, setCreating] = useState(false);
+    const creatingPresence = useOverlayPresence(true, creating);
     // Area, day and period picked on the calendar for "Nova reserva".
     const [bookingInitial, setBookingInitial] = useState<ReservationFormInitial | undefined>(undefined);
     const [approving, setApproving] = useState<BackendReservation | null>(null);
@@ -646,8 +650,9 @@ export function Reservations() {
         if (done) setReasonPrompt(null);
     }
 
-    const reasonRequired = reasonPrompt?.status === 'denied';
-    const promptIsBlock = reasonPrompt?.reservation.status === 'blocked';
+    const shownPrompt = promptPresence.value;
+    const reasonRequired = shownPrompt?.status === 'denied';
+    const promptIsBlock = shownPrompt?.reservation.status === 'blocked';
     const promptTitle = reasonRequired ? 'Recusar reserva' : promptIsBlock ? 'Remover bloqueio' : 'Cancelar reserva';
     const promptConfirmLabel = reasonRequired ? 'Recusar' : promptIsBlock ? 'Remover bloqueio' : 'Cancelar reserva';
     const isActioningPrompt = !!reasonPrompt && actioningId === reasonPrompt.reservation.id;
@@ -1316,9 +1321,10 @@ export function Reservations() {
                     )}
                 </div>
 
-                {creating && activeCondoId && (
+                {creatingPresence.mounted && activeCondoId && (
                     <Suspense fallback={null}>
                         <ReservationFormDrawer
+                            open={creatingPresence.open}
                             condominiumId={activeCondoId}
                             initial={bookingInitial}
                             onClose={() => setCreating(false)}
@@ -1327,9 +1333,9 @@ export function Reservations() {
                     </Suspense>
                 )}
 
-                {reasonPrompt && (
+                {promptPresence.mounted && shownPrompt && (
                     <Dialog
-                        open
+                        open={promptPresence.open}
                         onOpenChange={(open) => {
                             if (!open && !isActioningPrompt) setReasonPrompt(null);
                         }}
@@ -1344,8 +1350,8 @@ export function Reservations() {
                             >
                                 <DialogHeader
                                     title={promptTitle}
-                                    description={`${reasonPrompt.reservation.protocol} · ${
-                                        reasonPrompt.reservation.common_area?.name ?? 'Área removida'
+                                    description={`${shownPrompt.reservation.protocol} · ${
+                                        shownPrompt.reservation.common_area?.name ?? 'Área removida'
                                     }`}
                                     closeDisabled={isActioningPrompt}
                                 />

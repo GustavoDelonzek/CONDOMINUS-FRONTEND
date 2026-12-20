@@ -4,6 +4,7 @@ import * as unitService from '../../services/unitService';
 import type { BackendUnit } from '../../services/unitService';
 import type { BackendBlock } from '../../services/blockService';
 import { toast } from '@/lib/toast';
+import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
@@ -11,10 +12,19 @@ import { Select } from '@/components/ui/Select';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 interface UnitFormDrawerProps {
+    /** Aberto; `false` durante a animação de saída (`useOverlayPresence`). Padrão: `true`. */
+    open?: boolean;
     condominiumId: string;
     /** null: nova unidade. */
     unit: BackendUnit | null;
     blocks: BackendBlock[];
+    /**
+     * Situação da lista de blocos: `error` (a API falhou) não é o mesmo que `ready` sem blocos
+     * (nenhum cadastrado). Padrão: `ready`.
+     */
+    blocksStatus?: 'loading' | 'ready' | 'error';
+    /** Busca os blocos de novo (com `blocksStatus="error"`). */
+    onRetryBlocks?: () => void;
     onClose: () => void;
     onSaved: () => void;
 }
@@ -23,8 +33,18 @@ interface UnitFormDrawerProps {
  * Criar e editar unidade num `Sheet` (docs/design-system.md §9.3; FRONT #43). Na edição o bloco
  * aparece mas não muda: a API só altera número e andar.
  */
-export function UnitFormDrawer({ condominiumId, unit, blocks, onClose, onSaved }: UnitFormDrawerProps) {
+export function UnitFormDrawer({
+    open = true,
+    condominiumId,
+    unit,
+    blocks,
+    blocksStatus = 'ready',
+    onRetryBlocks,
+    onClose,
+    onSaved,
+}: UnitFormDrawerProps) {
     const isEdit = !!unit;
+    const canPickBlock = blocksStatus === 'ready' && blocks.length > 0;
     const [blockId, setBlockId] = useState(unit?.block_id ?? (blocks.length === 1 ? blocks[0].id : ''));
     const [number, setNumber] = useState(unit?.number ?? '');
     const [floor, setFloor] = useState(unit?.floor ?? '');
@@ -46,7 +66,7 @@ export function UnitFormDrawer({ condominiumId, unit, blocks, onClose, onSaved }
     async function handleSubmit(e: FormEvent) {
         e.preventDefault();
         setTouched({ blockId: true, number: true, floor: true });
-        if ((!isEdit && !blockId) || !number.trim() || !floor.trim()) return;
+        if ((!isEdit && (!canPickBlock || !blockId)) || !number.trim() || !floor.trim()) return;
         setSubmitting(true);
         setSubmitError(null);
         try {
@@ -65,7 +85,7 @@ export function UnitFormDrawer({ condominiumId, unit, blocks, onClose, onSaved }
 
     return (
         <Sheet
-            open
+            open={open}
             onOpenChange={(open) => {
                 if (!open && !submitting) onClose();
             }}
@@ -87,13 +107,27 @@ export function UnitFormDrawer({ condominiumId, unit, blocks, onClose, onSaved }
                             <FormField label="Bloco" hint="O bloco de uma unidade não pode ser trocado.">
                                 <Input value={blockLabel ?? 'Sem bloco'} disabled readOnly />
                             </FormField>
+                        ) : blocksStatus === 'error' ? (
+                            <Alert
+                                tone="danger"
+                                title="Não foi possível carregar os blocos"
+                                action={
+                                    onRetryBlocks && (
+                                        <Button variant="secondary" size="sm" onClick={onRetryBlocks}>
+                                            Tentar de novo
+                                        </Button>
+                                    )
+                                }
+                            >
+                                <p>Sem a lista de blocos não dá para escolher onde fica a unidade.</p>
+                            </Alert>
                         ) : (
                             <FormField
                                 label="Bloco"
                                 required
                                 error={errors.blockId}
                                 hint={
-                                    blocks.length === 0
+                                    blocksStatus === 'ready' && blocks.length === 0
                                         ? 'Nenhum bloco cadastrado. Crie um bloco antes de adicionar unidades.'
                                         : undefined
                                 }
@@ -102,9 +136,10 @@ export function UnitFormDrawer({ condominiumId, unit, blocks, onClose, onSaved }
                                     value={blockId}
                                     onChange={(e) => setBlockId(e.target.value)}
                                     onBlur={() => touch('blockId')}
+                                    disabled={blocksStatus === 'loading'}
                                     data-autofocus
                                 >
-                                    <option value="">Selecione o bloco</option>
+                                    <option value="">{blocksStatus === 'loading' ? 'Carregando blocos...' : 'Selecione o bloco'}</option>
                                     {blocks.map((b) => (
                                         <option key={b.id} value={b.id}>
                                             {b.name}
@@ -135,9 +170,9 @@ export function UnitFormDrawer({ condominiumId, unit, blocks, onClose, onSaved }
                         </div>
 
                         {submitError && (
-                            <p role="alert" className="text-caption text-danger">
-                                {submitError}
-                            </p>
+                            <Alert tone="danger">
+                                <p>{submitError}</p>
+                            </Alert>
                         )}
                     </SheetBody>
 
@@ -145,7 +180,7 @@ export function UnitFormDrawer({ condominiumId, unit, blocks, onClose, onSaved }
                         <Button variant="secondary" size="lg" onClick={onClose} disabled={submitting}>
                             Cancelar
                         </Button>
-                        <Button type="submit" size="lg" loading={submitting} disabled={!isEdit && blocks.length === 0}>
+                        <Button type="submit" size="lg" loading={submitting} disabled={!isEdit && !canPickBlock}>
                             {submitting ? 'Salvando...' : isEdit ? 'Salvar alterações' : 'Adicionar unidade'}
                         </Button>
                     </SheetFooter>

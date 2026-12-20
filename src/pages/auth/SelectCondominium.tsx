@@ -60,7 +60,7 @@ export function SelectCondominium() {
             <h1 className="text-h1 text-foreground text-center">
               {showAdminOption ? 'Como deseja entrar?' : 'Selecione seu condomínio'}
             </h1>
-            <p className="text-sm text-muted-foreground mt-1 text-center">
+            <p className="text-body-sm text-muted-foreground mt-1 text-center">
               {showAdminOption
                 ? 'Escolha o painel administrativo ou um condomínio específico para gerenciar.'
                 : 'Escolha qual unidade deseja gerenciar nesta sessão.'}
@@ -83,7 +83,7 @@ export function SelectCondominium() {
                     <ShieldCheck size={18} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-bold text-sm text-foreground truncate">Painel Administrativo</p>
+                    <p className="font-semibold text-body-sm text-foreground truncate">Painel Administrativo</p>
                     <p className="text-overline text-muted-foreground mt-0.5">
                       {ROLE_LABELS.super_admin}
                     </p>
@@ -113,9 +113,9 @@ export function SelectCondominium() {
                       <Building2 size={18} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-bold text-sm text-foreground truncate">{m.condominiumName}</p>
+                      <p className="font-semibold text-body-sm text-foreground truncate">{m.condominiumName}</p>
                       {m.unit && (
-                        <p className="text-xs text-muted-foreground truncate">
+                        <p className="text-caption text-muted-foreground truncate">
                           Unidade {m.unit.number}
                           {m.unit.floor ? ` — ${m.unit.floor}º andar` : ''}
                         </p>
@@ -143,11 +143,11 @@ export function SelectCondominium() {
                     <MessageCircle size={18} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-bold text-sm text-foreground truncate">{m.condominiumName}</p>
+                    <p className="font-semibold text-body-sm text-foreground truncate">{m.condominiumName}</p>
                     <p className="text-overline text-muted-foreground mt-0.5">
                       {ROLE_LABELS[m.role]}
                     </p>
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-caption text-muted-foreground mt-1">
                       Sem acesso ao painel. Seu acesso é pelo WhatsApp do condomínio.
                     </p>
                   </div>
@@ -180,7 +180,7 @@ export function SelectCondominium() {
         <StepIndicator currentStep={2} />
 
         <div className="flex flex-col items-center gap-3">
-          <p className="text-xs text-muted-foreground text-center">
+          <p className="text-caption text-muted-foreground text-center">
             Não encontrou seu condomínio?{' '}
             <span className="text-brand font-semibold cursor-not-allowed" title="Ainda não disponível">
               Contatar suporte
@@ -227,7 +227,7 @@ function WhatsAppOnlyAccess({ memberships, onLogout }: { memberships: Membership
           </div>
           <div>
             <h1 className="text-h1 text-foreground">Seu acesso é pelo WhatsApp do condomínio</h1>
-            <p className="text-sm text-muted-foreground mt-2">
+            <p className="text-body-sm text-muted-foreground mt-2">
               O painel é usado só pelo síndico. Para registrar ocorrências e falar com o síndico, mande uma mensagem
               para o WhatsApp do condomínio.
             </p>
@@ -238,7 +238,7 @@ function WhatsAppOnlyAccess({ memberships, onLogout }: { memberships: Membership
                 key={m.id}
                 className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-4 py-3 text-left"
               >
-                <span className="font-semibold text-sm text-foreground truncate">{m.condominiumName}</span>
+                <span className="font-semibold text-body-sm text-foreground truncate">{m.condominiumName}</span>
                 <span className="text-overline text-muted-foreground shrink-0">
                   {ROLE_LABELS[m.role]}
                 </span>
