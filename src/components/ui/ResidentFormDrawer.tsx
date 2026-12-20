@@ -1,13 +1,16 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useForm, useWatch, type Path } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { X } from 'lucide-react';
 import * as residentService from '../../services/residentService';
-import type {
-    BackendResident,
-    ResidentRelationship,
-    ResidentRole,
-} from '../../services/residentService';
+import type { BackendResident, ResidentRelationship } from '../../services/residentService';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { formatPhone, parsePhone } from '../../lib/phone';
+import {
+    residentFormSchema,
+    type ResidentFormInput,
+    type ResidentFormOutput,
+} from '../../lib/schemas';
 
 export interface UnitOption {
     id: string;
@@ -31,7 +34,14 @@ const RELATIONSHIP_OPTIONS: { value: ResidentRelationship; label: string }[] = [
     { value: 'dependent', label: 'Dependente' },
 ];
 
-const PHONE_INVALID = 'Telefone inválido. Use DDD e número, ex.: (11) 98765-4321.';
+/** API field of a 422 -> form field. */
+const API_FIELDS: Record<string, Path<ResidentFormInput>> = {
+    full_name: 'name',
+    phone: 'phone',
+    role: 'role',
+    unit_id: 'unitId',
+    relationship: 'relationship',
+};
 
 const inputClass =
     'w-full px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground ' +
@@ -48,22 +58,33 @@ export function ResidentFormDrawer({
 }: ResidentFormDrawerProps) {
     const isEdit = !!resident;
 
-    const [name, setName] = useState(resident?.full_name ?? '');
-    const [phone, setPhone] = useState('');
-    const [role, setRole] = useState<ResidentRole>(resident?.role ?? 'resident');
-    const [unitId, setUnitId] = useState(resident?.unit_id ?? '');
-    const [relationship, setRelationship] = useState<ResidentRelationship | ''>(resident?.relationship ?? '');
+    const {
+        register,
+        handleSubmit,
+        control,
+        setValue,
+        getValues,
+        setError,
+        formState: { errors, isSubmitting: submitting },
+    } = useForm<ResidentFormInput, unknown, ResidentFormOutput>({
+        resolver: zodResolver(residentFormSchema),
+        mode: 'onTouched',
+        defaultValues: {
+            name: resident?.full_name ?? '',
+            phone: '',
+            // An edit that does not touch the phone keeps the stored one, even if
+            // it could not be loaded ('') or does not parse here: the PUT omits it.
+            keptPhone: isEdit ? '' : null,
+            role: resident?.role ?? 'resident',
+            unitId: resident?.unit_id ?? '',
+            relationship: resident?.relationship ?? '',
+        },
+    });
 
     // The list has only the masked phone: the edit asks for the full one.
     const [originalPhone, setOriginalPhone] = useState<string | null>(null);
-    // What the phone field showed after loading: '' if the detail failed.
-    const [loadedPhone, setLoadedPhone] = useState('');
     const [loadingDetail, setLoadingDetail] = useState(isEdit);
     const [detailError, setDetailError] = useState<string | null>(null);
-
-    const [phoneTouched, setPhoneTouched] = useState(false);
-    const [submitting, setSubmitting] = useState(false);
-    const [errors, setErrors] = useState<Record<string, string>>({});
     const [submitError, setSubmitError] = useState<string | null>(null);
 
     useEffect(() => {
@@ -73,9 +94,10 @@ export function ResidentFormDrawer({
             .getResident(condominiumId, resident.id)
             .then((detail) => {
                 if (cancelled) return;
+                const shown = formatPhone(detail.phone_number);
                 setOriginalPhone(detail.phone_number ?? null);
-                setLoadedPhone(formatPhone(detail.phone_number));
-                setPhone(formatPhone(detail.phone_number));
+                setValue('keptPhone', shown);
+                setValue('phone', shown);
             })
             .catch((err) => {
                 if (!cancelled) setDetailError(describeApiError(err, 'Não foi possível carregar o cadastro.'));
@@ -86,64 +108,40 @@ export function ResidentFormDrawer({
         return () => {
             cancelled = true;
         };
-    }, [condominiumId, resident]);
+    }, [condominiumId, resident, setValue]);
 
-    const parsedPhone = parsePhone(phone);
-    // An edit that does not touch the phone keeps the stored one, even if it
-    // could not be loaded or does not parse here: the PUT omits it.
-    const keepPhone = isEdit && phone === loadedPhone;
-    const phoneError =
-        errors.phone ?? (phoneTouched && !keepPhone && phone.trim() && !parsedPhone ? PHONE_INVALID : null);
-    const isResident = role === 'resident';
-    const canSubmit =
-        !submitting &&
-        !loadingDetail &&
-        name.trim() !== '' &&
-        (keepPhone || !!parsedPhone) &&
-        (!isResident || unitId !== '');
+    const values = useWatch({ control });
+    const isResident = values.role === 'resident';
+    const canSubmit = !submitting && !loadingDetail && residentFormSchema.safeParse(values).success;
 
-    async function handleSubmit(e: FormEvent) {
-        e.preventDefault();
-        setPhoneTouched(true);
-        if (!canSubmit) return;
-
-        setSubmitting(true);
-        setErrors({});
+    async function save(data: ResidentFormOutput) {
         setSubmitError(null);
-
-        const payload = {
-            full_name: name.trim(),
-            role,
-            unit_id: isResident ? unitId : null,
-            relationship: isResident && relationship ? relationship : null,
-        };
+        const { phone, ...payload } = data;
 
         try {
             if (resident) {
                 // The phone identifies the person in the bot: send it only when it changed.
-                const phoneChanged = !keepPhone && !!parsedPhone && parsedPhone.e164 !== originalPhone;
+                const phoneChanged = phone !== null && phone !== originalPhone;
                 await residentService.updateResident(condominiumId, resident.id, {
                     ...payload,
-                    ...(phoneChanged ? { phone: parsedPhone.e164 } : {}),
+                    ...(phoneChanged ? { phone } : {}),
                 });
                 onSaved([]);
-            } else if (parsedPhone) {
-                const { meta } = await residentService.createResident(condominiumId, {
-                    ...payload,
-                    phone: parsedPhone.e164,
-                });
+            } else if (phone) {
+                const { meta } = await residentService.createResident(condominiumId, { ...payload, phone });
                 onSaved([meta.notice, meta.phone_warning].filter((m): m is string => !!m));
             }
         } catch (err) {
             const fields = fieldErrors(err);
-            setErrors(fields);
-            const known = ['full_name', 'phone', 'role', 'unit_id', 'relationship'];
-            const other = Object.entries(fields).find(([field]) => !known.includes(field));
-            if (Object.keys(fields).length === 0 || other) {
-                setSubmitError(other?.[1] ?? describeApiError(err, 'Não foi possível salvar o cadastro.'));
+            let other: string | null = null;
+            for (const [field, message] of Object.entries(fields)) {
+                const formField = API_FIELDS[field];
+                if (formField) setError(formField, { type: 'server', message });
+                else other ??= message;
             }
-        } finally {
-            setSubmitting(false);
+            if (Object.keys(fields).length === 0 || other) {
+                setSubmitError(other ?? describeApiError(err, 'Não foi possível salvar o cadastro.'));
+            }
         }
     }
 
@@ -160,7 +158,7 @@ export function ResidentFormDrawer({
                 }}
                 className="fixed top-0 right-0 h-full w-full sm:w-[420px] bg-card border-l border-border z-50 flex flex-col shadow-2xl"
             >
-                <form onSubmit={handleSubmit} className="flex flex-col h-full">
+                <form onSubmit={handleSubmit(save)} noValidate className="flex flex-col h-full">
                     <div className="flex items-start justify-between px-6 pt-6 pb-5 border-b border-border">
                         <div>
                             <h2 id="resident-form-title" className="text-base font-semibold text-foreground">
@@ -190,12 +188,11 @@ export function ResidentFormDrawer({
                             </div>
                         )}
 
-                        <Field label="Nome" htmlFor="resident-name" error={errors.full_name}>
+                        <Field label="Nome" htmlFor="resident-name" error={errors.name?.message}>
                             <input
                                 id="resident-name"
                                 type="text"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
+                                {...register('name')}
                                 maxLength={255}
                                 autoFocus
                                 placeholder="Nome completo"
@@ -206,7 +203,7 @@ export function ResidentFormDrawer({
                         <Field
                             label="Telefone (WhatsApp)"
                             htmlFor="resident-phone"
-                            error={phoneError}
+                            error={errors.phone?.message}
                             hint="É por este número que o morador fala com o bot."
                         >
                             <input
@@ -214,35 +211,21 @@ export function ResidentFormDrawer({
                                 type="tel"
                                 inputMode="tel"
                                 autoComplete="off"
-                                value={loadingDetail ? '' : phone}
                                 disabled={loadingDetail}
-                                onChange={(e) => {
-                                    setPhone(e.target.value);
-                                    if (errors.phone) {
-                                        setErrors((prev) => {
-                                            const next = { ...prev };
-                                            delete next.phone;
-                                            return next;
-                                        });
-                                    }
-                                }}
-                                onBlur={() => {
-                                    setPhoneTouched(true);
-                                    if (parsedPhone) setPhone(parsedPhone.display);
-                                }}
+                                {...register('phone', {
+                                    onBlur: () => {
+                                        const parsed = parsePhone(getValues('phone'));
+                                        if (parsed) setValue('phone', parsed.display, { shouldValidate: true });
+                                    },
+                                })}
                                 maxLength={30}
                                 placeholder={loadingDetail ? 'Carregando...' : '(11) 98765-4321'}
                                 className={inputClass}
                             />
                         </Field>
 
-                        <Field label="Papel" htmlFor="resident-role" error={errors.role}>
-                            <select
-                                id="resident-role"
-                                value={role}
-                                onChange={(e) => setRole(e.target.value as ResidentRole)}
-                                className={inputClass}
-                            >
+                        <Field label="Papel" htmlFor="resident-role" error={errors.role?.message}>
+                            <select id="resident-role" {...register('role')} className={inputClass}>
                                 <option value="resident">Morador</option>
                                 <option value="porter">Porteiro</option>
                             </select>
@@ -250,11 +233,12 @@ export function ResidentFormDrawer({
 
                         {isResident && (
                             <>
-                                <Field label="Unidade" htmlFor="resident-unit" error={errors.unit_id}>
+                                <Field label="Unidade" htmlFor="resident-unit" error={errors.unitId?.message}>
                                     <select
                                         id="resident-unit"
-                                        value={unitId}
-                                        onChange={(e) => setUnitId(e.target.value)}
+                                        {...register('unitId')}
+                                        // Controlled: the unit list may arrive after the drawer opens.
+                                        value={values.unitId ?? ''}
                                         className={inputClass}
                                     >
                                         <option value="">Selecione a unidade</option>
@@ -280,13 +264,12 @@ export function ResidentFormDrawer({
                                     )}
                                 </Field>
 
-                                <Field label="Vínculo com a unidade" htmlFor="resident-relationship" error={errors.relationship}>
-                                    <select
-                                        id="resident-relationship"
-                                        value={relationship}
-                                        onChange={(e) => setRelationship(e.target.value as ResidentRelationship | '')}
-                                        className={inputClass}
-                                    >
+                                <Field
+                                    label="Vínculo com a unidade"
+                                    htmlFor="resident-relationship"
+                                    error={errors.relationship?.message}
+                                >
+                                    <select id="resident-relationship" {...register('relationship')} className={inputClass}>
                                         <option value="">Não informado</option>
                                         {RELATIONSHIP_OPTIONS.map((opt) => (
                                             <option key={opt.value} value={opt.value}>
