@@ -18,6 +18,7 @@ import { useDashboardSummary } from '../contexts/DashboardSummaryContext';
 import { UNANSWERED_INBOX_QUERY } from '../lib/inboxLinks';
 import { formatAge, formatDateTime, formatDuration, toLocalDateString } from '../lib/format';
 import { OCCURRENCE_PRIORITY } from '../lib/status';
+import { kpiDelta } from '@/lib/kpiDelta';
 import { useNow } from '../hooks/useDebouncedValue';
 import type { DashboardSummary, DashboardWhatsApp, PendingOccurrence, PendingReservation } from '../services/dashboardService';
 import { CATEGORY_LABELS } from '../services/occurrenceService';
@@ -244,9 +245,10 @@ function Attention({
 }
 
 function Kpis({ summary }: { summary: DashboardSummary }) {
-    const { occurrences, reservations, bot } = summary.kpis;
+    const { occurrences, reservations, bot, previous, series } = summary.kpis;
     const days = summary.period.days;
     const median = occurrences.median_first_response_seconds;
+    // Abertas e pendentes são o estado de agora: não têm período anterior para comparar.
 
     return (
         <section aria-label="Indicadores" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -261,6 +263,14 @@ function Kpis({ summary }: { summary: DashboardSummary }) {
                 icon={<Clock strokeWidth={1.75} />}
                 label="Mediana até a 1ª resposta"
                 value={median === null ? '—' : formatDuration(median)}
+                delta={kpiDelta({
+                    current: median,
+                    previous: previous?.occurrences.median_first_response_seconds,
+                    days,
+                    better: 'down',
+                    kind: 'duration',
+                })}
+                sparkline={series?.map((day) => day.median_first_response_seconds)}
                 detail={
                     occurrences.responded_in_period > 0
                         ? `${plural(occurrences.responded_in_period, 'ocorrência respondida', 'ocorrências respondidas')} nos últimos ${days} dias`
@@ -279,6 +289,8 @@ function Kpis({ summary }: { summary: DashboardSummary }) {
                 icon={<Bot strokeWidth={1.75} />}
                 label="Conversas do bot"
                 value={String(bot.conversations)}
+                delta={kpiDelta({ current: bot.conversations, previous: previous?.bot.conversations, days, better: 'none' })}
+                sparkline={series?.map((day) => day.bot_conversations)}
                 detail={`${plural(bot.completed, 'concluída', 'concluídas')} · últimos ${days} dias`}
                 to="/syndic/whatsapp"
             />

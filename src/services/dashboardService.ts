@@ -36,6 +36,32 @@ export interface DashboardWhatsApp {
   checked_at: string | null;
 }
 
+export interface DashboardBotNumbers {
+  conversations: number;
+  completed: number;
+  messages_received: number;
+}
+
+export interface DashboardPrevious {
+  period: { days: number; from: string; to: string; date_from: string; date_to: string };
+  occurrences: {
+    resolved_in_period: number;
+    median_first_response_seconds: number | null;
+    responded_in_period: number;
+  };
+  bot: DashboardBotNumbers;
+}
+
+export interface DashboardSeriesDay {
+  /** YYYY-MM-DD in the condominium's time zone. */
+  date: string;
+  responded: number;
+  /** Median time to the first reply of that day's replies; null without replies. */
+  median_first_response_seconds: number | null;
+  resolved: number;
+  bot_conversations: number;
+}
+
 export interface DashboardSummary {
   period: {
     days: number;
@@ -56,7 +82,14 @@ export interface DashboardSummary {
       responded_in_period: number;
     };
     reservations: { pending: number };
-    bot: { conversations: number; completed: number; messages_received: number };
+    bot: DashboardBotNumbers;
+    /**
+     * The same numbers for the `days` whole days right before the period (FRONT #51); null when
+     * the condominium has no history before it. Absent in a summary cached before the field existed.
+     */
+    previous?: DashboardPrevious | null;
+    /** Day by day of the period, today included (FRONT #51). */
+    series?: DashboardSeriesDay[];
   };
   pending: {
     /** Open occurrences with no reply yet, the oldest first. */

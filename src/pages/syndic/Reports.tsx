@@ -8,6 +8,7 @@ import { formatDateTime, formatDuration } from '../../lib/format';
 import { getOccurrenceReport, REPORT_MAX_DAYS, type OccurrenceReport, type ReportTime } from '../../services/reportService';
 import { CATEGORY_LABELS, type OccurrenceCategory, type OccurrenceStatus } from '../../services/occurrenceService';
 import { OCCURRENCE_STATUS } from '../../lib/status';
+import { kpiDelta } from '@/lib/kpiDelta';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
@@ -200,7 +201,8 @@ function BarsCard({
 }
 
 function ReportBody({ report, printing }: { report: OccurrenceReport; printing: boolean }) {
-    const { opened, first_response, resolution, rating } = report;
+    const { opened, first_response, resolution, rating, previous, series } = report;
+    const days = report.period.days;
 
     const byCategory: BarDatum[] = (Object.entries(opened.by_category) as [OccurrenceCategory, number][])
         .map(([category, value]) => ({ label: CATEGORY_LABELS[category] ?? category, value }))
@@ -231,6 +233,8 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
                     icon={<Wrench strokeWidth={1.75} />}
                     label="Ocorrências registradas"
                     value={String(opened.total)}
+                    delta={kpiDelta({ current: opened.total, previous: previous?.opened.total, days, better: 'none' })}
+                    sparkline={series?.map((day) => day.opened)}
                     detail={`Criadas entre ${formatDay(report.period.from)} e ${formatDay(report.period.to)}`}
                 />
                 <StatCard
@@ -238,6 +242,14 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
                     icon={<Clock strokeWidth={1.75} />}
                     label="Até a 1ª resposta"
                     value={firstResponse.value}
+                    delta={kpiDelta({
+                        current: first_response.median_seconds,
+                        previous: previous?.first_response.median_seconds,
+                        days,
+                        better: 'down',
+                        kind: 'duration',
+                    })}
+                    sparkline={series?.map((day) => day.first_response_median_seconds)}
                     detail={firstResponse.detail}
                 />
                 <StatCard
@@ -245,6 +257,14 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
                     icon={<CheckCircle2 strokeWidth={1.75} />}
                     label="Até a resolução"
                     value={resolved.value}
+                    delta={kpiDelta({
+                        current: resolution.median_seconds,
+                        previous: previous?.resolution.median_seconds,
+                        days,
+                        better: 'down',
+                        kind: 'duration',
+                    })}
+                    sparkline={series?.map((day) => day.resolution_median_seconds)}
                     detail={resolved.detail}
                 />
                 <StatCard
@@ -252,6 +272,13 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
                     icon={<Star strokeWidth={1.75} />}
                     label="Avaliação do atendimento"
                     value={ratingValue}
+                    delta={kpiDelta({
+                        current: rating.count > 0 ? rating.average : null,
+                        previous: previous && previous.rating.count > 0 ? previous.rating.average : null,
+                        days,
+                        better: 'up',
+                        kind: 'score',
+                    })}
                     detail={ratingDetail}
                 />
             </div>

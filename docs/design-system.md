@@ -331,7 +331,7 @@ catálogo (§8.6).
 | `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `SearchInput`, `Label` | `invalid`, `size` (`Input`, `Select`); `label` e `description` (`Checkbox`, `Switch`) | 11 `inputClass` | #38 |
 | `Badge` | `tone: neutral \| brand \| success \| warning \| danger \| info`, `variant: soft \| solid \| outline`, `size: sm (12 px) \| md (14 px)`, `dot`, `asChild`; raio `rounded-sm`, sem caixa alta | 4 formatos | #39 |
 | `PageContainer`, `PageHeader` | `width: full \| reading`, `fill`; `title`, `description`, `actions`, `breadcrumb`, `titleId` | 5 estilos de título | #40 |
-| `Card`, `CardHeader`, `StatCard` | `padding: none \| sm \| md \| lg`, `flat`, `as`; `label`, `value`, `icon`, `tone`, `detail`, `delta`, `loading`, `size: sm \| md`, `to` | 3 receitas, `MetricCard` | #40 |
+| `Card`, `CardHeader`, `StatCard`, `Sparkline` | `padding: none \| sm \| md \| lg`, `flat`, `as`; `label`, `value`, `icon`, `tone`, `detail`, `delta` (`kpiDelta`), `sparkline`, `loading`, `size: sm \| md`, `to` | 3 receitas, `MetricCard` | #40, #51 |
 | `DataList` | `columns` (`header`, `cell`, `mobile`, `align`), `items`, `getKey`, `label`, `loading`, `empty`, `breakpoint: md \| lg \| xl` | tabelas com scroll horizontal | #40 |
 | `Skeleton`, `SkeletonList`, `Spinner` | `className`; `rows`, `avatar`, `label`; `size`, `label` | 20 "Carregando..." | #40 |
 | `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (`count` `null` enquanto carrega). Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. Os toggles avulsos (período do Relatório, "Sem resposta", resposta/nota interna, dia e horário da reserva) usam o mesmo `aria-pressed`. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo**, o que nenhuma tela faz hoje | `SegmentedTabs` misto | #42 |
@@ -492,6 +492,23 @@ com `tabular-nums`, `detail` e `delta` (`{ label, tone }`) em `caption`. `size="
 detalhe (Categoria, Data, Horário): ícone à esquerda, rótulo em `caption`, valor em `text-h3`.
 `loading` troca valor e detalhe por skeleton; `to` torna o card inteiro um link; `flat` como no
 `Card`. Ícone: lucide de 20 px com `strokeWidth={1.75}` (§6.2).
+
+**Variação e sparkline (#51).** O `delta` compara o KPI com o período de mesmo tamanho logo antes
+e é montado por `kpiDelta` (`src/lib/kpiDelta.ts`), nunca à mão:
+
+- **Texto explícito com seta:** "↓ 18% vs. 30 dias anteriores" (seta `ArrowUp`/`ArrowDown`/`Minus` de
+  12 px, `aria-hidden`), e uma frase completa para o leitor de tela ("Queda de 18% em relação aos 30
+  dias anteriores: melhora"). Porcentagem quando o anterior não é zero; com anterior zero, a
+  diferença no próprio valor ("5", "2 h"); na avaliação, em pontos ("0,3 ponto").
+- **Cor pelo significado, não pelo sinal:** `better: 'down'` em tempos (cair é bom → `success`),
+  `'up'` na avaliação, `'none'` em volumes (registradas, conversas do bot → `neutral`).
+- **Sem dado anterior** (a API manda `previous: null` quando o condomínio não tem histórico antes do
+  período, ou a mediana anterior é nula): "— vs. 30 dias anteriores", nunca "0%". KPI que é o estado
+  de agora (abertas, pendentes) não tem `delta`.
+- **Sparkline** (`Sparkline.tsx`, recharts): a série diária do período, linha `--chart-1` com área
+  leve, sem eixos nem tooltip, `aria-hidden`, 32 px de altura, abaixo do valor, que continua sendo a
+  informação principal. Some na impressão e com menos de 2 dias com dado. O `StatCard` a carrega
+  com `lazy`, então o recharts não entra no bundle inicial.
 
 **DataList.** Lista de registros responsiva (§9.7): `<table>` a partir do `breakpoint` e `<ul>` de
 cards abaixo dele, com as colunas declaradas uma vez. Nunca scroll horizontal. Vai dentro de
@@ -707,7 +724,8 @@ Em cada uma: componentes do catálogo, padrões do §9, acessibilidade (**#42**)
   `axe.run()` no console. Ele não entra no bundle de produção.
 
 ### Fase 5: Polimento visual (com as referências pesquisadas)
-- KPIs com variação contra o período anterior e sparkline (referência: Stripe).
+- KPIs com variação contra o período anterior e sparkline (referência: Stripe). **#51**: Dashboard e
+  Relatório (§8.4).
 - Ocorrências como conversa, com indicador de prazo de resposta (referências: Front, Intercom).
 - Visão de calendário semanal das reservas por área (referência: Cal.com).
 - Empty states com ilustração leve e ação.

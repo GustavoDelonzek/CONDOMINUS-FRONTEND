@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, CalendarDays, Clock, Layers, Pencil, Plus, Tag, Ticket, Trash2 } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Clock, Layers, Pencil, Plus, Star, Tag, Ticket, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -16,6 +16,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { StatCard } from '@/components/ui/StatCard';
 import { StepIndicator } from '@/components/ui/StepIndicator';
 import { colorFor, initialsFor } from '@/lib/avatar';
+import { kpiDelta } from '@/lib/kpiDelta';
 import { OCCURRENCE_STATUS } from '@/lib/status';
 import { toast } from '@/lib/toast';
 import type { OccurrenceStatus } from '@/services/occurrenceService';
@@ -91,15 +92,38 @@ export function CardCatalog() {
 
 export function StatCardCatalog() {
     return (
-        <CatalogItem id="stat-card" title="StatCard" description="KPI (md) e dado de detalhe (sm), com loading, delta e link." doc={PAGE_DOC}>
+        <CatalogItem id="stat-card" title="StatCard" description="KPI (md) e dado de detalhe (sm), com loading, delta (kpiDelta), sparkline e link." doc={PAGE_DOC}>
             <Example title="size md" className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <StatCard label="Ocorrências abertas" value={12} icon={<Ticket strokeWidth={1.75} />} tone="warning" detail="3 em andamento" />
                 <StatCard
                     label="Reservas no mês"
                     value={28}
                     icon={<CalendarDays strokeWidth={1.75} />}
-                    delta={{ label: '+4', tone: 'success' }}
-                    detail="contra o mês anterior"
+                    delta={kpiDelta({ current: 28, previous: 24, days: 30, better: 'none' })}
+                    sparkline={[0, 1, 1, 0, 2, 1, 3, 2, 1, 2, 4, 3, 2, 3, 3]}
+                    detail="delta neutro (volume) e sparkline"
+                />
+                <StatCard
+                    label="Mediana até a 1ª resposta"
+                    value="2 h 10 min"
+                    icon={<Clock strokeWidth={1.75} />}
+                    delta={kpiDelta({ current: 7800, previous: 9600, days: 30, better: 'down', kind: 'duration' })}
+                    sparkline={[9000, null, 8400, 10200, null, 7200, 7800, 6600, null, 7800]}
+                    detail="tempo caiu: melhora (success)"
+                />
+                <StatCard
+                    label="Avaliação do atendimento"
+                    value="4,1 de 5"
+                    icon={<Star strokeWidth={1.75} />}
+                    delta={kpiDelta({ current: 4.1, previous: 4.4, days: 30, better: 'up', kind: 'score' })}
+                    detail="nota caiu: piora (danger)"
+                />
+                <StatCard
+                    label="Sem período anterior"
+                    value={3}
+                    icon={<Ticket strokeWidth={1.75} />}
+                    delta={kpiDelta({ current: 3, previous: null, days: 30, better: 'none' })}
+                    detail='mostra "—", nunca "0%"'
                 />
                 <StatCard label="Carregando" value={0} icon={<Layers strokeWidth={1.75} />} loading />
                 <StatCard label="Com link (to)" value={5} icon={<AlertTriangle strokeWidth={1.75} />} tone="danger" to="/dev/design-system#stat-card" />
