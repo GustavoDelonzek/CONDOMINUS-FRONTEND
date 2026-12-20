@@ -60,7 +60,7 @@ export function CondoSwitcher() {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-64 bg-card border border-border rounded-xl shadow-lg py-2 z-50">
+        <div className="absolute right-0 mt-2 w-64 bg-card border border-border rounded-xl shadow-lg py-2 z-dropdown">
           <p className="px-3 pb-1 text-overline text-muted-foreground">
             Trocar condomínio
           </p>

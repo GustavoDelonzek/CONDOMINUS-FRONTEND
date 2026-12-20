@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError } from '../../lib/apiErrors';
 import { isSplitView } from '../../lib/layout';
+import { useMasterDetailFocus } from '../../hooks/useMasterDetailFocus';
 import * as reservationService from '../../services/reservationService';
 import type { BackendReservation, ReservationListMeta, ReservationStatus } from '../../services/reservationService';
 import * as commonAreaService from '../../services/commonAreaService';
@@ -272,6 +273,7 @@ export function Reservations() {
 
     // Kept apart from the page: stays open when a filter or an action takes it out of the list.
     const [selectedRes, setSelectedRes] = useState<BackendReservation | null>(null);
+    const detailFocus = useMasterDetailFocus();
     const [dayList, setDayList] = useState<{ key: string; items: BackendReservation[]; failed: boolean } | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const [actioningId, setActioningId] = useState<string | null>(null);
@@ -527,7 +529,7 @@ export function Reservations() {
             <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
                 <div
                     className={`
-                    w-full lg:w-80 xl:w-96 flex flex-col bg-card border-r border-border shrink-0 z-10
+                    w-full lg:w-80 xl:w-96 flex flex-col bg-card border-r border-border shrink-0 z-sticky
                     ${selectedId ? 'hidden lg:flex' : 'flex'}
                 `}
                 >
@@ -670,7 +672,11 @@ export function Reservations() {
                                     <button
                                         key={res.id}
                                         type="button"
-                                        onClick={() => setSelectedRes(res)}
+                                        data-list-item-id={res.id}
+                                        onClick={() => {
+                                            setSelectedRes(res);
+                                            detailFocus.toDetail();
+                                        }}
                                         aria-current={selectedId === res.id ? 'true' : undefined}
                                         className={`block w-full text-left p-4 md:p-6 cursor-pointer transition-colors border-b border-border relative focus-visible:-outline-offset-2
                                             ${selectedId === res.id ? 'bg-background border-l-4 border-l-brand' : 'bg-card hover:bg-accent/20 border-l-4 border-l-transparent'}
@@ -717,10 +723,16 @@ export function Reservations() {
                     ${!selectedId ? 'hidden lg:flex' : 'flex'}
                 `}
                 >
+                    {/* Below lg the list (and its PageHeader h1) is hidden while the detail is open: the page keeps
+                        one h1 for screen readers (§1 rule 5; axe page-has-heading-one, FRONT #42). */}
+                    <h1 className="sr-only lg:hidden">Reservas</h1>
                     <Button
                         variant="ghost"
-                        className="lg:hidden absolute top-3 left-4 z-header"
-                        onClick={() => setSelectedRes(null)}
+                        className="lg:hidden absolute top-3 left-4 z-sticky"
+                        onClick={() => {
+                            detailFocus.toItem(selectedId);
+                            setSelectedRes(null);
+                        }}
                         leftIcon={<ChevronLeft aria-hidden="true" />}
                     >
                         Voltar
@@ -732,7 +744,7 @@ export function Reservations() {
                                 <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row md:items-start justify-between mb-10 gap-6">
                                     <div className="min-w-0">
                                         <span className="block font-semibold text-foreground text-sm mb-2">{selectedRes.protocol}</span>
-                                        <h2 className="text-h2 text-foreground mb-4">
+                                        <h2 ref={detailFocus.headingRef} tabIndex={-1} className="text-h2 text-foreground mb-4">
                                             {selectedRes.common_area?.name ?? 'Área removida'}
                                         </h2>
                                         <StatusBadge status={selectedRes.status} />
@@ -932,7 +944,7 @@ export function Reservations() {
                                                     title={`${res.unit ? `${unitLabel(res.unit, unitBlocks)} · ` : ''}${formatPeriod(res.start_time, res.end_time)} · ${RESERVATION_STATUS[res.status].label}`}
                                                     style={timelineBlockStyle(res, day, timelineRange)}
                                                     className={`absolute top-0.5 bottom-0.5 rounded-md border flex items-center justify-center px-1 transition-all
-                                                        ${res.id === selectedRes.id ? `${SELECTED_BAR_COLORS} z-10` : availabilityBarClasses(res.status)}
+                                                        ${res.id === selectedRes.id ? `${SELECTED_BAR_COLORS} z-sticky` : availabilityBarClasses(res.status)}
                                                     `}
                                                 >
                                                     <span className="text-caption font-medium truncate">

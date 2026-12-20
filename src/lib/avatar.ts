@@ -1,4 +1,6 @@
-const AVATAR_COLORS = ['#6366F1', '#F59E0B', '#10B981', '#EF4444', '#8B5CF6', '#0EA5E9'];
+// Tons 700: texto branco com contraste AA (4,5:1) em todos; os tons 500 de antes ficavam entre
+// 2,1 e 4,4:1 (axe, FRONT #42).
+const AVATAR_COLORS = ['#4338CA', '#B45309', '#047857', '#B91C1C', '#6D28D9', '#0369A1'];
 
 export function initialsFor(name: string) {
   return (

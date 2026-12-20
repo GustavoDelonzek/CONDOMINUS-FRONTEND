@@ -22,6 +22,7 @@ import { useCondo } from '../../contexts/CondoContext';
 import { usePendingCounts } from '../../contexts/DashboardSummaryContext';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { isSplitView } from '../../lib/layout';
+import { useMasterDetailFocus } from '../../hooks/useMasterDetailFocus';
 import { UNANSWERED_FILTER_PARAM, UNANSWERED_FILTER_VALUE } from '../../lib/inboxLinks';
 import * as occurrenceService from '../../services/occurrenceService';
 import { findResidentPhone } from '../../services/residentService';
@@ -353,6 +354,7 @@ export function TicketsInbox() {
     // The selected occurrence is kept apart from the page: it stays open when a
     // filter or a status change takes it out of the current list.
     const [selected, setSelected] = useState<BackendOccurrence | null>(null);
+    const detailFocus = useMasterDetailFocus();
 
     const [events, setEvents] = useState<{ key: string; items: OccurrenceEvent[] } | null>(null);
     const [eventsError, setEventsError] = useState<{ key: string; message: string } | null>(null);
@@ -682,7 +684,7 @@ export function TicketsInbox() {
         <PageContainer fill className="relative lg:flex-row">
             <div
                 className={`
-        w-full lg:w-80 xl:w-96 flex flex-col bg-card border-r border-border shrink-0 z-10
+        w-full lg:w-80 xl:w-96 flex flex-col bg-card border-r border-border shrink-0 z-sticky
         ${selectedId ? 'hidden lg:flex' : 'flex'}
       `}
             >
@@ -879,7 +881,11 @@ export function TicketsInbox() {
                                 <button
                                     key={occ.id}
                                     type="button"
-                                    onClick={() => setSelected(occ)}
+                                    data-list-item-id={occ.id}
+                                    onClick={() => {
+                                        setSelected(occ);
+                                        detailFocus.toDetail();
+                                    }}
                                     aria-current={selectedId === occ.id ? 'true' : undefined}
                                     className={`block w-full text-left p-4 md:p-5 border-b border-border cursor-pointer transition-colors relative focus-visible:-outline-offset-2
                 ${selectedId === occ.id ? 'bg-brand/5 border-l-4 border-l-brand' : 'hover:bg-accent/50 border-l-4 border-l-transparent'}
@@ -935,10 +941,16 @@ export function TicketsInbox() {
         ${!selectedId ? 'hidden lg:flex' : 'flex'}
       `}
             >
+                {/* Below lg the list (and its PageHeader h1) is hidden while the detail is open: the page keeps
+                    one h1 for screen readers (§1 rule 5; axe page-has-heading-one, FRONT #42). */}
+                <h1 className="sr-only lg:hidden">Ocorrências</h1>
                 <Button
                     variant="ghost"
-                    className="lg:hidden absolute top-3 left-4 z-header"
-                    onClick={() => setSelected(null)}
+                    className="lg:hidden absolute top-3 left-4 z-sticky"
+                    onClick={() => {
+                        detailFocus.toItem(selectedId);
+                        setSelected(null);
+                    }}
                     leftIcon={<ChevronLeft aria-hidden="true" />}
                 >
                     Voltar
@@ -955,13 +967,13 @@ export function TicketsInbox() {
                                             <StatusBadge status={selected.status} />
                                             <PriorityBadge priority={selected.priority} />
                                         </div>
-                                        <h2 className="text-h2 text-foreground mb-2">
+                                        <h2 ref={detailFocus.headingRef} tabIndex={-1} className="text-h2 text-foreground mb-2">
                                             {occurrenceHeading(selected)}
                                         </h2>
                                         <span
                                             className={`flex items-center gap-1 text-xs ${isOverdue(selected, now) ? 'text-danger-soft-foreground font-semibold' : 'text-muted-foreground'}`}
                                         >
-                                            <Clock size={12} /> Registrada em {formatDateTime(selected.created_at)} (
+                                            <Clock size={12} aria-hidden="true" /> Registrada em {formatDateTime(selected.created_at)} (
                                             {formatAge(selected.created_at, now)})
                                             {isOverdue(selected, now) && ' · sem resposta'}
                                         </span>

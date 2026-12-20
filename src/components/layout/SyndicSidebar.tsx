@@ -54,13 +54,18 @@ function badgeText(count: number) {
   return count > 99 ? '99+' : String(count);
 }
 
-/** Small counter on the corner of a menu icon; the count is read out by the button's label. */
+/**
+ * Small counter on the corner of a menu icon; the count is read out by the button's label.
+ * It comes after the item's name in the DOM and is placed over the icon by `className`
+ * (absolute to the button): the visible text then reads "Reservas 2", the same order as the
+ * label "Reservas, 2 reservas pendentes" (WCAG 2.5.3, axe label-content-name-mismatch, FRONT #42).
+ */
 function PendingBadge({ count, title, className = '' }: { count: number; title: string; className?: string }) {
   return (
     <span
       aria-hidden="true"
       title={title}
-      className={`absolute -top-1.5 -right-2 min-w-4 h-4 px-1 rounded-full bg-destructive text-white text-caption font-semibold leading-4 text-center tabular-nums ${className}`}
+      className={`absolute min-w-4 h-4 px-1 rounded-full bg-destructive text-white text-caption font-semibold leading-4 text-center tabular-nums ${className}`}
     >
       {badgeText(count)}
     </span>
@@ -158,14 +163,15 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
                   }
               `}
               >
-                <span className="relative flex shrink-0">
-                  <Icon size={20} strokeWidth={isActive ? 2.5 : 1.75} aria-hidden="true" />
-                  {pending && <PendingBadge count={pending.count} title={pending.description} className="lg:hidden" />}
-                </span>
+                <Icon size={20} strokeWidth={isActive ? 2.5 : 1.75} aria-hidden="true" className="shrink-0" />
 
                 <span className={`hidden lg:inline flex-1 text-left text-sm truncate ${isActive ? 'font-bold' : 'font-medium'}`}>
                   {item.label}
                 </span>
+
+                {/* The space keeps "Reservas 2" two words for the label-in-name check. */}
+                {pending && ' '}
+                {pending && <PendingBadge count={pending.count} title={pending.description} className="top-1.5 right-1 lg:hidden" />}
 
                 {pending && (
                   <span
@@ -183,7 +189,7 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
                 lg:hidden pointer-events-none absolute left-full ml-3 px-2.5 py-1.5
                 bg-foreground text-background text-xs rounded-lg font-medium
                 whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100
-                transition-opacity duration-150 shadow-lg z-50
+                transition-opacity duration-150 shadow-lg z-dropdown
               "
                 >
                   {pending ? `${item.label} (${pending.description})` : item.label}
@@ -214,13 +220,12 @@ export function SyndicSidebar({ activeItem, onNavigate }: SyndicSidebarProps) {
                 isActive ? 'text-sidebar-active-fg' : 'text-sidebar-icon'
               }`}
             >
-              <span className="relative flex">
-                <Icon size={22} strokeWidth={isActive ? 2.5 : 1.75} aria-hidden="true" />
-                {pending && <PendingBadge count={pending.count} title={pending.description} />}
-              </span>
+              <Icon size={22} strokeWidth={isActive ? 2.5 : 1.75} aria-hidden="true" />
               <span className={`text-xs leading-none truncate max-w-full ${isActive ? 'font-bold' : 'font-medium'}`}>
                 {item.label}
               </span>
+              {pending && ' '}
+              {pending && <PendingBadge count={pending.count} title={pending.description} className="top-1.5 left-1/2 ml-1" />}
               {isActive && (
                 <span aria-hidden="true" className="absolute bottom-0 w-8 h-1 bg-brand rounded-t-full" />
               )}

@@ -143,6 +143,9 @@ function BarsCard({
         <BarChart
             layout="vertical"
             data={data}
+            // The chart sits in an aria-hidden wrapper (the sr-only table carries the numbers):
+            // without this, Recharts makes the svg focusable inside aria-hidden (axe, FRONT #42).
+            accessibilityLayer={false}
             margin={{ top: 4, right: 40, bottom: 4, left: 4 }}
             {...(printing
                 ? { width: PRINT_CHART_WIDTH, height }

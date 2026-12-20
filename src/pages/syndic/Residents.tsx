@@ -19,6 +19,7 @@ import { ResidentImportModal } from '../../components/ui/ResidentImportModal';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
+import { InfoDisclosure } from '@/components/ui/InfoDisclosure';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { SearchInput } from '@/components/ui/SearchInput';
@@ -267,9 +268,9 @@ export function Residents() {
                     </Badge>
                     {/* Said in the bot the unit is not theirs (CONDOMINUS#44); saving the record clears it. */}
                     {resident.onboarding?.status === 'disputed' && (
-                        <span title="No WhatsApp, a pessoa disse que a unidade não é dela. Confira o cadastro e salve para o bot perguntar de novo.">
+                        <InfoDisclosure info="No WhatsApp, a pessoa disse que a unidade não é dela. Confira o cadastro e salve para o bot perguntar de novo.">
                             <Badge tone={RESIDENT_ONBOARDING.disputed.tone}>{RESIDENT_ONBOARDING.disputed.label}</Badge>
-                        </span>
+                        </InfoDisclosure>
                     )}
                 </div>
             ),

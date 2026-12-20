@@ -47,7 +47,7 @@ export function Sidebar({ activeItem, onNavigate }: SidebarProps) {
                 pointer-events-none absolute left-full ml-3 px-2.5 py-1.5
                 bg-foreground text-background text-xs rounded-lg font-medium
                 whitespace-nowrap opacity-0 group-hover:opacity-100
-                transition-opacity duration-150 shadow-lg z-50
+                transition-opacity duration-150 shadow-lg z-dropdown
               ">
                 {item.label}
               </span>

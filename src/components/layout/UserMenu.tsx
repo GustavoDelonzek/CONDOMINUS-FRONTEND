@@ -68,7 +68,8 @@ export function UserMenu() {
         ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label={`Menu de ${user.name}`}
+        // The initials are the visible text, so they are part of the name (WCAG 2.5.3, FRONT #42).
+        aria-label={`Menu de ${user.name}, iniciais ${user.initials}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="user-menu-panel"
@@ -85,7 +86,7 @@ export function UserMenu() {
       {open && (
         <div
           id="user-menu-panel"
-          className="absolute right-0 mt-1 w-64 max-w-[calc(100vw-2rem)] bg-card border border-border rounded-xl shadow-lg py-2 z-50"
+          className="absolute right-0 mt-1 w-64 max-w-[calc(100vw-2rem)] bg-card border border-border rounded-xl shadow-lg py-2 z-dropdown"
         >
           <div className="px-4 pt-1 pb-3 border-b border-border">
             <p className="text-sm font-bold text-foreground truncate">{user.name}</p>

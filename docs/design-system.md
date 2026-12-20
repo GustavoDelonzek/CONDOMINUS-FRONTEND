@@ -283,13 +283,17 @@ Fora da escala: `rounded` (sem sufixo), `rounded-2xl` e `rounded-3xl`.
 
 | Token | Valor | Uso |
 |---|---|---|
-| `z-sticky` | 10 | Cabeçalho de tabela fixo |
+| `z-sticky` | 10 | Cabeçalho de tabela fixo; elemento erguido dentro do próprio bloco (coluna de lista do mestre-detalhe, para o menu de filtro passar por cima do detalhe; barra selecionada na linha do tempo da reserva) |
 | `z-header` | 20 | Header e bottom nav |
-| `z-dropdown` | 30 | Menu fora de modal |
+| `z-dropdown` | 30 | Menu fora de modal (menu do usuário, troca de condomínio) e dica do menu lateral |
 | `z-overlay` | 40 | Fundo escurecido |
 | `z-modal` | 50 | Modal e drawer |
 | `z-popover` | 60 | Popover e select dentro de modal |
-| `z-toast` | 70 | Toasts |
+| `z-toast` | 70 | Toasts e o aviso flutuante de pendências (`PendingAlerts`) |
+
+Não use `z-10`…`z-50` numéricos. O header fica em `z-header` e cria o próprio contexto de
+empilhamento, então os menus dele (`z-dropdown`) se comparam só entre si; a coluna de lista
+(`z-sticky`) fica abaixo do header.
 
 ### 7.4 Movimento
 
@@ -323,7 +327,8 @@ projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (deci
 | `Card`, `CardHeader`, `StatCard` | `padding: none \| sm \| md \| lg`, `flat`, `as`; `label`, `value`, `icon`, `tone`, `detail`, `delta`, `loading`, `size: sm \| md`, `to` | 3 receitas, `MetricCard` | #40 |
 | `DataList` | `columns` (`header`, `cell`, `mobile`, `align`), `items`, `getKey`, `label`, `loading`, `empty`, `breakpoint: md \| lg` | tabelas com scroll horizontal | #40 |
 | `Skeleton`, `SkeletonList`, `Spinner` | `className`; `rows`, `avatar`, `label`; `size`, `label` | 20 "Carregando..." | #40 |
-| `Tabs` / `SegmentedControl` | Tabs (WAI-ARIA) para trocar de conteúdo; Segmented (`aria-pressed`) para filtro | `SegmentedTabs` misto | #42 |
+| `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (`count` `null` enquanto carrega). Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. Os toggles avulsos (período do Relatório, "Sem resposta", resposta/nota interna, dia e horário da reserva) usam o mesmo `aria-pressed`. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo**, o que nenhuma tela faz hoje | `SegmentedTabs` misto | #42 |
+| `InfoDisclosure` | `children` (gatilho visível, ex.: `Badge`), `info` (explicação curta) | `title` como única explicação | #42 |
 | `Toast` (sonner) | `toast.success/error` | nenhum retorno hoje | a criar |
 | `EmptyState`, `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; alinhar aos tokens. `EmptyState` aceita `action` (ex.: "Adicionar bloco") | — | #40, #43 |
 
@@ -374,8 +379,9 @@ morador"). Durante `loading`, o texto pode virar gerúndio ("Salvando...").
 
 `src/components/ui/Dialog.tsx`, `Sheet.tsx`, `ConfirmDialog.tsx` e `overlayVariants.ts`, sobre o
 Radix Dialog e o Radix AlertDialog (`dialog`, `sheet` e `alert-dialog` do shadcn/ui). O Radix prende
-o foco, fecha com Esc, trava o scroll do fundo, marca `aria-modal` e liga `aria-labelledby` e
-`aria-describedby` ao cabeçalho. Os overlays abrem por estado (sem `DialogTrigger`), então
+o foco, fecha com Esc, trava o scroll do fundo, isola o fundo com `aria-hidden` (o Radix não marca
+`aria-modal` no conteúdo: esconde do leitor de tela tudo o que está fora do overlay, o que tem o
+mesmo efeito) e liga `aria-labelledby` e `aria-describedby` ao cabeçalho. Os overlays abrem por estado (sem `DialogTrigger`), então
 `useOverlayFocus` guarda o elemento focado na abertura e devolve o foco a ele ao fechar.
 
 | Peça | Uso |
@@ -385,7 +391,7 @@ o foco, fecha com Esc, trava o scroll do fundo, marca `aria-modal` e liga `aria-
 | `DialogHeader` / `SheetHeader` | `title` (`h2`, estilo `h2`), `description`, `actions` (ex.: "Atualizar") e o botão "Fechar"; `closeDisabled` enquanto salva |
 | `DialogBody` / `SheetBody` | Área rolável, padding de 24 px (16 px no celular) |
 | `DialogFooter` / `SheetFooter` | Secundário primeiro, primário por último (§9.3) |
-| `ConfirmDialog` | `role="alertdialog"`; o foco começa em "Cancelar"; clique fora não fecha |
+| `ConfirmDialog` | `role="alertdialog"`; o foco começa em "Cancelar"; clique fora não fecha. O título é `h2` como nos outros overlays, mas com o **estilo `h3`**: é uma pergunta curta num diálogo `sm`, e o estilo `h2` competiria com a mensagem. Exceção registrada (#42) |
 
 Raio `rounded-xl`, sombra `shadow-xl`, fundo em `z-overlay` e conteúdo em `z-modal` (§7.3). Entrada
 de 200–250 ms e saída de 150 ms; com movimento reduzido, só fade (§7.4). Para o primeiro campo de
@@ -395,7 +401,7 @@ rouba o elemento para onde o foco volta). Para impedir o fechamento enquanto sal
 
 **O que não é Button:** item de lista ou de menu, opção de seleção (cards de condomínio, horários,
 dias), abas e controles segmentados (`aria-pressed`) e item de navegação. Esses usam o componente
-próprio (`Tabs`/`SegmentedControl`, #42; `DataList`, #40; `Dialog`, #37).
+próprio (`SegmentedTabs`, #42; `DataList`, #40; `Dialog`, #37).
 
 ### 8.3 Campos de formulário
 
@@ -526,6 +532,9 @@ PageContainer
   - `lg`: lista de 320 px + detalhe;
   - `xl`: lista de 380 px;
   - painel lateral (solicitante e prazos) só em `2xl`; abaixo disso, entra no detalhe.
+  - foco (`useMasterDetailFocus`): abaixo de `lg`, abrir um item leva o foco ao título do detalhe
+    e "Voltar" devolve o foco ao mesmo item da lista; lado a lado, o foco fica na lista. Com a
+    lista escondida, o detalhe traz um `h1` `sr-only` para a página não ficar sem `h1`.
 
 ### 9.2 Breakpoints (padrão do Tailwind)
 
@@ -627,7 +636,10 @@ Em cada uma: componentes do catálogo, padrões do §9, acessibilidade (**#42**)
 - **Página de catálogo** `/dev/design-system`, só em desenvolvimento (issue a criar): todos os
   componentes e estados lado a lado. Serve de documentação viva e de material para o TCC.
 - **Checagem de acessibilidade com axe** nas páginas do síndico, com o resultado antes e depois
-  registrado.
+  registrado. Feita na #42 (2026-12-20): de 4 a 11 ocorrências sérias por página para 0 crítica,
+  0 séria e 0 moderada, em 390 e 1366 px. O `axe-core` é só `devDependency`: com o `npm run dev`
+  rodando, carregue `/node_modules/axe-core/axe.min.js` na página (tag `<script>`) e rode
+  `axe.run()` no console. Ele não entra no bundle de produção.
 
 ### Fase 5: Polimento visual (com as referências pesquisadas)
 - KPIs com variação contra o período anterior e sparkline (referência: Stripe).
