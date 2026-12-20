@@ -566,7 +566,8 @@ export function Reservations() {
                                                 </p>
                                                 <button
                                                     onClick={() => setFilterPanelOpen(false)}
-                                                    className="text-muted-foreground hover:text-foreground cursor-pointer"
+                                                    aria-label="Fechar"
+                                                    className="inline-flex items-center justify-center min-w-11 min-h-11 -m-3 text-muted-foreground hover:text-foreground cursor-pointer"
                                                 >
                                                     <X size={14} />
                                                 </button>

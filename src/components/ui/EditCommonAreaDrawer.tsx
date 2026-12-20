@@ -88,7 +88,11 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                         <h2 className="text-base font-semibold text-foreground">Editar Área Comum</h2>
                         <p className="text-xs text-muted-foreground mt-0.5">{area?.name}</p>
                     </div>
-                    <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors mt-0.5">
+                    <button
+                        onClick={onClose}
+                        aria-label="Fechar"
+                        className="inline-flex items-center justify-center min-w-11 min-h-11 -m-2.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    >
                         <X size={18} />
                     </button>
                 </div>

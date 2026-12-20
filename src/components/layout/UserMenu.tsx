@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, LogOut } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -38,6 +38,14 @@ export function UserMenu() {
     }
   }
 
+  // Close when keyboard focus moves out of the trigger/panel (Tab past the last item).
+  function handleBlur(event: ReactFocusEvent<HTMLDivElement>) {
+    const next = event.relatedTarget as Node | null;
+    if (open && next && !containerRef.current?.contains(next)) {
+      setOpen(false);
+    }
+  }
+
   function handleSwitch() {
     setOpen(false);
     navigate('/select-condominium');
@@ -54,13 +62,13 @@ export function UserMenu() {
   }
 
   return (
-    <div className="relative" ref={containerRef} onKeyDown={handleKeyDown}>
+    <div className="relative" ref={containerRef} onKeyDown={handleKeyDown} onBlur={handleBlur}>
       <button
         ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={`Menu de ${user.name}`}
-        aria-haspopup="true"
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="user-menu-panel"
         className="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer"
