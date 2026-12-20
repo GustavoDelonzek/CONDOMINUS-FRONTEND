@@ -69,7 +69,12 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
     const [resident, setResident] = useState<BackendResident | null>(null);
     const [searchText, setSearchText] = useState('');
     const search = useDebouncedValue(searchText.trim());
-    const [results, setResults] = useState<{ key: string; items: BackendResident[]; failed: boolean } | null>(null);
+    const [results, setResults] = useState<{
+        key: string;
+        items: BackendResident[];
+        failed: boolean;
+        hasMore: boolean;
+    } | null>(null);
 
     const [areaId, setAreaId] = useState('');
     const [availabilityToken, setAvailabilityToken] = useState(0);
@@ -115,10 +120,15 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
             .then((result) => {
                 if (cancelled) return;
                 // A reservation is for a unit: a resident without one cannot book.
-                setResults({ key, items: result.items.filter((r) => r.unit_id), failed: false });
+                setResults({
+                    key,
+                    items: result.items.filter((r) => r.unit_id),
+                    failed: false,
+                    hasMore: result.meta.total > result.items.length,
+                });
             })
             .catch(() => {
-                if (!cancelled) setResults({ key, items: [], failed: true });
+                if (!cancelled) setResults({ key, items: [], failed: true, hasMore: false });
             });
         return () => {
             cancelled = true;
@@ -197,6 +207,10 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                     setSlot(null);
                     setAvailabilityToken((t) => t + 1);
                 }
+            } else if (err instanceof ApiError && err.status === 422 && (err.errors?.user_id || err.errors?.unit_id)) {
+                // The resident left the unit or was deactivated after being picked.
+                setSubmitError('O morador selecionado não está mais ativo nesta unidade. Escolha outro.');
+                setResident(null);
             } else {
                 setSubmitError(describeApiError(err, 'Não foi possível criar a reserva.'));
             }
@@ -292,20 +306,27 @@ export function ReservationFormDrawer({ condominiumId, onClose, onCreated }: Res
                                                     : 'Nenhum morador ativo com unidade. Cadastre em Moradores.'}
                                             </p>
                                         ) : (
-                                            currentResults.items.map((r) => (
-                                                <button
-                                                    key={r.id}
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setResident(r);
-                                                        setSubmitError(null);
-                                                    }}
-                                                    className="w-full text-left px-3 py-2.5 hover:bg-accent/50 transition-colors cursor-pointer"
-                                                >
-                                                    <p className="text-sm font-medium text-foreground truncate">{r.full_name}</p>
-                                                    <p className="text-[11px] text-muted-foreground">{residentUnitLabel(r)}</p>
-                                                </button>
-                                            ))
+                                            <>
+                                                {currentResults.items.map((r) => (
+                                                    <button
+                                                        key={r.id}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setResident(r);
+                                                            setSubmitError(null);
+                                                        }}
+                                                        className="w-full text-left px-3 py-2.5 hover:bg-accent/50 transition-colors cursor-pointer"
+                                                    >
+                                                        <p className="text-sm font-medium text-foreground truncate">{r.full_name}</p>
+                                                        <p className="text-[11px] text-muted-foreground">{residentUnitLabel(r)}</p>
+                                                    </button>
+                                                ))}
+                                                {currentResults.hasMore && (
+                                                    <p className="px-3 py-2.5 text-[11px] text-muted-foreground">
+                                                        Refine a busca para ver mais.
+                                                    </p>
+                                                )}
+                                            </>
                                         )}
                                     </div>
                                 </>
