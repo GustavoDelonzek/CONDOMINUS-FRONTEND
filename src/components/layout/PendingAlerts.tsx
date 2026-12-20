@@ -43,6 +43,13 @@ export function PendingAlerts() {
   const [notice, setNotice] = useState<PendingCounts | null>(null);
   const [paused, setPaused] = useState(false);
 
+  // Another condominium: drop the previous one's notice right away, without
+  // waiting for the new condominium's first summary.
+  if (notice && baseline && baseline.condominiumId !== activeCondoId) {
+    setNotice(null);
+    setPaused(false);
+  }
+
   // Compared during render (not in an effect) so the notice comes with the
   // same summary that raised it.
   if (
@@ -62,10 +69,8 @@ export function PendingAlerts() {
           reservations: (prev?.reservations ?? 0) + reservations,
         }));
       }
-    } else if (notice) {
-      // Another condominium: its first reading is the new baseline.
-      setNotice(null);
     }
+    // Otherwise it is another condominium: its first reading is the new baseline.
     setBaseline({ condominiumId: activeCondoId, counts });
   }
 
@@ -102,7 +107,7 @@ export function PendingAlerts() {
 
       {notice && (
         <div
-          className="fixed z-[60] left-4 right-4 bottom-20 md:left-auto md:right-6 md:bottom-6 md:w-80 rounded-xl border border-border bg-card text-card-foreground shadow-lg p-4"
+          className="fixed z-40 left-4 right-4 bottom-20 md:left-auto md:right-6 md:bottom-6 md:w-80 rounded-xl border border-border bg-card text-card-foreground shadow-lg p-4"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           onFocus={() => setPaused(true)}
