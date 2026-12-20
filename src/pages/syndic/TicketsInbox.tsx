@@ -940,7 +940,7 @@ export function TicketsInbox() {
                                             {overdue && <AlertTriangle size={12} aria-hidden="true" />}
                                             {overdue && (
                                                 <span className="sr-only">
-                                                    Sem resposta há mais de {FIRST_RESPONSE_LIMIT_HOURS} h:
+                                                    Sem resposta há mais de {FIRST_RESPONSE_LIMIT_HOURS} h:{' '}
                                                 </span>
                                             )}
                                             {formatAge(occ.created_at, now)}
