@@ -4,6 +4,8 @@ import * as residentService from '../../services/residentService';
 import type { ImportReport, ImportRow } from '../../services/residentService';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { ApiError } from '../../services/apiClient';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 
 interface ResidentImportModalProps {
     condominiumId: string;
@@ -123,16 +125,7 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                                 Confira a pré-visualização antes de importar. Nada é gravado até você confirmar.
                             </p>
                         </div>
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            disabled={busy}
-                            title="Fechar"
-                            aria-label="Fechar"
-                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors mt-0.5 cursor-pointer"
-                        >
-                            <X size={18} />
-                        </button>
+                        <IconButton onClick={onClose} disabled={busy} title="Fechar" aria-label="Fechar" icon={<X />} />
                     </div>
 
                     <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-6 py-5 flex flex-col gap-4">
@@ -141,13 +134,14 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                             <strong>bloco</strong>, <strong>unidade</strong> e, se quiser, <strong>vinculo</strong>{' '}
                             (proprietário, inquilino ou dependente). Separador ponto e vírgula ou vírgula. Até 1000 moradores
                             e 1 MB.{' '}
-                            <button
-                                type="button"
+                            <Button
+                                variant="link"
+                                className="text-caption"
                                 onClick={downloadTemplate}
-                                className="inline-flex items-center gap-1 font-semibold text-brand hover:opacity-80 cursor-pointer"
+                                leftIcon={<Download className="size-3" aria-hidden="true" />}
                             >
-                                <Download size={12} /> Baixar modelo
-                            </button>
+                                Baixar modelo
+                            </Button>
                         </div>
 
                         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -164,14 +158,14 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                                     className="sr-only"
                                 />
                             </label>
-                            <button
-                                type="button"
+                            <Button
+                                variant="secondary"
                                 onClick={() => void run('preview')}
                                 disabled={!file || busy}
-                                className="px-4 py-2 text-sm font-semibold border border-border rounded-lg text-foreground hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                                loading={step === 'previewing'}
                             >
                                 {step === 'previewing' ? 'Lendo...' : report && !committed ? 'Ler de novo' : 'Pré-visualizar'}
-                            </button>
+                            </Button>
                         </div>
 
                         {error && (
@@ -264,28 +258,22 @@ export function ResidentImportModal({ condominiumId, onClose, onImported }: Resi
                     </div>
 
                     <div className="px-6 py-4 border-t border-border flex items-center justify-end gap-3">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            disabled={busy}
-                            className="px-4 py-2 border border-border text-sm font-medium text-foreground rounded-lg hover:bg-accent transition-colors disabled:opacity-50 cursor-pointer"
-                        >
+                        <Button variant="secondary" onClick={onClose} disabled={busy}>
                             {committed ? 'Fechar' : 'Cancelar'}
-                        </button>
+                        </Button>
                         {!committed && (
-                            <button
-                                type="button"
+                            <Button
                                 onClick={() => void run('commit')}
                                 disabled={busy || toApply === 0}
+                                loading={step === 'committing'}
                                 title={report && toApply === 0 ? 'Nenhuma linha para importar.' : undefined}
-                                className="px-4 py-2 text-sm font-semibold text-white bg-brand rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                             >
                                 {step === 'committing'
                                     ? 'Importando...'
                                     : toApply > 0
                                       ? `Confirmar importação (${toApply})`
                                       : 'Confirmar importação'}
-                            </button>
+                            </Button>
                         )}
                     </div>
                 </div>

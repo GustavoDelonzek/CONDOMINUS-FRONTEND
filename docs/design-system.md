@@ -301,6 +301,50 @@ projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (deci
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
 telas. Variante nova se adiciona no componente, não com `className` na tela.
 
+**Setup do shadcn/ui.** `components.json` na raiz; alias `@/` → `src/` no `vite.config.ts` e nos
+`tsconfig`; `cn()` (`clsx` + `tailwind-merge`) em `src/lib/utils.ts`, configurado para conhecer os
+tokens próprios (`text-body-sm`, `z-modal` etc.). Ao rodar `npx shadcn@latest add`, confira o diff
+do `src/index.css`: os tokens daqui prevalecem sobre os do template.
+
+### 8.1 Button e IconButton
+
+`src/components/ui/Button.tsx`, `IconButton.tsx` e `buttonVariants.ts` (variantes com
+`class-variance-authority`). Raio `rounded-md`, texto `body-sm` 500, ícone de 16 px, `gap-2`.
+Estados: hover de 150 ms, `focus-visible` global (§7.5), desabilitado com `opacity-50` e
+`cursor-not-allowed`.
+
+| Variante | Visual | Uso |
+|---|---|---|
+| `primary` (padrão) | Fundo `--primary`, texto branco | A ação principal da tela ou do rodapé. Uma por área |
+| `secondary` | Borda `--border`, fundo card | Ações de apoio: Cancelar, Atualizar, Importar, paginação, recusar antes da confirmação |
+| `ghost` | Sem fundo; `--accent` no hover | Ação terciária: Voltar, Limpar filtros, Trocar |
+| `danger` | Fundo `--danger`, texto branco | Confirmação destrutiva (`ConfirmDialog`, §9.4) |
+| `success` | Fundo `--success`, texto branco | Aprovar e concluir (reservas) |
+| `link` | Texto `--primary`, sublinhado no hover, sem altura de controle | Ação dentro de texto: "Baixar modelo", "Tentar de novo" em linha |
+
+| Tamanho | Altura | Uso |
+|---|---|---|
+| `sm` | 32 px | Toolbar e ações densas no desktop |
+| `md` (padrão) | 40 px no desktop; 44 px abaixo de `md` (768 px) | Quase tudo |
+| `lg` | 44 px | CTA principal, rodapé de drawer e login |
+
+Props: `loading` (troca o ícone por spinner, marca `aria-busy` e desabilita, §9.6), `leftIcon`
+(ícone antes do texto, recebe `aria-hidden`) e `asChild` (aplica o estilo a um `<Link>` filho).
+O `type` padrão é `button`; formulário passa `type="submit"`.
+
+**IconButton.** Botão só com ícone. `aria-label` é **obrigatório no tipo** (o TypeScript recusa
+sem ele); o ícone vai em `icon` e fica `aria-hidden`. Tamanhos: `md` (padrão) 44 × 44 px, o alvo
+de toque do §6.4; `sm` 32 px, só em toolbar densa no desktop. Variantes: `ghost` (padrão, ícone
+`muted-foreground` que escurece no hover), `secondary`, `primary`, `danger` (ghost destrutivo:
+excluir, desativar) e `success` (ghost de confirmação: salvar edição inline).
+
+**Texto:** sentence case e verbo no início ("Adicionar bloco", "Salvar alterações", "Novo
+morador"). Durante `loading`, o texto pode virar gerúndio ("Salvando...").
+
+**O que não é Button:** item de lista ou de menu, opção de seleção (cards de condomínio, horários,
+dias), abas e controles segmentados (`aria-pressed`) e item de navegação. Esses usam o componente
+próprio (`Tabs`/`SegmentedControl`, #42; `DataList`, #40; `Dialog`, #37).
+
 ---
 
 ## 9. Padrões

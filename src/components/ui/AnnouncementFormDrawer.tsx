@@ -20,6 +20,8 @@ import {
     type AnnouncementFormOutput,
 } from '../../lib/schemas';
 import { WhatsAppPreview } from './WhatsAppPreview';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 
 interface AnnouncementFormDrawerProps {
     condominiumId: string;
@@ -165,16 +167,7 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                                     : 'Enviado pelo WhatsApp aos moradores e proprietários com unidade.'}
                             </p>
                         </div>
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            disabled={sending}
-                            title="Fechar"
-                            aria-label="Fechar"
-                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors mt-0.5 cursor-pointer"
-                        >
-                            <X size={18} />
-                        </button>
+                        <IconButton onClick={onClose} disabled={sending} title="Fechar" aria-label="Fechar" icon={<X />} />
                     </div>
 
                     {pending ? (
@@ -304,47 +297,38 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                         {pending ? (
                             <>
                                 {/* Keys: a double click on "Revisar e enviar" must not land on this button. */}
-                                <button
+                                <Button
                                     key="send"
-                                    type="button"
+                                    size="lg"
+                                    className="flex-1"
                                     onClick={() => void send()}
-                                    disabled={sending || uncertain}
-                                    className="flex-1 py-2.5 bg-brand text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                    disabled={uncertain}
+                                    loading={sending}
                                 >
                                     {sending ? 'Enviando...' : 'Enviar comunicado'}
-                                </button>
-                                <button
+                                </Button>
+                                <Button
                                     key="back"
-                                    type="button"
+                                    variant="secondary"
+                                    size="lg"
                                     onClick={() => {
                                         setPending(null);
                                         setSubmitError(null);
                                         setUncertain(false);
                                     }}
                                     disabled={sending}
-                                    className="px-5 py-2.5 border border-border text-sm font-medium text-foreground rounded-lg hover:bg-accent transition-colors disabled:opacity-50 cursor-pointer"
                                 >
                                     Voltar e editar
-                                </button>
+                                </Button>
                             </>
                         ) : (
                             <>
-                                <button
-                                    key="review"
-                                    type="submit"
-                                    disabled={!canContinue}
-                                    className="flex-1 py-2.5 bg-brand text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                                >
+                                <Button key="review" type="submit" size="lg" className="flex-1" disabled={!canContinue}>
                                     Revisar e enviar
-                                </button>
-                                <button
-                                    key="cancel"
-                                    type="button"
-                                    onClick={onClose}
-                                    className="px-5 py-2.5 border border-border text-sm font-medium text-foreground rounded-lg hover:bg-accent transition-colors cursor-pointer"
-                                >
+                                </Button>
+                                <Button key="cancel" variant="secondary" size="lg" onClick={onClose}>
                                     Cancelar
-                                </button>
+                                </Button>
                             </>
                         )}
                     </div>

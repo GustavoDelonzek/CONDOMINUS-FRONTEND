@@ -12,6 +12,7 @@ import {
   panelMemberships,
   whatsAppOnlyMemberships,
 } from '../../lib/roles';
+import { Button } from '@/components/ui/Button';
 
 const ADMIN_OPTION_ID = '__admin__';
 
@@ -158,13 +159,14 @@ export function SelectCondominium() {
             </div>
 
             {(showAdminOption || memberships.length > 0) && (
-              <button
+              <Button
+                size="lg"
+                className="w-full mt-2"
                 onClick={handleContinue}
                 disabled={!selectedMembership && !selectedAdminOption}
-                className="w-full mt-2 bg-brand text-white font-bold text-sm py-2.5 rounded-lg hover:bg-brand/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
               >
                 Continuar
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -179,20 +181,18 @@ export function SelectCondominium() {
             </span>
           </p>
           {activeMembership && opensPanel(activeMembership.role) && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => navigate(destinationForRole(activeMembership.role), { replace: true })}
-              className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+              leftIcon={<ArrowLeft aria-hidden="true" />}
             >
-              <ArrowLeft size={14} /> Voltar para {activeMembership.condominiumName}
-            </button>
+              Voltar para {activeMembership.condominiumName}
+            </Button>
           )}
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-destructive transition-colors"
-          >
-            <LogOut size={14} /> Sair da conta
-          </button>
+          <Button variant="ghost" size="sm" onClick={handleLogout} leftIcon={<LogOut aria-hidden="true" />}>
+            Sair da conta
+          </Button>
         </div>
       </div>
     </div>
@@ -239,14 +239,15 @@ function WhatsAppOnlyAccess({ memberships, onLogout }: { memberships: Membership
               </li>
             ))}
           </ul>
-          <button
-            type="button"
+          <Button
+            size="lg"
+            className="w-full mt-2"
             onClick={handleLogout}
-            disabled={loggingOut}
-            className="w-full mt-2 flex items-center justify-center gap-1.5 bg-brand text-white font-bold text-sm py-2.5 rounded-lg hover:bg-brand/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+            loading={loggingOut}
+            leftIcon={<LogOut aria-hidden="true" />}
           >
-            <LogOut size={14} /> {loggingOut ? 'Saindo…' : 'Sair'}
-          </button>
+            {loggingOut ? 'Saindo…' : 'Sair'}
+          </Button>
         </div>
       </div>
     </div>

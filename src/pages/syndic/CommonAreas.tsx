@@ -9,6 +9,8 @@ import { EditCommonAreaDrawer } from '../../components/ui/EditCommonAreaDrawer';
 import { formatDate } from '../../lib/format';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 
 /** One item per rule, shown as chips: they wrap instead of making a paragraph on the phone (FRONT #43). */
 function rulesSummary(rules: BookingRules | null): string[] {
@@ -122,13 +124,14 @@ export function CommonAreas() {
                     placeholder="Nome da área (ex.: Salão de Festas)"
                     className="flex-1 px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
                 />
-                <button
+                <Button
                     type="submit"
-                    disabled={creating || !newName.trim()}
-                    className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-brand rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                    disabled={!newName.trim()}
+                    loading={creating}
+                    leftIcon={<Plus aria-hidden="true" />}
                 >
-                    <Plus size={16} /> {creating ? 'Criando...' : 'Adicionar Área'}
-                </button>
+                    {creating ? 'Criando...' : 'Adicionar área'}
+                </Button>
             </form>
             {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
 
@@ -182,22 +185,19 @@ export function CommonAreas() {
                                         <p className="text-xs text-muted-foreground">Criado em {formatDate(area.created_at)}</p>
                                     </div>
                                     <div className="absolute top-4 right-2 sm:static flex sm:gap-3 shrink-0">
-                                        <button
+                                        <IconButton
                                             onClick={() => setEditTarget(area)}
                                             title="Editar"
-                                            aria-label="Editar"
-                                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                                        >
-                                            <Pencil size={16} />
-                                        </button>
-                                        <button
+                                            aria-label={`Editar ${area.name}`}
+                                            icon={<Pencil />}
+                                        />
+                                        <IconButton
+                                            variant="danger"
                                             onClick={() => setDeleteTarget(area)}
                                             title="Excluir"
-                                            aria-label="Excluir"
-                                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-destructive transition-colors shrink-0"
-                                        >
-                                            <Trash2 size={16} />
-                                        </button>
+                                            aria-label={`Excluir ${area.name}`}
+                                            icon={<Trash2 />}
+                                        />
                                     </div>
                                 </div>
                             );

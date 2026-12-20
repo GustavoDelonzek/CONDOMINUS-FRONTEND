@@ -9,6 +9,8 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { naturalCompare } from '../../lib/sort';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 
 export function Blocks() {
     const { activeCondoId } = useCondo();
@@ -160,13 +162,14 @@ export function Blocks() {
                     placeholder="Nome do bloco (ex.: Bloco A)"
                     className="flex-1 px-3 py-2 text-sm bg-input-background border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
                 />
-                <button
+                <Button
                     type="submit"
-                    disabled={creating || !newName.trim()}
-                    className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-brand rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                    disabled={!newName.trim()}
+                    loading={creating}
+                    leftIcon={<Plus aria-hidden="true" />}
                 >
-                    <Plus size={16} /> {creating ? 'Criando...' : 'Adicionar Bloco'}
-                </button>
+                    {creating ? 'Criando...' : 'Adicionar bloco'}
+                </Button>
             </form>
             {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
 
@@ -200,24 +203,22 @@ export function Blocks() {
                                                 className="flex-1 px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
                                             />
                                             {editError && <p className="text-xs text-destructive shrink-0">{editError}</p>}
-                                            <button
+                                            <IconButton
+                                                variant="success"
                                                 onClick={() => handleSaveEdit(block)}
-                                                disabled={saving || !editName.trim()}
+                                                disabled={!editName.trim()}
+                                                loading={saving}
                                                 title="Salvar"
                                                 aria-label="Salvar"
-                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-success hover:opacity-80 transition-opacity disabled:opacity-50 shrink-0"
-                                            >
-                                                <Check size={18} />
-                                            </button>
-                                            <button
+                                                icon={<Check className="size-5" />}
+                                            />
+                                            <IconButton
                                                 onClick={cancelEdit}
                                                 disabled={saving}
                                                 title="Cancelar"
                                                 aria-label="Cancelar"
-                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                                            >
-                                                <X size={18} />
-                                            </button>
+                                                icon={<X className="size-5" />}
+                                            />
                                         </>
                                     ) : (
                                         <>
@@ -229,22 +230,19 @@ export function Blocks() {
                                                     </p>
                                                 )}
                                             </div>
-                                            <button
+                                            <IconButton
                                                 onClick={() => startEdit(block)}
                                                 title="Editar"
                                                 aria-label="Editar"
-                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                                            >
-                                                <Pencil size={16} />
-                                            </button>
-                                            <button
+                                                icon={<Pencil />}
+                                            />
+                                            <IconButton
+                                                variant="danger"
                                                 onClick={() => setDeleteTarget(block)}
                                                 title="Excluir"
                                                 aria-label="Excluir"
-                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-destructive transition-colors shrink-0"
-                                            >
-                                                <Trash2 size={16} />
-                                            </button>
+                                                icon={<Trash2 />}
+                                            />
                                         </>
                                     )}
                                 </div>

@@ -11,6 +11,7 @@ import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
 import { initialsFor, colorFor } from '../../lib/avatar';
 import { MetricCard } from '../../components/cards/MetricCard';
 import { formatDate } from '../../lib/format';
+import { Button } from '@/components/ui/Button';
 
 function useResourceCount(id: string | undefined, fetcher: (condominiumId: string) => Promise<{ meta: { total: number } }>) {
     const [count, setCount] = useState<number | null>(null);
@@ -97,12 +98,14 @@ export function CondominiumDetail() {
 
     return (
         <div className="p-4 md:p-8 flex flex-col gap-6 h-full overflow-y-auto custom-scrollbar">
-            <button
+            <Button
+                variant="ghost"
+                className="w-fit"
                 onClick={() => navigate('/admin/condos')}
-                className="flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors w-fit"
+                leftIcon={<ArrowLeft aria-hidden="true" />}
             >
-                <ArrowLeft size={16} /> Voltar para Condomínios
-            </button>
+                Voltar para condomínios
+            </Button>
 
             {isLoading && (
                 <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">
@@ -164,13 +167,9 @@ export function CondominiumDetail() {
                                 {saved && !hasChanges && <p className="text-xs text-success">Alterações salvas.</p>}
 
                                 <div className="flex items-center gap-3 pt-2 border-t border-border">
-                                    <button
-                                        onClick={handleSave}
-                                        disabled={saving || !hasChanges || !name.trim()}
-                                        className="px-5 py-2.5 bg-brand text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-                                    >
+                                    <Button onClick={handleSave} disabled={!hasChanges || !name.trim()} loading={saving}>
                                         {saving ? 'Salvando...' : 'Salvar alterações'}
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
 
@@ -205,14 +204,15 @@ export function CondominiumDetail() {
                         <div className="flex flex-col gap-6">
                             <div className="bg-card border border-border rounded-xl shadow-sm p-6 flex flex-col gap-4">
                                 <h2 className="text-sm font-semibold text-foreground uppercase tracking-wide">Ações</h2>
-                                <button
-                                    type="button"
+                                <Button
+                                    variant="secondary"
+                                    className="w-full"
                                     disabled
                                     title="Impersonação de síndico ainda não implementada — decisão de autorização pendente no backend"
-                                    className="flex items-center gap-2 px-4 py-2.5 border border-border text-sm font-medium text-muted-foreground rounded-lg opacity-50 cursor-not-allowed w-full justify-center"
+                                    leftIcon={<Users aria-hidden="true" />}
                                 >
-                                    <Users size={16} /> Gerenciar como Síndico
-                                </button>
+                                    Gerenciar como síndico
+                                </Button>
                                 <p className="text-xs text-muted-foreground">
                                     Em breve — depende de decisão de autorização no backend.
                                 </p>

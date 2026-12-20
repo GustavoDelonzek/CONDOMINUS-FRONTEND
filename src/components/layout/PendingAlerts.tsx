@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Bell, X } from 'lucide-react';
 import { usePendingCounts, type PendingCounts } from '../../contexts/DashboardSummaryContext';
 import { useCondo } from '../../contexts/CondoContext';
+import { IconButton } from '@/components/ui/IconButton';
 
 const APP_TITLE = 'Condominus';
 /** How long the notice stays on screen, not counting while it is hovered or focused. */
@@ -136,14 +137,7 @@ export function PendingAlerts() {
                 )}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={dismiss}
-              aria-label="Fechar aviso"
-              className="inline-flex items-center justify-center min-w-11 min-h-11 shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
+            <IconButton onClick={dismiss} aria-label="Fechar aviso" icon={<X />} />
           </div>
         </div>
       )}

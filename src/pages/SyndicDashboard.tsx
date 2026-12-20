@@ -22,6 +22,7 @@ import { useNow } from '../hooks/useDebouncedValue';
 import type { DashboardSummary, DashboardWhatsApp, PendingOccurrence, PendingReservation } from '../services/dashboardService';
 import { CATEGORY_LABELS } from '../services/occurrenceService';
 import { ErrorState } from '../components/ui/ErrorState';
+import { Button } from '@/components/ui/Button';
 
 const WHATSAPP_ALERTS: Record<string, { title: string; text: string }> = {
     not_configured: {
@@ -330,14 +331,14 @@ export function SyndicDashboard() {
                 </div>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
                     {shown && <span>Atualizado às {formatTime(shown.generated_at)}</span>}
-                    <button
+                    <Button
+                        variant="secondary"
                         onClick={refresh}
-                        disabled={isFetching}
-                        className="flex items-center gap-1.5 min-h-11 font-semibold text-brand bg-brand/10 hover:bg-brand/20 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-60 cursor-pointer"
+                        loading={isFetching}
+                        leftIcon={<RefreshCw aria-hidden="true" />}
                     >
-                        <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
                         Atualizar
-                    </button>
+                    </Button>
                 </div>
             </div>
 

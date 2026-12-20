@@ -5,6 +5,8 @@ import QRCode from 'qrcode';
 import * as whatsappService from '../../services/whatsappService';
 import type { InviteLinkResponse } from '../../services/whatsappService';
 import { formatPhone, parsePhone } from '../../lib/phone';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 
 interface BotPosterModalProps {
     condominiumId: string;
@@ -122,15 +124,7 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
                                 Imprima e cole no elevador e na portaria. O morador aponta a câmera e já abre a conversa.
                             </p>
                         </div>
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            title="Fechar"
-                            aria-label="Fechar"
-                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors mt-0.5 cursor-pointer"
-                        >
-                            <X size={18} />
-                        </button>
+                        <IconButton onClick={onClose} title="Fechar" aria-label="Fechar" icon={<X />} />
                     </div>
 
                     <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-6 py-5 flex flex-col gap-4 print:overflow-visible print:p-0">
@@ -223,22 +217,21 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
                     <div className="px-6 py-4 border-t border-border flex flex-col sm:flex-row sm:items-center gap-3 print:hidden">
                         {link && <p className="flex-1 text-caption text-muted-foreground break-all">{link}</p>}
                         <div className="flex items-center gap-3 justify-end sm:ml-auto">
-                            <button
-                                type="button"
+                            <Button
+                                variant="secondary"
                                 onClick={() => void copyLink()}
                                 disabled={!link}
-                                className="flex items-center gap-2 px-4 py-2 border border-border text-sm font-medium text-foreground rounded-lg hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                leftIcon={<Copy aria-hidden="true" />}
                             >
-                                <Copy size={14} /> {copied ? 'Copiado!' : 'Copiar link'}
-                            </button>
-                            <button
-                                type="button"
+                                {copied ? 'Copiado!' : 'Copiar link'}
+                            </Button>
+                            <Button
                                 onClick={() => window.print()}
                                 disabled={!qrDataUrl}
-                                className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-brand rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                leftIcon={<Printer aria-hidden="true" />}
                             >
-                                <Printer size={14} /> Imprimir
-                            </button>
+                                Imprimir
+                            </Button>
                         </div>
                     </div>
                 </div>

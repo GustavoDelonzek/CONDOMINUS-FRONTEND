@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Search, Plus } from 'lucide-react';
+import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Search, Plus, ChevronLeft } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError } from '../../lib/apiErrors';
@@ -17,6 +17,8 @@ import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 
 // Loaded on open: it brings react-hook-form and zod, kept out of the main bundle.
 const ReservationFormDrawer = lazyModal(() =>
@@ -550,24 +552,29 @@ export function Reservations() {
                         <div className="flex items-center justify-between gap-2 mb-6">
                             <h1 className="text-h1 text-foreground">Reservas</h1>
                             <div className="flex items-center gap-4 lg:max-xl:gap-2">
-                                <button
+                                <Button
+                                    className="lg:max-xl:gap-1 lg:max-xl:px-2"
                                     onClick={() => setCreating(true)}
-                                    className="bg-brand text-white min-h-11 px-3 lg:max-xl:px-2 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 lg:max-xl:gap-1 whitespace-nowrap hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
+                                    leftIcon={<Plus aria-hidden="true" />}
                                 >
-                                    <Plus size={16} /> Nova reserva
-                                </button>
+                                    Nova reserva
+                                </Button>
                                 <div className="relative" ref={filterRef}>
-                                    <button
+                                    <IconButton
+                                        className="relative"
                                         onClick={() => setFilterPanelOpen((v) => !v)}
                                         title="Filtrar"
                                         aria-label="Filtrar"
-                                        className="inline-flex items-center justify-center min-w-11 min-h-11 relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                    >
-                                        <Filter size={20} strokeWidth={1.5} />
-                                        {hasExtraFilters && (
-                                            <span aria-hidden="true" className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-brand" />
-                                        )}
-                                    </button>
+                                        aria-expanded={filterPanelOpen}
+                                        icon={
+                                            <>
+                                                <Filter className="size-5" strokeWidth={1.75} />
+                                                {hasExtraFilters && (
+                                                    <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" />
+                                                )}
+                                            </>
+                                        }
+                                    />
 
                                     {filterPanelOpen && (
                                         <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
@@ -575,13 +582,12 @@ export function Reservations() {
                                                 <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                                                     Filtros
                                                 </p>
-                                                <button
+                                                <IconButton
+                                                    className="-m-3"
                                                     onClick={() => setFilterPanelOpen(false)}
-                                                    aria-label="Fechar"
-                                                    className="inline-flex items-center justify-center min-w-11 min-h-11 -m-3 text-muted-foreground hover:text-foreground cursor-pointer"
-                                                >
-                                                    <X size={14} />
-                                                </button>
+                                                    aria-label="Fechar filtros"
+                                                    icon={<X />}
+                                                />
                                             </div>
 
                                             {activeTab === 'all' && (
@@ -642,12 +648,9 @@ export function Reservations() {
                                             </div>
 
                                             {hasExtraFilters && (
-                                                <button
-                                                    onClick={clearFilters}
-                                                    className="inline-flex items-center min-h-11 text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
-                                                >
+                                                <Button variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
                                                     Limpar filtros
-                                                </button>
+                                                </Button>
                                             )}
                                         </div>
                                     )}
@@ -738,12 +741,14 @@ export function Reservations() {
                     ${!selectedId ? 'hidden lg:flex' : 'flex'}
                 `}
                 >
-                    <button
+                    <Button
+                        variant="ghost"
+                        className="lg:hidden absolute top-3 left-4 z-20"
                         onClick={() => setSelectedRes(null)}
-                        className="lg:hidden absolute top-3 left-4 min-h-11 px-2 cursor-pointer text-brand font-bold flex items-center gap-1 z-20"
+                        leftIcon={<ChevronLeft aria-hidden="true" />}
                     >
-                        &lsaquo; Voltar
-                    </button>
+                        Voltar
+                    </Button>
 
                     <div className="flex-1 min-h-0 overflow-y-auto p-6 md:p-8 2xl:p-12 custom-scrollbar bg-background">
                         {selectedRes ? (
@@ -760,48 +765,58 @@ export function Reservations() {
                                     <div className="flex items-center gap-3 shrink-0 mt-2 md:mt-0 flex-wrap">
                                         {selectedRes.status === 'pending' && (
                                             <>
-                                                <button
+                                                <Button
+                                                    variant="secondary"
+                                                    size="lg"
                                                     onClick={() => openReasonPrompt(selectedRes, 'denied')}
                                                     disabled={actioningId === selectedRes.id}
-                                                    className="flex items-center gap-2 px-5 py-2.5 cursor-pointer bg-background border border-destructive/40 text-destructive text-sm font-bold rounded-xl hover:bg-destructive/10 transition-colors disabled:opacity-50 shadow-sm"
+                                                    leftIcon={<X aria-hidden="true" />}
                                                 >
-                                                    <X size={16} strokeWidth={2.5} /> Recusar
-                                                </button>
-                                                <button
+                                                    Recusar
+                                                </Button>
+                                                <Button
+                                                    variant="success"
+                                                    size="lg"
                                                     onClick={() => handleAction(selectedRes, 'confirmed')}
                                                     disabled={actioningId === selectedRes.id}
-                                                    className="flex items-center gap-2 px-6 py-2.5 cursor-pointer bg-success text-white text-sm font-bold rounded-xl hover:bg-success/90 transition-colors shadow-sm disabled:opacity-50"
+                                                    leftIcon={<Check aria-hidden="true" />}
                                                 >
-                                                    <Check size={16} strokeWidth={2.5} /> Aprovar
-                                                </button>
+                                                    Aprovar
+                                                </Button>
                                             </>
                                         )}
                                         {selectedRes.status === 'confirmed' && (
                                             <>
-                                                <button
+                                                <Button
+                                                    variant="secondary"
+                                                    size="lg"
                                                     onClick={() => openReasonPrompt(selectedRes, 'canceled')}
                                                     disabled={actioningId === selectedRes.id}
-                                                    className="flex items-center gap-2 px-5 py-2.5 cursor-pointer bg-background border border-destructive/40 text-destructive text-sm font-bold rounded-xl hover:bg-destructive/10 transition-colors disabled:opacity-50 shadow-sm"
+                                                    leftIcon={<X aria-hidden="true" />}
                                                 >
-                                                    <X size={16} strokeWidth={2.5} /> Cancelar
-                                                </button>
-                                                <button
+                                                    Cancelar reserva
+                                                </Button>
+                                                <Button
+                                                    variant="success"
+                                                    size="lg"
                                                     onClick={() => handleAction(selectedRes, 'completed')}
                                                     disabled={actioningId === selectedRes.id}
-                                                    className="flex items-center gap-2 px-6 py-2.5 cursor-pointer bg-success text-white text-sm font-bold rounded-xl hover:bg-success/90 transition-colors shadow-sm disabled:opacity-50"
+                                                    leftIcon={<Check aria-hidden="true" />}
                                                 >
-                                                    <Check size={16} strokeWidth={2.5} /> Marcar como concluída
-                                                </button>
+                                                    Marcar como concluída
+                                                </Button>
                                             </>
                                         )}
                                         {selectedRes.status === 'blocked' && (
-                                            <button
+                                            <Button
+                                                variant="secondary"
+                                                size="lg"
                                                 onClick={() => openReasonPrompt(selectedRes, 'canceled')}
                                                 disabled={actioningId === selectedRes.id}
-                                                className="flex items-center gap-2 px-5 py-2.5 cursor-pointer bg-background border border-border text-foreground text-sm font-bold rounded-xl hover:bg-accent transition-colors disabled:opacity-50 shadow-sm"
+                                                leftIcon={<X aria-hidden="true" />}
                                             >
-                                                <X size={16} strokeWidth={2.5} /> Remover bloqueio
-                                            </button>
+                                                Remover bloqueio
+                                            </Button>
                                         )}
                                     </div>
                                 </div>
@@ -1142,21 +1157,17 @@ export function Reservations() {
                             </div>
                             {actionError && <p className="text-xs text-destructive">{actionError}</p>}
                             <div className="flex items-center gap-3 justify-end pt-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setReasonPrompt(null)}
-                                    disabled={isActioningPrompt}
-                                    className="px-4 py-2 border border-border text-sm font-medium text-foreground rounded-lg hover:bg-accent transition-colors disabled:opacity-50 cursor-pointer"
-                                >
+                                <Button variant="secondary" onClick={() => setReasonPrompt(null)} disabled={isActioningPrompt}>
                                     Voltar
-                                </button>
-                                <button
+                                </Button>
+                                <Button
                                     type="submit"
-                                    disabled={isActioningPrompt || (reasonRequired && !reasonText.trim())}
-                                    className="px-4 py-2 text-sm font-semibold rounded-lg transition-opacity disabled:opacity-50 disabled:cursor-not-allowed text-white bg-destructive hover:opacity-90 cursor-pointer"
+                                    variant="danger"
+                                    disabled={reasonRequired && !reasonText.trim()}
+                                    loading={isActioningPrompt}
                                 >
                                     {isActioningPrompt ? 'Aguarde...' : promptConfirmLabel}
-                                </button>
+                                </Button>
                             </div>
                         </form>
                     </div>

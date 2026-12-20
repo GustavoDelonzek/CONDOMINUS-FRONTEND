@@ -18,6 +18,8 @@ import { Pagination } from '../../components/ui/Pagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { WhatsAppPreview } from '../../components/ui/WhatsAppPreview';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 
 // Loaded on open: it brings react-hook-form and zod, kept out of the main bundle.
 const AnnouncementFormDrawer = lazyModal(() =>
@@ -102,9 +104,6 @@ export function Announcements() {
         setRefreshToken((t) => t + 1);
     }
 
-    const headerButton =
-        'flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium border border-border rounded-lg bg-card hover:bg-accent transition-colors text-foreground shadow-sm cursor-pointer';
-
     return (
         <div className="flex flex-col gap-4 md:gap-6 h-full p-4 md:p-6 bg-background overflow-y-auto custom-scrollbar">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -115,24 +114,19 @@ export function Announcements() {
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button onClick={refresh} className={headerButton}>
-                        <RefreshCw size={16} /> Atualizar
-                    </button>
-                    <button
-                        onClick={() => setFormOpen(true)}
-                        className="bg-brand text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
-                    >
-                        <Plus size={18} /> Novo comunicado
-                    </button>
+                    <Button variant="secondary" onClick={refresh} leftIcon={<RefreshCw aria-hidden="true" />}>
+                        Atualizar
+                    </Button>
+                    <Button onClick={() => setFormOpen(true)} leftIcon={<Plus aria-hidden="true" />}>
+                        Novo comunicado
+                    </Button>
                 </div>
             </div>
 
             {notice && (
                 <div role="status" className="flex items-start gap-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm rounded-lg px-4 py-3">
                     <p className="flex-1">{notice}</p>
-                    <button onClick={() => setNotice(null)} title="Fechar aviso" aria-label="Fechar aviso" className="inline-flex items-center justify-center min-w-11 min-h-11 shrink-0 cursor-pointer">
-                        <X size={16} />
-                    </button>
+                    <IconButton onClick={() => setNotice(null)} title="Fechar aviso" aria-label="Fechar aviso" icon={<X />} />
                 </div>
             )}
 
@@ -311,25 +305,14 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                         )}
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                        <button
-                            type="button"
+                        <IconButton
                             onClick={refresh}
+                            loading={isFetching}
                             title="Atualizar"
                             aria-label="Atualizar"
-                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                        >
-                            <RefreshCw size={16} className={isFetching ? 'animate-spin' : ''} />
-                        </button>
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            autoFocus
-                            title="Fechar"
-                            aria-label="Fechar"
-                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                        >
-                            <X size={18} />
-                        </button>
+                            icon={<RefreshCw />}
+                        />
+                        <IconButton onClick={onClose} autoFocus title="Fechar" aria-label="Fechar" icon={<X />} />
                     </div>
                 </div>
 

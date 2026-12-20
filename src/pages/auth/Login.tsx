@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
 import { StepIndicator } from '../../components/ui/StepIndicator';
+import { Button } from '@/components/ui/Button';
 
 export function Login() {
   const { login, sessionExpired } = useAuth();
@@ -106,13 +107,9 @@ export function Login() {
 
             {error && <p className="text-xs text-destructive -mt-2">{error}</p>}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-brand text-white font-bold text-sm py-2.5 rounded-lg hover:bg-brand/90 transition-colors disabled:opacity-60 disabled:cursor-not-allowed shadow-sm"
-            >
+            <Button type="submit" size="lg" className="w-full" loading={loading}>
               {loading ? 'Entrando...' : 'Entrar'}
-            </button>
+            </Button>
           </form>
         </div>
 

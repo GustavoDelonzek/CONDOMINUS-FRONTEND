@@ -10,6 +10,7 @@ import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import type { BackendMessageLog, WhatsAppInstanceStatusResponse } from '../../services/whatsappService';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { WhatsAppText } from '../../components/ui/WhatsAppPreview';
+import { Button } from '@/components/ui/Button';
 
 /**
  * What the screen shows (FRONT #22). "open" only when the provider confirmed
@@ -361,14 +362,15 @@ function WhatsAppPage() {
                                         <p className="text-sm text-muted-foreground mb-4">
                                             Não foi possível verificar a conexão agora.
                                         </p>
-                                        <button
+                                        <Button
+                                            size="lg"
+                                            className="w-full"
                                             onClick={handleCheckAgain}
-                                            disabled={isChecking}
-                                            className="w-full flex items-center justify-center gap-2 px-5 py-2.5 bg-brand text-white text-sm font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer shadow-sm"
+                                            loading={isChecking}
+                                            leftIcon={<RefreshCw aria-hidden="true" />}
                                         >
-                                            <RefreshCw size={16} strokeWidth={2.5} />
                                             {isChecking ? 'Verificando...' : 'Tentar novamente'}
-                                        </button>
+                                        </Button>
                                     </div>
                                 ) : (
                                     <div className="flex flex-col items-center text-center">
@@ -413,34 +415,39 @@ function WhatsAppPage() {
                                                     Aguardando pareamento... o código se renova sozinho a cada 20s, não
                                                     precisa recarregar a página.
                                                 </p>
-                                                <button
+                                                <Button
+                                                    variant="link"
+                                                    className="mt-4"
                                                     onClick={handleConnect}
-                                                    disabled={isConnecting}
-                                                    className="mt-4 text-xs font-semibold text-brand hover:opacity-80 transition-opacity cursor-pointer disabled:opacity-50"
+                                                    loading={isConnecting}
                                                 >
                                                     Gerar novo código
-                                                </button>
+                                                </Button>
                                             </div>
                                         ) : view === 'unconfirmed' ? (
-                                            <button
+                                            <Button
+                                                size="lg"
+                                                className="w-full"
                                                 onClick={handleCheckAgain}
-                                                disabled={isChecking}
-                                                className="w-full flex items-center justify-center gap-2 px-5 py-2.5 bg-brand text-white text-sm font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer shadow-sm"
+                                                loading={isChecking}
+                                                leftIcon={<RefreshCw aria-hidden="true" />}
                                             >
-                                                <RefreshCw size={16} strokeWidth={2.5} />
                                                 {isChecking ? 'Verificando...' : 'Verificar novamente'}
-                                            </button>
+                                            </Button>
                                         ) : (
-                                            <button
+                                            <Button
+                                                size="lg"
+                                                className="w-full"
                                                 onClick={handleConnect}
-                                                disabled={isConnecting}
-                                                className="w-full flex items-center justify-center gap-2 px-5 py-2.5 bg-brand text-white text-sm font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer shadow-sm"
+                                                loading={isConnecting}
+                                                leftIcon={
+                                                    view === 'open' ? (
+                                                        <RefreshCw aria-hidden="true" />
+                                                    ) : (
+                                                        <Smartphone aria-hidden="true" />
+                                                    )
+                                                }
                                             >
-                                                {view === 'open' ? (
-                                                    <RefreshCw size={16} strokeWidth={2.5} />
-                                                ) : (
-                                                    <Smartphone size={16} strokeWidth={2.5} />
-                                                )}
                                                 {isConnecting
                                                     ? 'Conectando...'
                                                     : view === 'open'
@@ -448,7 +455,7 @@ function WhatsAppPage() {
                                                       : view === 'connecting'
                                                         ? 'Mostrar QR Code'
                                                         : 'Conectar'}
-                                            </button>
+                                            </Button>
                                         )}
                                     </div>
                                 )}

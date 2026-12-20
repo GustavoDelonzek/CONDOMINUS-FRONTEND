@@ -12,6 +12,8 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { naturalCompare } from '../../lib/sort';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 
 const PAGE_SIZE = 20;
 /** Names shown in a unit's row before "+N". */
@@ -254,13 +256,14 @@ export function Units() {
                     placeholder="Andar (ex.: 1)"
                     className={`flex-1 min-w-[140px] ${inputClass}`}
                 />
-                <button
+                <Button
                     type="submit"
-                    disabled={creating || !newBlockId || !newNumber.trim() || !newFloor.trim()}
-                    className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-brand rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                    disabled={!newBlockId || !newNumber.trim() || !newFloor.trim()}
+                    loading={creating}
+                    leftIcon={<Plus aria-hidden="true" />}
                 >
-                    <Plus size={16} /> {creating ? 'Criando...' : 'Adicionar Unidade'}
-                </button>
+                    {creating ? 'Criando...' : 'Adicionar unidade'}
+                </Button>
             </form>
             {createError && <p className="text-xs text-destructive -mt-4">{createError}</p>}
             {blocks.length === 0 && (
@@ -346,24 +349,22 @@ export function Units() {
                                                 {blockName(unit.block_id)}
                                             </span>
                                             {editError && <p className="text-xs text-destructive shrink-0">{editError}</p>}
-                                            <button
+                                            <IconButton
+                                                variant="success"
                                                 onClick={() => handleSaveEdit(unit)}
-                                                disabled={saving || !editNumber.trim() || !editFloor.trim()}
+                                                disabled={!editNumber.trim() || !editFloor.trim()}
+                                                loading={saving}
                                                 title="Salvar"
                                                 aria-label="Salvar"
-                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-success hover:opacity-80 transition-opacity disabled:opacity-50 shrink-0"
-                                            >
-                                                <Check size={18} />
-                                            </button>
-                                            <button
+                                                icon={<Check className="size-5" />}
+                                            />
+                                            <IconButton
                                                 onClick={cancelEdit}
                                                 disabled={saving}
                                                 title="Cancelar"
                                                 aria-label="Cancelar"
-                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                                            >
-                                                <X size={18} />
-                                            </button>
+                                                icon={<X className="size-5" />}
+                                            />
                                         </>
                                     ) : (
                                         <>
@@ -378,22 +379,19 @@ export function Units() {
                                                         ` · ${residentsLabel(residentsByUnit.get(unit.id) ?? [])}`}
                                                 </p>
                                             </div>
-                                            <button
+                                            <IconButton
                                                 onClick={() => startEdit(unit)}
                                                 title="Editar"
                                                 aria-label="Editar"
-                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                                            >
-                                                <Pencil size={16} />
-                                            </button>
-                                            <button
+                                                icon={<Pencil />}
+                                            />
+                                            <IconButton
+                                                variant="danger"
                                                 onClick={() => setDeleteTarget(unit)}
                                                 title="Excluir"
                                                 aria-label="Excluir"
-                                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-destructive transition-colors shrink-0"
-                                            >
-                                                <Trash2 size={16} />
-                                            </button>
+                                                icon={<Trash2 />}
+                                            />
                                         </>
                                     )}
                                 </div>
@@ -409,20 +407,20 @@ export function Units() {
                         {sorted.length.toLocaleString()} resultados
                     </p>
                     <div className="flex items-center gap-2">
-                        <button
+                        <Button
+                            variant="secondary"
                             onClick={() => setPage(Math.max(1, currentPage - 1))}
                             disabled={currentPage <= 1}
-                            className="min-h-11 px-4 py-1.5 text-sm border border-border rounded-lg text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                         >
                             Anterior
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                            variant="secondary"
                             onClick={() => setPage(Math.min(lastPage, currentPage + 1))}
                             disabled={currentPage >= lastPage}
-                            className="min-h-11 px-4 py-1.5 text-sm bg-brand text-white rounded-lg hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
                         >
                             Próxima
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </div>

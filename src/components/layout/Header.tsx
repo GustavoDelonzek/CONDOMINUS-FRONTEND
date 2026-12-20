@@ -2,6 +2,7 @@ import { LogOut } from 'lucide-react';
 import { CondoSwitcher } from './CondoSwitcher';
 import { useAuth } from '../../contexts/AuthContext';
 import { ROLE_LABELS } from '../../lib/roles';
+import { IconButton } from '@/components/ui/IconButton';
 
 interface HeaderProps {
     title: string;
@@ -37,14 +38,13 @@ export function Header({ title, titleIsHeading = true, onLogout }: HeaderProps) 
                     </>
                 )}
                 {onLogout && (
-                    <button
+                    <IconButton
+                        variant="danger"
                         onClick={onLogout}
                         title="Sair"
                         aria-label="Sair"
-                        className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
-                    >
-                        <LogOut size={18} />
-                    </button>
+                        icon={<LogOut />}
+                    />
                 )}
             </div>
         </header>

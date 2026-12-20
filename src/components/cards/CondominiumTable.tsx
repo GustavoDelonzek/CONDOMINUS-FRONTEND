@@ -1,8 +1,10 @@
-import { Eye } from 'lucide-react';
+import { Eye, Plus } from 'lucide-react';
 import type { BackendCondominium } from '../../services/condominiumService';
 import { InitialsAvatar } from '../ui/InitialsAvatar';
 import { initialsFor, colorFor } from '../../lib/avatar';
 import { formatDate } from '../../lib/format';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 
 interface CondominiumTableProps {
     data: BackendCondominium[];
@@ -49,12 +51,9 @@ export function CondominiumTable({
                         className="px-3 py-1.5 text-sm bg-input-background border border-border rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/60 transition-colors"
                     />
                     {canCreate && (
-                        <button
-                            onClick={onAddCondominium}
-                            className="flex items-center gap-2 min-h-11 px-4 py-1.5 text-sm font-semibold text-white bg-brand rounded-lg hover:opacity-90 transition-opacity whitespace-nowrap"
-                        >
-                            + Novo Condomínio
-                        </button>
+                        <Button onClick={onAddCondominium} leftIcon={<Plus aria-hidden="true" />}>
+                            Novo condomínio
+                        </Button>
                     )}
                 </div>
             </div>
@@ -83,14 +82,12 @@ export function CondominiumTable({
                         <p className="hidden md:block text-sm text-muted-foreground truncate">{condo.address_full}</p>
                         <p className="hidden md:block text-sm text-muted-foreground">{formatDate(condo.created_at)}</p>
                         <div className="flex items-center gap-3">
-                            <button
-                                className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                            <IconButton
                                 title="Ver detalhe"
                                 aria-label="Ver detalhe"
                                 onClick={() => onView(condo.id)}
-                            >
-                                <Eye size={16} />
-                            </button>
+                                icon={<Eye />}
+                            />
                         </div>
                     </div>
                 ))}
@@ -109,20 +106,12 @@ export function CondominiumTable({
                     {total.toLocaleString()} resultados
                 </p>
                 <div className="flex items-center gap-2">
-                    <button
-                        onClick={onPrev}
-                        disabled={currentPage <= 1}
-                        className="min-h-11 px-4 py-1.5 text-sm border border-border rounded-lg text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                    >
+                    <Button variant="secondary" onClick={onPrev} disabled={currentPage <= 1}>
                         Anterior
-                    </button>
-                    <button
-                        onClick={onNext}
-                        disabled={currentPage >= lastPage}
-                        className="min-h-11 px-4 py-1.5 text-sm bg-brand text-white rounded-lg hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
-                    >
+                    </Button>
+                    <Button variant="secondary" onClick={onNext} disabled={currentPage >= lastPage}>
                         Próxima
-                    </button>
+                    </Button>
                 </div>
             </div>
         </div>

@@ -4,6 +4,7 @@ import { ApiError } from '../../services/apiClient';
 import * as occurrenceService from '../../services/occurrenceService';
 import type { OccurrenceMedia } from '../../services/occurrenceService';
 import { formatDateTime } from '../../lib/format';
+import { Button } from '@/components/ui/Button';
 
 interface OccurrenceMediaGalleryProps {
     condominiumId: string;
@@ -127,16 +128,16 @@ function MediaThumb({
                 <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <AlertTriangle size={14} /> {state.message}
                 </span>
-                <button
-                    type="button"
+                <Button
+                    variant="link"
                     onClick={() => {
                         setState({ status: 'loading' });
                         setAttempt((n) => n + 1);
                     }}
-                    className="flex items-center gap-1 text-xs font-semibold text-brand hover:underline cursor-pointer"
+                    leftIcon={<RefreshCw aria-hidden="true" />}
                 >
-                    <RefreshCw size={12} /> Tentar de novo
-                </button>
+                    Tentar de novo
+                </Button>
             </div>
         );
     }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent }
 import { Home, Users, Wrench, Calendar, Layers, MapPin, DoorOpen, MessageCircle, BarChart3, Megaphone, MoreHorizontal, X } from 'lucide-react';
 import { usePendingCounts, type PendingCounts } from '../../contexts/DashboardSummaryContext';
 import { UNANSWERED_INBOX_QUERY } from '../../lib/inboxLinks';
+import { IconButton } from '@/components/ui/IconButton';
 
 interface SyndicSidebarProps {
   activeItem: string;
@@ -117,14 +118,7 @@ function MoreSheet({ activeItem, onNavigate, onClose }: MoreSheetProps) {
           <h2 id="more-sheet-title" className="text-base font-bold text-foreground">
             Mais opções
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar"
-            className="w-11 h-11 -mr-2 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-accent cursor-pointer"
-          >
-            <X size={20} />
-          </button>
+          <IconButton onClick={onClose} aria-label="Fechar" className="-mr-2" icon={<X className="size-5" />} />
         </div>
         <ul className="px-2">
           {moreItems.map((item) => {

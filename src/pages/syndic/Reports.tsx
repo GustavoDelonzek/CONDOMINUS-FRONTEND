@@ -9,6 +9,7 @@ import { getOccurrenceReport, REPORT_MAX_DAYS, type OccurrenceReport, type Repor
 import { CATEGORY_LABELS, type OccurrenceCategory, type OccurrenceStatus } from '../../services/occurrenceService';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Button } from '@/components/ui/Button';
 
 const STATUS_LABELS: Record<OccurrenceStatus, string> = {
     open: 'Aberta',
@@ -351,15 +352,15 @@ export function Reports() {
                         </p>
                     )}
                 </div>
-                <button
-                    type="button"
+                <Button
+                    variant="secondary"
+                    className="print:hidden self-start"
                     onClick={() => window.print()}
                     disabled={!report || isLoading || loadError !== null}
-                    className="print:hidden self-start min-h-11 px-4 rounded-lg border border-border bg-card text-sm font-semibold text-foreground flex items-center gap-2 hover:bg-accent cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    leftIcon={<Printer aria-hidden="true" />}
                 >
-                    <Printer size={16} aria-hidden="true" />
                     Imprimir
-                </button>
+                </Button>
             </div>
 
             <div className="print:hidden flex flex-col gap-3">
@@ -401,12 +402,7 @@ export function Reports() {
                                 className={inputClass}
                             />
                         </label>
-                        <button
-                            type="submit"
-                            className="min-h-11 px-4 rounded-lg bg-brand text-white text-sm font-semibold cursor-pointer hover:opacity-90"
-                        >
-                            Aplicar
-                        </button>
+                        <Button type="submit">Aplicar</Button>
                         {customError && (
                             <p role="alert" className="w-full text-sm text-destructive">
                                 {customError}

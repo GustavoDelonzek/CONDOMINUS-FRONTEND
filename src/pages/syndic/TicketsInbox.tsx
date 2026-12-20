@@ -16,6 +16,7 @@ import {
     AlertTriangle,
     Eye,
     EyeOff,
+    ChevronLeft,
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
@@ -46,6 +47,8 @@ import { Pagination } from '../../components/ui/Pagination';
 import { OccurrenceMediaGallery } from '../../components/ui/OccurrenceMediaGallery';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 
 const PER_PAGE = 20;
 
@@ -292,16 +295,16 @@ function RequesterPhone({
                 <div className="flex items-center gap-1 flex-wrap">
                     <p className="font-medium text-foreground">{shown ?? masked}</p>
                     {canReveal && (
-                        <button
-                            type="button"
+                        <Button
+                            variant="ghost"
+                            size="sm"
                             onClick={shown ? onHide : onReveal}
-                            disabled={reveal?.state === 'loading'}
+                            loading={reveal?.state === 'loading'}
                             aria-label={shown ? 'Ocultar telefone' : 'Mostrar telefone completo'}
-                            className="inline-flex items-center gap-1 min-h-11 px-2 text-xs font-bold text-brand hover:opacity-80 transition-opacity disabled:opacity-50 cursor-pointer"
+                            leftIcon={shown ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
                         >
-                            {shown ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
                             {reveal?.state === 'loading' ? 'Carregando...' : shown ? 'Ocultar' : 'Mostrar'}
-                        </button>
+                        </Button>
                     )}
                 </div>
                 {reveal?.state === 'missing' && (
@@ -724,29 +727,32 @@ export function TicketsInbox() {
                     <div className="flex items-center justify-between mb-6">
                         <h1 className="text-h1 text-foreground">Ocorrências</h1>
                         <div className="relative" ref={filterRef}>
-                            <button
+                            <IconButton
+                                className="relative"
                                 onClick={() => setFilterPanelOpen((v) => !v)}
                                 title="Filtrar"
                                 aria-label="Filtrar"
-                                className="inline-flex items-center justify-center min-w-11 min-h-11 relative text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                            >
-                                <Filter size={18} />
-                                {hasExtraFilters && (
-                                    <span aria-hidden="true" className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-brand" />
-                                )}
-                            </button>
+                                aria-expanded={filterPanelOpen}
+                                icon={
+                                    <>
+                                        <Filter className="size-5" strokeWidth={1.75} />
+                                        {hasExtraFilters && (
+                                            <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" />
+                                        )}
+                                    </>
+                                }
+                            />
 
                             {filterPanelOpen && (
                                 <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-lg p-4 z-30 flex flex-col gap-4">
                                     <div className="flex items-center justify-between">
                                         <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Filtros</p>
-                                        <button
+                                        <IconButton
+                                            className="-m-3"
                                             onClick={() => setFilterPanelOpen(false)}
-                                            aria-label="Fechar"
-                                            className="inline-flex items-center justify-center min-w-11 min-h-11 -m-3 text-muted-foreground hover:text-foreground cursor-pointer"
-                                        >
-                                            <X size={14} />
-                                        </button>
+                                            aria-label="Fechar filtros"
+                                            icon={<X />}
+                                        />
                                     </div>
 
                                     {activeTab === 'all' && (
@@ -835,12 +841,9 @@ export function TicketsInbox() {
                                     </div>
 
                                     {hasExtraFilters && (
-                                        <button
-                                            onClick={clearFilters}
-                                            className="inline-flex items-center min-h-11 text-xs font-semibold text-brand hover:opacity-80 transition-opacity self-start cursor-pointer"
-                                        >
+                                        <Button variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
                                             Limpar filtros
-                                        </button>
+                                        </Button>
                                     )}
                                 </div>
                             )}
@@ -975,12 +978,14 @@ export function TicketsInbox() {
         ${!selectedId ? 'hidden lg:flex' : 'flex'}
       `}
             >
-                <button
+                <Button
+                    variant="ghost"
+                    className="lg:hidden absolute top-3 left-4 z-20"
                     onClick={() => setSelected(null)}
-                    className="lg:hidden absolute top-3 left-4 min-h-11 px-2 text-brand font-bold flex items-center gap-1 z-20 cursor-pointer"
+                    leftIcon={<ChevronLeft aria-hidden="true" />}
                 >
-                    &lsaquo; Voltar
-                </button>
+                    Voltar
+                </Button>
 
                 <div className="flex-1 overflow-y-auto p-6 md:p-8 2xl:p-12 mt-10 lg:mt-0 custom-scrollbar">
                     <div className="w-full">
@@ -1005,7 +1010,8 @@ export function TicketsInbox() {
                                         </span>
                                     </div>
 
-                                    <button
+                                    <Button
+                                        size="lg"
                                         onClick={openStatusDrawer}
                                         disabled={selected.allowed_transitions.length === 0}
                                         title={
@@ -1013,10 +1019,10 @@ export function TicketsInbox() {
                                                 ? 'Ocorrência encerrada — não pode mais ser alterada'
                                                 : undefined
                                         }
-                                        className="flex items-center gap-2 px-5 py-2.5 shrink-0 bg-brand text-white text-sm font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm"
+                                        leftIcon={<MessageSquare aria-hidden="true" />}
                                     >
-                                        <MessageSquare size={16} strokeWidth={2.5} /> Atualizar status
-                                    </button>
+                                        Atualizar status
+                                    </Button>
                                 </div>
 
                                 {/* Notebooks (lg to 2xl): the requester column is hidden, so its data sits under the title. */}
@@ -1151,18 +1157,18 @@ export function TicketsInbox() {
                                                 <Lock size={12} /> O morador não vê notas internas.
                                             </p>
                                         )}
-                                        <button
+                                        <Button
                                             onClick={handleSend}
-                                            disabled={isSending || !canSend}
-                                            className="flex items-center justify-center gap-2 px-5 py-2 bg-brand text-white text-sm font-bold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                            disabled={!canSend}
+                                            loading={isSending}
+                                            leftIcon={<Send aria-hidden="true" />}
                                         >
-                                            <Send size={14} />
                                             {isSending
                                                 ? 'Enviando...'
                                                 : effectiveMode === 'internal_note'
                                                   ? 'Salvar nota'
                                                   : 'Enviar resposta'}
-                                        </button>
+                                        </Button>
                                     </div>
 
                                     {sendError && <p className="text-xs text-destructive mt-2">{sendError}</p>}
@@ -1209,14 +1215,12 @@ export function TicketsInbox() {
                                         <h3 className="text-overline text-muted-foreground">
                                             Histórico
                                         </h3>
-                                        <button
+                                        <IconButton
                                             onClick={() => setEventsToken((t) => t + 1)}
                                             title="Atualizar histórico"
                                             aria-label="Atualizar histórico"
-                                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                                        >
-                                            <RefreshCw size={14} />
-                                        </button>
+                                            icon={<RefreshCw />}
+                                        />
                                     </div>
 
                                     {timelineError ? (
@@ -1339,13 +1343,12 @@ export function TicketsInbox() {
                             </p>
                         )}
                     </div>
-                    <button
+                    <IconButton
+                        className="-m-2"
                         onClick={() => setStatusDrawerOpen(false)}
                         aria-label="Fechar"
-                        className="inline-flex items-center justify-center min-w-11 min-h-11 -m-2.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                    >
-                        <X size={18} />
-                    </button>
+                        icon={<X />}
+                    />
                 </div>
 
                 <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
@@ -1467,20 +1470,12 @@ export function TicketsInbox() {
                 </div>
 
                 <div className="px-6 py-4 border-t border-border flex items-center gap-3">
-                    <button
-                        onClick={handleSaveStatus}
-                        disabled={isSaving}
-                        className="flex-1 py-2.5 bg-brand text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                    >
-                        {isSaving ? 'Salvando...' : 'Salvar Alterações'}
-                    </button>
-                    <button
-                        onClick={() => setStatusDrawerOpen(false)}
-                        disabled={isSaving}
-                        className="px-5 py-2.5 border border-border text-sm font-medium text-foreground rounded-lg hover:bg-accent transition-colors disabled:opacity-50 cursor-pointer"
-                    >
+                    <Button size="lg" className="flex-1" onClick={handleSaveStatus} loading={isSaving}>
+                        {isSaving ? 'Salvando...' : 'Salvar alterações'}
+                    </Button>
+                    <Button variant="secondary" size="lg" onClick={() => setStatusDrawerOpen(false)} disabled={isSaving}>
                         Cancelar
-                    </button>
+                    </Button>
                 </div>
             </aside>
         </div>
