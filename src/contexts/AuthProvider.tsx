@@ -17,14 +17,19 @@ function mapUser(raw: BackendUser): AuthUser {
   return { id: raw.id, name: raw.full_name, email: raw.email, initials, isSuperAdmin: raw.is_super_admin };
 }
 
-function mapMemberships(raw: BackendMembership[]): Membership[] {
-  return raw.map((m) => ({
+function mapMembership(m: BackendMembership): Membership {
+  return {
     id: m.id,
     role: m.role as UserRole,
     condominiumId: m.condominium.id,
     condominiumName: m.condominium.name,
     unit: m.unit,
-  }));
+    notifyNewOccurrences: m.notify_new_occurrences,
+  };
+}
+
+function mapMemberships(raw: BackendMembership[]): Membership[] {
+  return raw.map(mapMembership);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -126,9 +131,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionExpired(false);
   }
 
+  function replaceMembership(raw: BackendMembership) {
+    const updated = mapMembership(raw);
+    setMemberships((current) => current.map((m) => (m.id === updated.id ? updated : m)));
+  }
+
   return (
     <AuthContext.Provider
-      value={{ user, memberships, isAuthenticated: !!user, isLoading, sessionExpired, login, logout }}
+      value={{ user, memberships, isAuthenticated: !!user, isLoading, sessionExpired, login, logout, replaceMembership }}
     >
       {children}
     </AuthContext.Provider>
