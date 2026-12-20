@@ -1,0 +1,539 @@
+# Condominus: Design System
+
+> Versão 2, 2026-12-20. Substitui a versão de 2026-07-24 (ver §13, Histórico).
+>
+> **Este documento é normativo.** Toda tela, componente ou ajuste visual novo segue as
+> regras daqui. As regras obrigatórias estão resumidas no §1 e repetidas no `CLAUDE.md` da raiz.
+> Quando o código atual diverge do documento, **vale o documento**: a divergência é dívida e
+> está mapeada no plano de padronização (§11).
+>
+> Os valores seguem normas e convenções consolidadas: WCAG 2.2 nível AA, grade de 4/8 px
+> (Material Design, Atlassian), Apple Human Interface Guidelines, breakpoints padrão do
+> Tailwind CSS e componentes do shadcn/ui (Radix). O §12 diz de onde vem cada valor: norma,
+> convenção de mercado, medição feita no projeto ou escolha de projeto.
+
+---
+
+## 1. Regras obrigatórias
+
+Valem para todo código novo e todo código tocado. Em PR, o checklist do template confere estas
+regras.
+
+1. **Só tokens.** Cor, espaçamento, raio, sombra, tamanho de fonte e z-index vêm dos tokens
+   (§3–§7). Não use hex em `className`, valores arbitrários (`text-[11px]`, `w-[372px]`,
+   `shadow-[...]`, `z-[60]`) nem famílias cruas do Tailwind para estado (`bg-red-50`,
+   `text-amber-600`). Exceções estão listadas no §3.6.
+2. **Só componentes do catálogo.** Botão, campo, badge, card, modal, drawer, tabs, tabela e
+   cabeçalho de página vêm de `src/components/ui` (§8). Se falta um, crie-o no catálogo; não
+   resolva com `className` dentro da página.
+3. **Espaçamento na grade de 4 px**, usando só os passos permitidos (§4).
+4. **Texto: mínimo de 12 px.** Use só os estilos da escala tipográfica (§5) e os pesos 400, 500
+   e 600.
+5. **Uma página, um `h1`**, que vem do `PageHeader`. Headings sem pular nível.
+6. **Contraste AA:** 4,5:1 para texto, 3:1 para texto grande, ícones e bordas de controle.
+   Cor nunca é o único sinal: status sempre tem rótulo ou ícone.
+7. **Alvo de toque de no mínimo 44 × 44 px** em controles usados no celular. No desktop, o
+   mínimo é 32 px de altura com área clicável de 24 px ou mais (WCAG 2.5.8).
+8. **Tudo funciona por teclado:** clicável é `<button>` ou `<a>`, nunca `<div onClick>`. O foco é
+   sempre visível. Modal e drawer prendem o foco, fecham com Esc e devolvem o foco ao fechar.
+9. **Campo tem label associado** (`FormField`). Erro mostra borda e mensagem, ligadas por
+   `aria-describedby`.
+10. **Responsivo de 360 px a 1920 px.** Teste em 390, 1024, 1366 e 1920 px antes do PR. Nenhum
+    scroll horizontal na página e nenhum scroll aninhado no mesmo eixo.
+11. **Estados completos:** toda lista ou tela com dados tem carregando (skeleton), vazio
+    (`EmptyState` com ação) e erro (`ErrorState` com tentar de novo). Toda ação tem retorno
+    (toast, estado do botão ou mudança visível).
+12. **Texto em português do Brasil, em sentence case** ("Novo morador", não "Novo Morador").
+    Botão começa com verbo. Datas `dd/mm/aaaa`, hora `HH:mm`, moeda `R$ 1.234,56`.
+13. **Movimento curto e opcional:** de 150 a 250 ms, respeitando `prefers-reduced-motion`.
+
+---
+
+## 2. Princípios
+
+1. **Clareza antes de decoração.** O síndico não é usuário técnico. Cada tela responde "o que
+   precisa da minha atenção?" antes de qualquer outra coisa.
+2. **Hierarquia visível.** Uma coisa principal por tela, com peso, tamanho e cor. Se tudo tem o
+   mesmo peso, nada se destaca.
+3. **Consistência é previsibilidade.** Criar, editar, filtrar e confirmar funcionam do mesmo
+   jeito em todas as telas.
+4. **Acessível por padrão.** Os componentes do catálogo já resolvem teclado, foco e ARIA, e as
+   telas herdam isso.
+5. **Coerência com o WhatsApp.** O morador fala pelo WhatsApp, e o painel mostra as conversas
+   como conversa.
+
+---
+
+## 3. Cor
+
+### 3.1 Superfícies e texto
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--background` | `#F5F7FA` | Fundo da aplicação |
+| `--card` | `#FFFFFF` | Cards, painéis, listas, drawers. **Sempre diferente do fundo**, para dar profundidade |
+| `--muted` | `#F1F4F8` | Preenchimento sutil: cabeçalho de tabela, trilho de abas, inputs desabilitados |
+| `--accent` | `#EEF2FF` | Hover e seleção de item de lista e menu (tinta da marca) |
+| `--foreground` | `#0F172A` | Texto principal (17,8:1 sobre o card) |
+| `--muted-foreground` | `#5B677A` | Texto secundário e metadados (5,7:1 sobre o card, 5,3:1 sobre o fundo, 5,2:1 sobre `--muted`: passa AA em todas as superfícies) |
+| `--border` | `#E2E8F0` | Bordas decorativas e divisórias (não identificam controle, então não precisam de 3:1) |
+| `--input` | `#8792A2` | Borda de input, select e checkbox (3,1:1 contra o card, WCAG 1.4.11). Inputs ficam sobre card |
+| `--ring` | `var(--primary)` | Anel de foco |
+
+### 3.2 Marca
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--primary` | `#3157F2` | Ação principal, links, item ativo do menu, foco. Texto branco por cima: 5,6:1 ✅ |
+| `--primary-foreground` | `#FFFFFF` | Texto sobre `--primary` |
+| `--primary-soft` | `#EEF2FF` | Fundo de badge da marca, item ativo, destaque leve |
+
+`--brand` passa a ser apelido de `--primary`. O antigo `--primary: #030213` (herança do
+template shadcn) não tem uso e sai.
+
+### 3.3 Semânticas (status)
+
+Cada tom tem quatro papéis. **Preenchimento com texto branco usa o tom 600 ou mais escuro**: os
+tons 500 da referência original (`#10B981`, `#EF4444`, `#F59E0B`) não passam AA com texto branco
+(2,5:1, 3,8:1 e 2,1:1).
+
+| Tom | `solid` (fundo com texto branco) | `soft` (fundo de badge) | `soft-foreground` (texto da badge) | `accent` (ponto, ícone, borda) |
+|---|---|---|---|---|
+| success | `#047857` | `#ECFDF5` | `#047857` | `#10B981` |
+| warning | `#B45309` | `#FFFBEB` | `#B45309` | `#F59E0B` |
+| danger | `#DC2626` | `#FEF2F2` | `#B91C1C` | `#EF4444` |
+| info | `#2563EB` | `#EFF6FF` | `#1D4ED8` | `#3B82F6` |
+| neutral | `#475569` | `#F1F5F9` | `#334155` | `#94A3B8` |
+| brand | `#3157F2` | `#EEF2FF` | `#2742C7` | `#3157F2` |
+
+Exemplos de uso: `bg-success-soft text-success-soft-foreground`, `bg-danger text-white`, ponto
+`bg-warning-accent`. **Use o componente `Badge`** (§8) em vez de combinar à mão.
+
+### 3.4 Significado fixo
+
+- **Marca (azul):** ação, seleção, item ativo. "Selecionado" é sempre marca, nunca âmbar.
+- **Danger:** erro, destrutivo, WhatsApp desconectado, prazo estourado.
+- **Warning:** precisa de atenção, aguardando decisão, prioridade média.
+- **Success:** concluído, aprovado, conectado.
+- **Info:** informativo e neutro-positivo (em andamento).
+- **Neutral:** encerrado, inativo, categoria.
+
+O mapa enum → `{ label, tone }` fica **só** em `src/lib/status.ts`.
+
+### 3.5 Gráficos
+
+Série principal em `--primary`. Categorias em `--chart-1` a `--chart-5` (paleta validada para
+daltonismo, definida na issue de tokens). Os gráficos leem os tokens via `var(--…)`, nunca hex no
+JSX.
+
+### 3.6 Exceções permitidas
+
+- `WhatsAppPreview` imita a interface do WhatsApp (`#e5ddd5`, balões): cor decorativa isolada.
+- `BotPosterModal` (cartaz impresso): neutros fixos para impressão.
+- Cores de avatar (`lib/avatar.ts`): variedade decorativa, sem significado de estado.
+
+Toda exceção nova é registrada aqui no mesmo PR.
+
+---
+
+## 4. Espaçamento
+
+Grade de **4 px** com ritmo principal de **8 px**, como no Material Design e no Atlassian. No
+Tailwind v4, `--spacing: 0.25rem`, então `p-4` vale 16 px.
+
+**Passos permitidos:** `0`, `0.5` (2 px, só para ajuste óptico de ícone), `1` (4), `2` (8),
+`3` (12), `4` (16), `5` (20), `6` (24), `8` (32), `10` (40), `12` (48), `16` (64).
+Fora da escala: `1.5`, `2.5`, `3.5`, `7`, `9`, `11`. A altura de controles vem do componente
+(§6), não de padding.
+
+| Relação | Espaço | Exemplo |
+|---|---|---|
+| Dentro do componente (ícone ↔ texto, badge ↔ badge) | 4–8 px (`gap-1`/`gap-2`) | Ícone no botão |
+| Elementos relacionados (label ↔ campo, título ↔ descrição) | 4–8 px | `FormField` |
+| Itens de um grupo (campos de um formulário, cards de KPI) | 12–16 px (`gap-3`/`gap-4`) | Grade de KPIs |
+| Seções da página | 24–32 px (`gap-6`/`gap-8`) | Cabeçalho → conteúdo |
+| Padding de card | 16 px (`sm`) ou 24 px (`md`, padrão) | `Card padding="md"` |
+| Padding de página | 16 px até `md`, 24 px em `md+`, 32 px em `xl+` | `PageContainer` |
+| Padding de drawer e modal | 24 px (16 px no celular) | `Sheet`, `Dialog` |
+
+---
+
+## 5. Tipografia
+
+**Fonte:** Inter Variable, self-hosted (`@fontsource-variable/inter`), com fallback
+`ui-sans-serif, system-ui, sans-serif`. Números em KPIs, tabelas, horários e protocolos usam
+`tabular-nums`.
+
+**Escala.** O corpo da UI é 14 px (`text-sm`), o padrão dos componentes do shadcn/ui e do
+Tailwind UI. Painéis densos ficam entre 13 e 14 px, e 14 px é o mais seguro para um público não
+técnico. 16 px
+é para texto corrido e inputs no celular: abaixo de 16 px, o iOS dá zoom ao focar o campo.
+
+| Estilo | Tamanho / altura de linha | Peso | Utilitário | Uso |
+|---|---|---|---|---|
+| `display` | 30 / 36 px | 600 | `text-display` | Número de KPI |
+| `h1` | 24 / 32 px | 600 | `text-h1` | Título da página (`PageHeader`) |
+| `h2` | 20 / 28 px | 600 | `text-h2` | Título de painel de detalhe, de seção grande, de modal |
+| `h3` | 16 / 24 px | 600 | `text-h3` | Título de card e de grupo |
+| `body` | 16 / 24 px | 400 | `text-body` | Texto corrido, mensagens, inputs no celular |
+| `body-sm` | 14 / 20 px | 400 ou 500 | `text-body-sm` | **Padrão da UI**: listas, tabelas, labels, botões |
+| `caption` | 12 / 16 px | 400 ou 500 | `text-caption` | Metadados, ajuda, contadores. **Mínimo absoluto** |
+| `overline` | 12 / 16 px, `uppercase`, `tracking-wide` | 500 | `text-overline` | Rótulo de seção ("SOLICITANTE"). Com moderação |
+
+- **Pesos:** só 400 (regular), 500 (medium) e 600 (semibold). Sem 700 e 900.
+- **Comprimento de linha:** texto corrido entre 45 e 75 caracteres, ideal por volta de 66
+  (`max-w-prose`, que limita em 65ch).
+- **Hierarquia:** a diferença entre níveis vem de tamanho **e** cor (`foreground` vs
+  `muted-foreground`), não de caixa alta.
+- **Breadcrumb** é `<nav aria-label="Navegação estrutural">`, nunca heading.
+
+---
+
+## 6. Tamanhos
+
+### 6.1 Controles
+
+| Tamanho | Altura | Uso |
+|---|---|---|
+| `sm` | 32 px | Ações secundárias densas (tabela, toolbar) no desktop |
+| `md` | 40 px | **Padrão** no desktop |
+| `lg` | 44 px | **Padrão** no celular (abaixo de `md`) e CTA principal |
+
+Botão, input, select e search seguem a mesma tabela, para que alinhem lado a lado.
+
+### 6.2 Ícones (lucide-react)
+
+| Contexto | Tamanho | Traço |
+|---|---|---|
+| Dentro de texto `caption` ou badge | 12–14 px | 2 |
+| Botão, input, item de lista | 16 px | 2 |
+| Navegação, cabeçalho de card, ícone de KPI | 20 px | 1,75 |
+| Empty state | 32–40 px | 1,5 |
+
+Ícone sozinho é `IconButton` com `aria-label`. Ícone decorativo leva `aria-hidden`.
+
+### 6.3 Avatar
+
+24 px (inline), 32 px (lista), 40 px (cabeçalho de detalhe).
+
+### 6.4 Alvo de toque
+
+44 × 44 px (Apple HIG; WCAG 2.5.5). Quando o visual é menor (ícone de 16 px), a área clicável
+cresce com padding e o espaço entre alvos vizinhos é de pelo menos 8 px.
+
+---
+
+## 7. Forma, profundidade, camadas e movimento
+
+### 7.1 Raio (valores fixos)
+
+| Token | Valor | Uso |
+|---|---|---|
+| `rounded-sm` | 6 px | Badge, checkbox, kbd |
+| `rounded-md` | 8 px | Botão, input, select, item de menu |
+| `rounded-lg` | 12 px | Card, painel, tabela, alerta |
+| `rounded-xl` | 16 px | Modal, drawer, popover grande |
+| `rounded-full` | — | Avatar, pill, ponto de status |
+
+Fora da escala: `rounded` (sem sufixo), `rounded-2xl` e `rounded-3xl`.
+
+### 7.2 Elevação
+
+| Nível | Sombra | Uso |
+|---|---|---|
+| 0 | nenhuma (só `border`) | Itens dentro de um card, tabela |
+| 1 | `shadow-xs` + `border` | Card na página |
+| 2 | `shadow-md` | Dropdown, popover, toast |
+| 3 | `shadow-xl` | Modal, drawer |
+
+### 7.3 Camadas (z-index)
+
+| Token | Valor | Uso |
+|---|---|---|
+| `z-sticky` | 10 | Cabeçalho de tabela fixo |
+| `z-header` | 20 | Header e bottom nav |
+| `z-dropdown` | 30 | Menu fora de modal |
+| `z-overlay` | 40 | Fundo escurecido |
+| `z-modal` | 50 | Modal e drawer |
+| `z-popover` | 60 | Popover e select dentro de modal |
+| `z-toast` | 70 | Toasts |
+
+### 7.4 Movimento
+
+- Hover e pressionado: 150 ms. Entrada de modal, drawer ou toast: 200–250 ms com `ease-out`.
+  Saída: 150 ms.
+- Animar só `opacity` e `transform`.
+- Com `prefers-reduced-motion: reduce`, não há deslocamento, só fade.
+
+### 7.5 Foco
+
+Anel de 2 px em `--ring` com offset de 2 px, só com `:focus-visible` (já global em
+`index.css`). Nunca remova `outline` sem substituto.
+
+---
+
+## 8. Catálogo de componentes
+
+Ficam em `src/components/ui`. A base é **shadcn/ui** (Radix + Tailwind), copiada para dentro do
+projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (decisão D1, §10).
+
+| Componente | API principal | Substitui | Issue |
+|---|---|---|---|
+| `Button` | `variant: primary \| secondary \| ghost \| danger \| success \| link`, `size: sm \| md \| lg`, `loading` | 75 combinações de classe | #36 |
+| `IconButton` | `aria-label` obrigatório no tipo, `size`, `variant` | ~12 variações | #36 |
+| `Dialog` / `ConfirmDialog` | `title`, `description`, rodapé padrão | 13 overlays à mão | #37 |
+| `Sheet` | `side: right \| bottom`, `size: sm (400) \| md (480) \| lg (640)`, largura total no celular | drawers à mão | #37 |
+| `FormField` | `label`, `hint`, `error`, `required \| optional`, gera id e aria | 5 `Field` locais | #38 |
+| `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `SearchInput` | `invalid`, `size` | 11 `inputClass` | #38 |
+| `Badge` | `tone`, `variant: soft \| solid \| outline`, `dot` | 4 formatos | #39 |
+| `PageContainer`, `PageHeader` | `title`, `description`, `actions`, `breadcrumb` | 5 estilos de título | #40 |
+| `Card`, `StatCard` | `padding`; `label`, `value`, `delta`, `icon`, `tone` | 3 receitas | #40 |
+| `DataList` | colunas declaradas uma vez; tabela em `md+`, cards no celular | tabelas com scroll horizontal | #40 |
+| `Skeleton`, `Spinner` | — | 20 "Carregando..." | #40 |
+| `Tabs` / `SegmentedControl` | Tabs (WAI-ARIA) para trocar de conteúdo; Segmented (`aria-pressed`) para filtro | `SegmentedTabs` misto | #42 |
+| `Toast` (sonner) | `toast.success/error` | nenhum retorno hoje | a criar |
+| `EmptyState`, `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; alinhar aos tokens | — | #40 |
+
+**Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
+telas. Variante nova se adiciona no componente, não com `className` na tela.
+
+---
+
+## 9. Padrões
+
+### 9.1 Estrutura de página
+
+```
+PageContainer
+  PageHeader (h1 + descrição + ações à direita; no celular as ações quebram abaixo)
+  [Toolbar: busca + filtros + abas]
+  Conteúdo (Card / DataList / grade)
+```
+
+- Páginas de lista e dashboard ocupam a largura toda até `max-w-screen-2xl`. Formulários e
+  leitura usam `max-w-3xl`.
+- **Mestre-detalhe** (Ocorrências, Reservas):
+  - abaixo de `lg`: uma coluna, com "voltar";
+  - `lg`: lista de 320 px + detalhe;
+  - `xl`: lista de 380 px;
+  - painel lateral (solicitante e prazos) só em `2xl`; abaixo disso, entra no detalhe.
+
+### 9.2 Breakpoints (padrão do Tailwind)
+
+`sm` 640 · `md` 768 · `lg` 1024 · `xl` 1280 · `2xl` 1536.
+**Larguras de teste obrigatórias:** 390 (celular), 1024 (tablet ou notebook pequeno),
+1366 (notebook comum) e 1920 (monitor).
+
+### 9.3 Criar e editar
+
+- Botão "Novo …" ou "Adicionar …" no `PageHeader` abre um `Sheet` (`md` por padrão). Nada de
+  formulário inline no topo da lista.
+- Rodapé de `Sheet` e `Dialog`: secundário à esquerda e primário à direita; no celular, primário
+  em largura total, empilhado acima.
+- Depois de salvar: o `Sheet` fecha, aparece um toast de sucesso e o item novo fica destacado na
+  lista.
+
+### 9.4 Ações destrutivas
+
+Sempre `ConfirmDialog` com o nome do item ("Desativar Ana Ribeiro?") e botão `danger` com verbo
+explícito ("Desativar"). Nunca use "OK" ou "Sim".
+
+### 9.5 Filtros e busca
+
+Toolbar única: `SearchInput` (debounce de 300 ms) + filtros + abas de status. Contadores nas
+abas mostram skeleton enquanto carregam, nunca "(0)" provisório.
+
+### 9.6 Retorno ao usuário
+
+| Situação | Padrão |
+|---|---|
+| Ação concluída | Toast de sucesso (4 s) |
+| Erro de ação | Toast de erro com a mensagem da API e "Tentar de novo" quando fizer sentido |
+| Erro de carregamento | `ErrorState` no lugar do conteúdo |
+| Botão processando | `Button loading` (spinner + desabilitado) |
+| Alerta persistente do sistema (WhatsApp caiu) | Banner no topo, compacto no celular (uma linha + ação); **não** repetir no conteúdo |
+
+### 9.7 Listas e tabelas
+
+- Linha inteira clicável: o link fica na célula principal e a linha herda o hover.
+- Ações por linha: até 2 `IconButton` visíveis; mais que isso vai para um menu "⋯".
+- No celular: `DataList` em cards com título, metadados e ações. Nunca scroll horizontal.
+
+### 9.8 Conversas
+
+Histórico do WhatsApp e linha do tempo da ocorrência em **balões** (morador à esquerda,
+síndico/bot à direita), com o markdown do WhatsApp renderizado (`*negrito*`, `_itálico_`).
+
+---
+
+## 10. Decisões
+
+| # | Decisão | Motivo |
+|---|---|---|
+| D1 | **shadcn/ui** (Radix) como base dos primitivos | Mesma stack (React + Tailwind v4); acessibilidade (foco, teclado, ARIA) pronta e testada; o código fica dentro do repositório, sem dependência de tema fechado |
+| D2 | Corpo da UI em 14 px, mínimo de 12 px | Convenção de painéis densos; 12 px é o menor tamanho legível sem esforço |
+| D3 | H1 de 24 px (não 32 px como na v1) | 32 px é escala de marketing; em painel o título não pode competir com o conteúdo |
+| D4 | Tons 600/700 para fundo com texto branco | Os tons 500 da referência não passam AA |
+| D5 | Dark mode fora do escopo do TCC (#45) | Sem uso nem teste; manter dobra o custo de cada token |
+| D6 | Inter self-hosted | Funciona offline e na impressão; sem requisição a terceiros (LGPD) |
+
+---
+
+## 11. Plano de padronização
+
+Cada fase termina com o app funcionando. As telas são migradas uma por vez, e a tela migrada
+passa a seguir 100% deste documento.
+
+### Fase 0: Fundação (tokens e regras)
+- Este documento, `CLAUDE.md` e template de PR com o checklist do §1.
+- Tokens no `index.css` (§3–§7): superfícies (card branco sobre fundo cinza), `--primary` =
+  marca, tons semânticos, escala tipográfica, raio, z-index; remoção de tokens órfãos e de
+  `App.css`. **#41**
+- Fonte Inter. **#34**
+
+### Fase 1: Primitivos
+- Adoção do shadcn/ui (`components.json`, alias `@/components/ui`).
+- `Button` e `IconButton` **#36** → `Dialog`, `Sheet` e `ConfirmDialog` **#37** → `FormField` e
+  inputs **#38** → `Badge` e `lib/status.ts` **#39** → `Toast` (issue a criar).
+
+### Fase 2: Composição e layout
+- `PageContainer`, `PageHeader`, `Card`, `StatCard`, `DataList` e `Skeleton`. **#40**
+- Mestre-detalhe com os breakpoints do §9.1. **#35**
+- `AppShell` único para síndico e admin, incluindo o admin no celular. **#44**
+
+### Fase 3: Migração das telas
+Uma PR por tela, nesta ordem (do mais usado para o menos usado): Dashboard → Ocorrências →
+Reservas → Moradores → Unidades e Blocos → Áreas Comuns → Comunicados → WhatsApp → Relatório →
+Login e seleção de condomínio → Admin.
+Em cada uma: componentes do catálogo, padrões do §9, acessibilidade (**#42**) e ajustes da
+**#43**.
+
+### Fase 4: Garantia
+- **Lint de design** (issue a criar): regra ESLint que acusa valores arbitrários (`text-[…]`,
+  `w-[…px]`, `z-[…]`, hex em `className`) e famílias cruas para estado. Começa como `warn` e
+  passa a `error` quando a Fase 3 terminar.
+- **Página de catálogo** `/dev/design-system`, só em desenvolvimento (issue a criar): todos os
+  componentes e estados lado a lado. Serve de documentação viva e de material para o TCC.
+- **Checagem de acessibilidade com axe** nas páginas do síndico, com o resultado antes e depois
+  registrado.
+
+### Fase 5: Polimento visual (com as referências pesquisadas)
+- KPIs com variação contra o período anterior e sparkline (referência: Stripe).
+- Ocorrências como conversa, com indicador de prazo de resposta (referências: Front, Intercom).
+- Visão de calendário semanal das reservas por área (referência: Cal.com).
+- Empty states com ilustração leve e ação.
+
+### Medida de sucesso
+- Lint de design sem avisos.
+- 0 erros sérios no axe.
+- As 4 larguras de teste sem quebra em todas as telas.
+- Contagem de variações (botões, badges, estilos de título) igual ao número de variantes do
+  catálogo.
+
+---
+
+## 12. Fontes e origem de cada valor
+
+Cada valor deste documento tem uma de quatro origens:
+
+- **Norma:** requisito de padrão formal (WCAG 2.2). Não é negociável dentro do nível AA.
+- **Convenção:** prática documentada em design systems e plataformas consolidadas. Pode ser
+  ajustada com justificativa.
+- **Medição:** número calculado ou observado no próprio projeto.
+- **Escolha:** decisão de projeto dentro dos limites acima. Outra escolha coerente também
+  serviria; o que importa é haver uma só.
+
+Fontes consultadas em 2026-12-20.
+
+### 12.1 Origem por regra
+
+| Valor no documento | Origem | Base | Fonte |
+|---|---|---|---|
+| Contraste de texto de 4,5:1 (3:1 para texto grande: 18 pt, ou 14 pt em negrito) | Norma | WCAG 2.2, SC 1.4.3, nível AA | [1] |
+| Borda de input, ícones e indicadores com 3:1 | Norma | WCAG 2.2, SC 1.4.11 (contraste não textual), nível AA | [2] |
+| Fórmula de contraste usada nas medições | Norma | `(L1 + 0,05) / (L2 + 0,05)` com luminância relativa sRGB | [1] |
+| Alvo mínimo de 24 × 24 px (desktop) | Norma | WCAG 2.2, SC 2.5.8, nível AA | [3] |
+| Alvo de 44 × 44 px (celular) | Convenção | Apple HIG (44 × 44 pt); WCAG 2.5.5, nível AAA, recomendado para controles importantes | [4], [5] |
+| Status nunca só por cor | Norma | WCAG 2.2, SC 1.4.1 (uso de cor) | [6] |
+| Foco visível | Norma | WCAG 2.2, SC 2.4.7 | [6] |
+| Modal prende o foco, Esc fecha, foco volta ao gatilho | Convenção | WAI-ARIA Authoring Practices, padrão Dialog (Modal) | [7] |
+| Respeitar `prefers-reduced-motion` | Norma (AAA) | WCAG 2.2, SC 2.3.3, técnica C39 | [8], [9] |
+| Grade de 4/8 px | Convenção | Material Design (grade de 8 dp; 4 dp para elementos pequenos) e Atlassian (base de 8 px, meio passo de 4) | [10], [11] |
+| Breakpoints 640/768/1024/1280/1536 | Convenção | Padrão do Tailwind CSS v4 (`sm` 40rem … `2xl` 96rem) | [12] |
+| Inputs com 16 px no celular | Convenção | O Safari do iOS dá zoom ao focar campo com texto abaixo de 16 px. Consenso prático (não há documento oficial da Apple); o `Input` do shadcn/ui usa `text-base md:text-sm` por isso | [13], [14] |
+| Corpo da UI em 14 px | Convenção + escolha | Painéis densos ficam entre 13 px (Shopify Polaris, `bodyMd`) e 14 px (`text-sm`, padrão dos componentes do shadcn/ui). Escolhemos 14 px pelo público não técnico | [14], [15] |
+| Comprimento de linha de 45–75 caracteres | Convenção | Bringhurst, *The Elements of Typographic Style* (45–75, ideal 66); Baymard (50–75) | [16], [17] |
+| Duração de 150–250 ms | Convenção | Material Components (tokens curtos de 50–150 ms) e MUI (150/200/250 ms para transições curtas) | [18], [19] |
+| Dialog, Sheet, Tabs etc. sobre Radix | Escolha (D1) | shadcn/ui: mesma stack do projeto; acessibilidade do Radix | [14] |
+| Tons 600/700 para fundo com texto branco | Medição | Os tons 500 da referência v1 deram 2,5:1, 3,8:1 e 2,1:1 com branco (script, 2026-12-20) | §3.3 |
+| `--muted-foreground #5B677A` e `--input #8792A2` | Medição | Ajustados por script até passar 4,5:1 e 3:1 nas superfícies do §3.1 | §3.1 |
+| Problemas que motivam o plano (75 combinações de botão, 79 textos de 10–11 px, 13 overlays, quebra entre 1024 e 1440 px) | Medição | Varredura do código e testes no Chrome em 390–1920 px, 2026-12-20 | Issues #34–#45 |
+| Mínimo de 12 px para texto | Escolha | A WCAG não define tamanho mínimo; 12 px é o menor passo da escala do Tailwind (`text-xs`) e o menor que usamos | — |
+| Escala tipográfica 30/24/20/16/14/12 | Escolha | Passos da escala padrão do Tailwind; H1 em 24 px (D3) | [12] |
+| Cores de superfície, raio (6/8/12/16), elevação e z-index (10–70) | Escolha | Valores da paleta e das escalas do Tailwind, organizados em papéis | — |
+| `--primary-soft-foreground #2742C7` | Escolha | Tom escurecido da marca para texto sobre `#EEF2FF` (7,0:1, medido) | — |
+
+### 12.2 Referências
+
+1. W3C. *Understanding SC 1.4.3: Contrast (Minimum)*, WCAG 2.2.
+   <https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html>
+2. W3C. *Understanding SC 1.4.11: Non-text Contrast*, WCAG 2.2.
+   <https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast>
+3. W3C. *Understanding SC 2.5.8: Target Size (Minimum)*, WCAG 2.2.
+   <https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum>
+4. Apple. *Human Interface Guidelines: Accessibility*.
+   <https://developer.apple.com/design/human-interface-guidelines/accessibility>
+5. W3C. *Understanding SC 2.5.5: Target Size (Enhanced)*, WCAG 2.2.
+   <https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced>
+6. W3C. *Web Content Accessibility Guidelines (WCAG) 2.2*, Recomendação de 5/10/2023.
+   <https://www.w3.org/TR/WCAG22/>
+7. W3C. *ARIA Authoring Practices Guide: Dialog (Modal) Pattern*.
+   <https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/>
+8. W3C. *Understanding SC 2.3.3: Animation from Interactions*.
+   <https://www.w3.org/WAI/WCAG21/Understanding/animation-from-interactions>
+9. W3C. *Technique C39: Using the CSS prefers-reduced-motion query*.
+   <https://www.w3.org/WAI/WCAG22/Techniques/css/C39>
+10. Google. *Material Design: Spacing methods*.
+    <https://material.io/design/layout/spacing-methods.html>
+11. Atlassian. *Atlassian Design System: Spacing*. <https://atlassian.design/foundations/spacing>
+12. Tailwind Labs. *Tailwind CSS: Responsive design*.
+    <https://tailwindcss.com/docs/responsive-design>
+13. Strahl, R. *Preventing iOS Textbox Auto Zooming and ViewPort Sizing*, 2023.
+    <https://weblog.west-wind.com/posts/2023/Apr/17/Preventing-iOS-Textbox-Auto-Zooming-and-ViewPort-Sizing>
+14. shadcn. *shadcn/ui*. <https://ui.shadcn.com>
+15. Shopify. *Polaris: Typography tokens*.
+    <https://polaris.shopify.com/design/typography/typography-tokens>
+16. Bringhurst, R. *The Elements of Typographic Style*. Hartley & Marks (via resumo em
+    <https://en.wikipedia.org/wiki/Line_length>).
+17. Baymard Institute. *Readability: The Optimal Line Length*.
+    <https://baymard.com/blog/line-length-readability>
+18. Material Components for Android. *Motion*.
+    <https://github.com/material-components/material-components-android/blob/master/docs/theming/Motion.md>
+19. MUI. *Transitions* (`@material-ui/core` v4, `styles/transitions.js`).
+    <https://app.unpkg.com/@material-ui/core@4.12.4/files/es/styles/transitions.js>
+
+### 12.3 Pendências de verificação
+
+- **[4] Apple HIG:** a página oficial confirma 44 × 44 pt. Um mínimo de 28 × 28 pt apareceu só
+  em cópia de terceiros e não foi usado.
+- **[10] Material:** a referência citada é a do Material 2. A página de layout do Material 3
+  (m3.material.io) não foi consultada diretamente.
+- **[14] shadcn/ui:** o uso de `text-base md:text-sm` no `Input` foi confirmado em cópias do
+  componente (kits Symfony e Rails), não no repositório oficial. Conferir ao instalar o
+  componente (Fase 1).
+
+## 13. Histórico
+
+- **2026-12-20 (v2):** reescrita normativa a partir da análise de UI/UX (Chrome + varredura do
+  código) e das issues #34 a #45. Mudanças em relação à v1:
+  - H1 de 32 para 24 px;
+  - pesos 600 no lugar de medium nos títulos;
+  - tons 600/700 para fundo com texto branco;
+  - `--primary` = marca;
+  - card branco;
+  - escalas de raio, z-index e movimento;
+  - catálogo de componentes e plano de padronização.
+- **2026-07-24 (v1):** tokens de cor alinhados à referência visual
+  (`images_design/design_system.png`): `--brand` corrigido, `--destructive` ajustado e
+  `--success`, `--warning` e `--info` criados; cerca de 10 arquivos migrados de cores soltas
+  para tokens.
