@@ -10,11 +10,12 @@ import { formatDate } from '../../lib/format';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 
-function rulesSummary(rules: BookingRules | null): string | null {
-    if (!rules) return null;
+/** One item per rule, shown as chips: they wrap instead of making a paragraph on the phone (FRONT #43). */
+function rulesSummary(rules: BookingRules | null): string[] {
+    if (!rules) return [];
     const parts: string[] = [];
     if (rules.slots && rules.slots.length > 0) {
-        parts.push(rules.slots.map((slot) => `${slot.label} ${slot.start}–${slot.end}`).join(', '));
+        parts.push(...rules.slots.map((slot) => `${slot.label} ${slot.start}–${slot.end}`));
     } else if (rules.opens_at && rules.closes_at) {
         parts.push(`${rules.opens_at}–${rules.closes_at}`);
     }
@@ -23,7 +24,7 @@ function rulesSummary(rules: BookingRules | null): string | null {
     if (rules.max_reservations_per_unit_per_month) parts.push(`${rules.max_reservations_per_unit_per_month}x/mês por unidade`);
     parts.push(rules.requires_approval ? 'aprovação manual' : 'aprovação automática');
     if (rules.fee) parts.push(`R$ ${rules.fee.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`);
-    return parts.length > 0 ? parts.join(' · ') : null;
+    return parts;
 }
 
 export function CommonAreas() {
@@ -145,9 +146,10 @@ export function CommonAreas() {
                         {items.map((area) => {
                             const summary = rulesSummary(area.booking_rules);
                             return (
-                                <div key={area.id} className="flex items-center gap-3 px-6 py-4">
+                                <div key={area.id} className="relative flex items-center gap-3 px-4 sm:px-6 py-4">
                                     <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-2 flex-wrap">
+                                        {/* On the phone the buttons sit at the top right and the rules take the whole width (FRONT #43). */}
+                                        <div className="flex items-center gap-2 flex-wrap min-h-11 sm:min-h-0 pr-24 sm:pr-0">
                                             <p className="text-sm font-semibold text-foreground truncate">{area.name}</p>
                                             {area.capacity !== null && (
                                                 <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground bg-accent px-2 py-0.5 rounded-full">
@@ -160,31 +162,43 @@ export function CommonAreas() {
                                                 </span>
                                             )}
                                         </div>
-                                        {summary ? (
-                                            <p className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
-                                                <Clock size={11} className="shrink-0" /> {summary}
-                                            </p>
+                                        {summary.length > 0 ? (
+                                            <div className="flex items-start gap-1.5 mt-1.5 mb-1">
+                                                <Clock size={12} className="shrink-0 mt-1 text-muted-foreground" aria-hidden="true" />
+                                                <ul aria-label="Regras de reserva" className="flex flex-wrap gap-1.5">
+                                                    {summary.map((rule, i) => (
+                                                        <li
+                                                            key={`${i}-${rule}`}
+                                                            className="text-[11px] font-medium text-muted-foreground bg-accent px-2 py-0.5 rounded-full"
+                                                        >
+                                                            {rule}
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
                                         ) : (
                                             <p className="text-xs text-muted-foreground mt-0.5">Sem regras de reserva configuradas.</p>
                                         )}
                                         <p className="text-xs text-muted-foreground">Criado em {formatDate(area.created_at)}</p>
                                     </div>
-                                    <button
-                                        onClick={() => setEditTarget(area)}
-                                        title="Editar"
-                                        aria-label="Editar"
-                                        className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                                    >
-                                        <Pencil size={16} />
-                                    </button>
-                                    <button
-                                        onClick={() => setDeleteTarget(area)}
-                                        title="Excluir"
-                                        aria-label="Excluir"
-                                        className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-destructive transition-colors shrink-0"
-                                    >
-                                        <Trash2 size={16} />
-                                    </button>
+                                    <div className="absolute top-4 right-2 sm:static flex sm:gap-3 shrink-0">
+                                        <button
+                                            onClick={() => setEditTarget(area)}
+                                            title="Editar"
+                                            aria-label="Editar"
+                                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                                        >
+                                            <Pencil size={16} />
+                                        </button>
+                                        <button
+                                            onClick={() => setDeleteTarget(area)}
+                                            title="Excluir"
+                                            aria-label="Excluir"
+                                            className="inline-flex items-center justify-center min-w-11 min-h-11 text-muted-foreground hover:text-destructive transition-colors shrink-0"
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
+                                    </div>
                                 </div>
                             );
                         })}
