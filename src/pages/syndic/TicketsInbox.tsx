@@ -1151,6 +1151,11 @@ export function TicketsInbox() {
                                 <section className="lg:hidden mb-8 bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm space-y-3">
                                     <h3 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Solicitante</h3>
                                     <p className="font-bold text-sm text-foreground">{selected.user?.full_name ?? 'Morador'}</p>
+                                    {(selected.unit || !selected.unit_id) && (
+                                        <span className="inline-block px-2 py-0.5 bg-brand/10 text-brand rounded text-[10px] font-bold uppercase tracking-wider">
+                                            {unitLabel(selected)}
+                                        </span>
+                                    )}
                                     {selected.user?.phone_masked && (
                                         <RequesterPhone
                                             masked={selected.user.phone_masked}
