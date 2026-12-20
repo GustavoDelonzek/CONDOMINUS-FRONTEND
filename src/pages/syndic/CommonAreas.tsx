@@ -13,9 +13,13 @@ import { ErrorState } from '../../components/ui/ErrorState';
 function rulesSummary(rules: BookingRules | null): string | null {
     if (!rules) return null;
     const parts: string[] = [];
-    if (rules.opens_at && rules.closes_at) parts.push(`${rules.opens_at}–${rules.closes_at}`);
-    if (rules.max_duration_hours) parts.push(`até ${rules.max_duration_hours}h`);
+    if (rules.slots && rules.slots.length > 0) {
+        parts.push(rules.slots.map((slot) => `${slot.label} ${slot.start}–${slot.end}`).join(', '));
+    } else if (rules.opens_at && rules.closes_at) {
+        parts.push(`${rules.opens_at}–${rules.closes_at}`);
+    }
     if (rules.min_advance_hours) parts.push(`${rules.min_advance_hours}h de antecedência`);
+    if (rules.max_advance_days) parts.push(`até ${rules.max_advance_days} dias antes`);
     if (rules.max_reservations_per_unit_per_month) parts.push(`${rules.max_reservations_per_unit_per_month}x/mês por unidade`);
     parts.push(rules.requires_approval ? 'aprovação manual' : 'aprovação automática');
     if (rules.fee) parts.push(`R$ ${rules.fee.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`);
@@ -77,7 +81,7 @@ export function CommonAreas() {
         }
     }
 
-    async function handleSaveEdit(payload: { name: string; booking_rules: BookingRules }) {
+    async function handleSaveEdit(payload: { name: string; capacity: number | null; booking_rules: BookingRules }) {
         if (!activeCondoId || !editTarget) return;
         await commonAreaService.updateCommonArea(activeCondoId, editTarget.id, payload);
         setEditTarget(null);
