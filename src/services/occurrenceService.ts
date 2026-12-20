@@ -50,6 +50,8 @@ export interface BackendOccurrence {
   priority: OccurrencePriority;
   /** Statuses the panel may move to; the rule lives in the backend. */
   allowed_transitions: OccurrenceStatus[];
+  /** Those of allowed_transitions that need close_reason: a direct close (CONDOMINUS#74). */
+  transitions_requiring_reason: OccurrenceStatus[];
   admin_response: string | null;
   responded_at: string | null;
   first_response_at: string | null;
@@ -93,9 +95,20 @@ interface PaginationMeta {
   total: number;
 }
 
+export type OccurrenceCloseReason = 'duplicate' | 'unfounded' | 'resolved_elsewhere' | 'other';
+
+/** A reason for a direct close, in the order the panel shows them (CONDOMINUS#74). */
+export interface CloseReasonOption {
+  value: OccurrenceCloseReason;
+  label: string;
+  /** "other": the syndic must write the reason. */
+  requires_note: boolean;
+}
+
 export interface OccurrenceListMeta extends PaginationMeta {
   /** Occurrences per status with every other filter applied. */
   counts: Record<OccurrenceStatus, number>;
+  close_reasons: CloseReasonOption[];
 }
 
 interface OccurrenceListResponse {
@@ -134,6 +147,10 @@ export interface UpdateOccurrencePayload {
   priority?: OccurrencePriority;
   admin_response?: string;
   notify_resident?: boolean;
+  /** Required on the transitions in transitions_requiring_reason; ignored on the others. */
+  close_reason?: OccurrenceCloseReason;
+  /** Up to 500 characters; required when the reason is "other". */
+  close_reason_note?: string;
 }
 
 export interface CreateOccurrenceEventPayload {
