@@ -17,7 +17,8 @@ import { formatDate, formatDateTime } from '../../lib/format';
 type ConnectionView = 'not_configured' | 'connecting' | 'open' | 'close' | 'unconfirmed';
 
 function viewOf(res: WhatsAppInstanceStatusResponse | null): ConnectionView {
-    if (!res || res.state === null) return 'not_configured';
+    // A missing state (older backend) is treated as not configured too.
+    if (!res || res.state == null) return 'not_configured';
     if (res.state === 'open') return res.state_live ? 'open' : 'unconfirmed';
     return res.state;
 }
@@ -134,7 +135,16 @@ function NewOccurrenceAlertSetting() {
     );
 }
 
+/**
+ * Remounted per condominium: nothing of the previous one (state, number,
+ * QR code, polling) survives a switch.
+ */
 export function WhatsApp() {
+    const { activeCondoId } = useCondo();
+    return <WhatsAppPage key={activeCondoId ?? ''} />;
+}
+
+function WhatsAppPage() {
     const { activeCondoId } = useCondo();
     // Seen open here: the disconnected banner goes away at once (CONDOMINUS#47).
     const { reportConnected } = useWhatsAppConnection();
@@ -338,6 +348,21 @@ export function WhatsApp() {
                             <div className="bg-background border-2 border-slate-100 rounded-2xl p-6 shadow-sm">
                                 {isLoading ? (
                                     <p className="text-sm text-muted-foreground text-center py-6">Carregando...</p>
+                                ) : !instance && loadError ? (
+                                    // State unknown: never "Não Configurado" on a failed load.
+                                    <div className="flex flex-col items-center text-center">
+                                        <p className="text-sm text-muted-foreground mb-4">
+                                            Não foi possível verificar a conexão agora.
+                                        </p>
+                                        <button
+                                            onClick={handleCheckAgain}
+                                            disabled={isChecking}
+                                            className="w-full flex items-center justify-center gap-2 px-5 py-2.5 bg-brand text-white text-sm font-bold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer shadow-sm"
+                                        >
+                                            <RefreshCw size={16} strokeWidth={2.5} />
+                                            {isChecking ? 'Verificando...' : 'Tentar novamente'}
+                                        </button>
+                                    </div>
                                 ) : (
                                     <div className="flex flex-col items-center text-center">
                                         <div
