@@ -13,6 +13,18 @@ export type OccurrenceCategory =
   | 'other';
 export type OccurrenceSort = 'newest' | 'oldest';
 
+/** Same fixed list as the backend (OccurrenceCategory). */
+export const CATEGORY_LABELS: Record<OccurrenceCategory, string> = {
+  maintenance: 'Manutenção',
+  cleaning: 'Limpeza',
+  noise: 'Barulho',
+  security: 'Segurança',
+  leak: 'Vazamento',
+  common_areas: 'Áreas comuns',
+  service: 'Atendimento',
+  other: 'Outros',
+};
+
 export interface OccurrenceMedia {
   id: string;
   /** Authenticated route (CONDOMINUS#11): load it with fetchOccurrenceMedia, not as <img src>. */

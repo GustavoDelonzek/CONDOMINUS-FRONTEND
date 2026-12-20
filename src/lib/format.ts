@@ -28,3 +28,19 @@ export function toLocalDateString(iso: string) {
   const d = new Date(iso);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+/** A duration given in seconds: "menos de 1 min", "45 min", "2 h 15 min", "3 dias 4 h". */
+export function formatDuration(seconds: number) {
+  const minutes = Math.floor(Math.max(0, seconds) / 60);
+  if (minutes < 1) return 'menos de 1 min';
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const rest = minutes % 60;
+    return rest ? `${hours} h ${rest} min` : `${hours} h`;
+  }
+  const days = Math.floor(hours / 24);
+  const rest = hours % 24;
+  const dayLabel = days === 1 ? '1 dia' : `${days} dias`;
+  return rest ? `${dayLabel} ${rest} h` : dayLabel;
+}

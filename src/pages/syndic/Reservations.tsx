@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Search, Plus } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError } from '../../lib/apiErrors';
 import * as reservationService from '../../services/reservationService';
@@ -207,7 +208,10 @@ export function Reservations() {
     const [filterCommonArea, setFilterCommonArea] = useState('');
     const [filterDateFrom, setFilterDateFrom] = useState('');
     const [filterDateTo, setFilterDateTo] = useState('');
-    const [searchText, setSearchText] = useState('');
+    // ?busca=OC-42 (a link from the home) opens the screen searching for it;
+    // the first load then selects the reservation found.
+    const [searchParams] = useSearchParams();
+    const [searchText, setSearchText] = useState(() => searchParams.get('busca') ?? '');
     const search = useDebouncedValue(searchText.trim());
     const [page, setPage] = useState(1);
     const [refreshToken, setRefreshToken] = useState(0);

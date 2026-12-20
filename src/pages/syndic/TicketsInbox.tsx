@@ -15,9 +15,11 @@ import {
     Send,
     AlertTriangle,
 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError } from '../../lib/apiErrors';
 import * as occurrenceService from '../../services/occurrenceService';
+import { CATEGORY_LABELS } from '../../services/occurrenceService';
 import type {
     BackendOccurrence,
     OccurrenceCategory,
@@ -68,18 +70,6 @@ const PRIORITY_STYLES: Record<OccurrencePriority, string> = {
     low: 'bg-emerald-50 text-emerald-600 border border-emerald-500/20',
     medium: 'bg-amber-50 text-amber-600 border border-amber-500/20',
     high: 'bg-red-50 text-red-500 border border-red-500/20',
-};
-
-/** Same fixed list as the backend (OccurrenceCategory). */
-const CATEGORY_LABELS: Record<OccurrenceCategory, string> = {
-    maintenance: 'Manutenção',
-    cleaning: 'Limpeza',
-    noise: 'Barulho',
-    security: 'Segurança',
-    leak: 'Vazamento',
-    common_areas: 'Áreas comuns',
-    service: 'Atendimento',
-    other: 'Outros',
 };
 
 const STATUS_OPTIONS: OccurrenceStatus[] = ['open', 'in_progress', 'resolved', 'closed'];
@@ -250,7 +240,10 @@ export function TicketsInbox() {
     const [filterDateFrom, setFilterDateFrom] = useState('');
     const [filterDateTo, setFilterDateTo] = useState('');
     const [sort, setSort] = useState<OccurrenceSort>(TAB_DEFAULT_SORT.open);
-    const [searchText, setSearchText] = useState('');
+    // ?busca=OC-42 (a link from the home) opens the screen searching for it;
+    // the first load then selects the occurrence found.
+    const [searchParams] = useSearchParams();
+    const [searchText, setSearchText] = useState(() => searchParams.get('busca') ?? '');
     const search = useDebouncedValue(searchText.trim());
     const [page, setPage] = useState(1);
     const [refreshToken, setRefreshToken] = useState(0);
