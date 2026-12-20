@@ -1,0 +1,343 @@
+import { useState } from 'react';
+import { AlertTriangle, CalendarDays, Clock, Layers, Pencil, Plus, Tag, Ticket, Trash2 } from 'lucide-react';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card, CardHeader } from '@/components/ui/Card';
+import { DataList, type DataListColumn } from '@/components/ui/DataList';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { IconButton } from '@/components/ui/IconButton';
+import { InfoDisclosure } from '@/components/ui/InfoDisclosure';
+import { InitialsAvatar } from '@/components/ui/InitialsAvatar';
+import { Pagination } from '@/components/ui/Pagination';
+import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
+import { Skeleton, SkeletonList } from '@/components/ui/Skeleton';
+import { Spinner } from '@/components/ui/Spinner';
+import { StatCard } from '@/components/ui/StatCard';
+import { StepIndicator } from '@/components/ui/StepIndicator';
+import { colorFor, initialsFor } from '@/lib/avatar';
+import { OCCURRENCE_STATUS } from '@/lib/status';
+import { toast } from '@/lib/toast';
+import type { OccurrenceStatus } from '@/services/occurrenceService';
+import { CatalogItem, Example } from './CatalogParts';
+
+/* Composição e padrões (docs/design-system.md §8.4, §9.5 e §9.7). Dados fictícios, sem API. */
+
+const PAGE_DOC = {
+    anchor: '84-composição-de-página-pagecontainer-pageheader-card-statcard-datalist-skeleton-e-spinner',
+    section: '§8.4',
+};
+
+export function PageCatalog() {
+    return (
+        <CatalogItem
+            id="page"
+            title="PageContainer e PageHeader"
+            description="Esta página é o exemplo: PageContainer width full e o PageHeader do topo, com o único h1."
+            doc={PAGE_DOC}
+        >
+            <dl className="grid grid-cols-1 gap-4 text-body-sm md:grid-cols-3">
+                <div className="flex flex-col gap-1">
+                    <dt className="font-medium text-foreground">width="full" (padrão)</dt>
+                    <dd className="text-muted-foreground">Listas e dashboards, até 1536 px.</dd>
+                </div>
+                <div className="flex flex-col gap-1">
+                    <dt className="font-medium text-foreground">width="reading"</dt>
+                    <dd className="text-muted-foreground">Formulário e leitura, até 768 px (Relatório).</dd>
+                </div>
+                <div className="flex flex-col gap-1">
+                    <dt className="font-medium text-foreground">fill</dt>
+                    <dd className="text-muted-foreground">Mestre-detalhe: altura toda, sem padding (Ocorrências, Reservas).</dd>
+                </div>
+            </dl>
+        </CatalogItem>
+    );
+}
+
+export function CardCatalog() {
+    return (
+        <CatalogItem id="card" title="Card e CardHeader" description="Uma receita só: card branco, rounded-lg, elevação 1." doc={PAGE_DOC}>
+            <Example title="padding: sm, md (padrão) e lg; flat" className="grid grid-cols-1 items-start gap-4 bg-background p-4 md:grid-cols-2 xl:grid-cols-4">
+                <Card padding="sm">
+                    <p className="text-body-sm">padding sm · 16 px</p>
+                </Card>
+                <Card>
+                    <p className="text-body-sm">padding md · 24 px (16 no celular)</p>
+                </Card>
+                <Card padding="lg">
+                    <p className="text-body-sm">padding lg · 32 px (24 no celular)</p>
+                </Card>
+                <Card flat>
+                    <p className="text-body-sm">flat · sem sombra</p>
+                </Card>
+            </Example>
+            <Example title="CardHeader com descrição e ações" className="block">
+                <Card flat>
+                    <CardHeader
+                        as="h4"
+                        title="Últimas ocorrências"
+                        description="Atualizado há 2 minutos"
+                        actions={
+                            <Button variant="ghost" size="sm">
+                                Ver todas
+                            </Button>
+                        }
+                    />
+                </Card>
+            </Example>
+        </CatalogItem>
+    );
+}
+
+export function StatCardCatalog() {
+    return (
+        <CatalogItem id="stat-card" title="StatCard" description="KPI (md) e dado de detalhe (sm), com loading, delta e link." doc={PAGE_DOC}>
+            <Example title="size md" className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <StatCard label="Ocorrências abertas" value={12} icon={<Ticket strokeWidth={1.75} />} tone="warning" detail="3 em andamento" />
+                <StatCard
+                    label="Reservas no mês"
+                    value={28}
+                    icon={<CalendarDays strokeWidth={1.75} />}
+                    delta={{ label: '+4', tone: 'success' }}
+                    detail="contra o mês anterior"
+                />
+                <StatCard label="Carregando" value={0} icon={<Layers strokeWidth={1.75} />} loading />
+                <StatCard label="Com link (to)" value={5} icon={<AlertTriangle strokeWidth={1.75} />} tone="danger" to="/dev/design-system#stat-card" />
+            </Example>
+            <Example title="size sm" className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <StatCard size="sm" label="Categoria" value="Manutenção" icon={<Tag strokeWidth={1.75} />} tone="neutral" flat />
+                <StatCard size="sm" label="Horário" value="14:00 – 18:00" icon={<Clock strokeWidth={1.75} />} detail="sábado, 20/12/2026" flat />
+                <StatCard size="sm" label="Carregando" value="" icon={<Clock strokeWidth={1.75} />} loading flat />
+            </Example>
+        </CatalogItem>
+    );
+}
+
+interface Row {
+    id: string;
+    protocol: string;
+    title: string;
+    status: OccurrenceStatus;
+    date: string;
+}
+
+const ROWS: Row[] = [
+    { id: '1', protocol: 'OC-2026-0142', title: 'Vazamento na garagem', status: 'open', date: '18/12/2026' },
+    { id: '2', protocol: 'OC-2026-0141', title: 'Lâmpada queimada no hall', status: 'in_progress', date: '17/12/2026' },
+    { id: '3', protocol: 'OC-2026-0139', title: 'Portão travando', status: 'resolved', date: '15/12/2026' },
+];
+
+const COLUMNS: DataListColumn<Row>[] = [
+    {
+        id: 'title',
+        header: 'Ocorrência',
+        mobile: 'primary',
+        cell: (r) => (
+            <div className="flex flex-col">
+                <span className="font-medium text-foreground">{r.title}</span>
+                <span className="text-caption text-muted-foreground tabular-nums">{r.protocol}</span>
+            </div>
+        ),
+    },
+    {
+        id: 'status',
+        header: 'Status',
+        cell: (r) => (
+            <Badge tone={OCCURRENCE_STATUS[r.status].tone} dot>
+                {OCCURRENCE_STATUS[r.status].label}
+            </Badge>
+        ),
+    },
+    { id: 'date', header: 'Abertura', cell: (r) => r.date, className: 'whitespace-nowrap' },
+    {
+        id: 'actions',
+        header: 'Ações',
+        mobile: 'actions',
+        align: 'right',
+        cell: (r) => (
+            <div className="flex justify-end gap-2">
+                <IconButton aria-label={`Editar ${r.title}`} icon={<Pencil />} onClick={() => toast.success(`Editar ${r.title} (exemplo)`)} />
+                <IconButton variant="danger" aria-label={`Excluir ${r.title}`} icon={<Trash2 />} onClick={() => toast.success(`Excluir ${r.title} (exemplo)`)} />
+            </div>
+        ),
+    },
+];
+
+export function DataListCatalog() {
+    const [page, setPage] = useState(1);
+    return (
+        <CatalogItem
+            id="data-list"
+            title="DataList e Pagination"
+            description="Tabela a partir do breakpoint, cards abaixo dele. Nunca scroll horizontal. Diminua a largura para ver os cards."
+            doc={{ anchor: '97-listas-e-tabelas', section: '§9.7' }}
+        >
+            <Example title="Com dados e paginação" className="block">
+                <Card padding="none" flat>
+                    <DataList items={ROWS} columns={COLUMNS} getKey={(r) => r.id} label="Ocorrências de exemplo" />
+                    <Pagination page={page} lastPage={3} total={27} onChange={setPage} />
+                </Card>
+            </Example>
+            <Example title="Carregando (items null)" className="block">
+                <Card padding="none" flat>
+                    <DataList items={null} columns={COLUMNS} getKey={(r) => r.id} label="Ocorrências carregando" loadingRows={3} />
+                </Card>
+            </Example>
+            <Example title="Vazio (EmptyState com ação)" className="block">
+                <Card padding="none" flat>
+                    <DataList
+                        items={[]}
+                        columns={COLUMNS}
+                        getKey={(r) => r.id}
+                        label="Ocorrências vazias"
+                        empty={
+                            <EmptyState
+                                icon={<Ticket size={32} strokeWidth={1.5} />}
+                                message="Nenhuma ocorrência por aqui."
+                                action={
+                                    <Button leftIcon={<Plus />} onClick={() => toast.success('Ação do estado vazio (exemplo)')}>
+                                        Registrar ocorrência
+                                    </Button>
+                                }
+                            />
+                        }
+                    />
+                </Card>
+            </Example>
+        </CatalogItem>
+    );
+}
+
+export function LoadingCatalog() {
+    return (
+        <CatalogItem
+            id="skeleton"
+            title="Skeleton, SkeletonList e Spinner"
+            description="Lista e card usam skeleton, nunca texto Carregando. Spinner só para espera sem formato."
+            doc={PAGE_DOC}
+        >
+            <Example title="Skeleton (formato pelo className)">
+                <Skeleton className="size-10 rounded-full" />
+                <div className="flex w-48 flex-col gap-2">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-3 w-2/3" />
+                </div>
+                <Skeleton className="h-10 w-32" />
+            </Example>
+            <Example title="SkeletonList com avatar" className="block">
+                <Card padding="none" flat>
+                    <SkeletonList rows={3} avatar label="Carregando moradores..." />
+                </Card>
+            </Example>
+            <Example title="Spinner: sm, md e lg">
+                <Spinner size="sm" />
+                <Spinner size="md" />
+                <Spinner size="lg" label="Carregando exemplo..." />
+            </Example>
+        </CatalogItem>
+    );
+}
+
+export function FeedbackCatalog() {
+    return (
+        <CatalogItem
+            id="empty-error"
+            title="EmptyState e ErrorState"
+            description="Vazio com ação; erro de carregamento com Tentar de novo no lugar do conteúdo."
+            doc={{ anchor: '96-retorno-ao-usuário', section: '§9.6' }}
+        >
+            <Example title="EmptyState" className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Card flat padding="none">
+                    <EmptyState message="Nenhum bloco cadastrado." icon={<Layers size={32} strokeWidth={1.5} />} />
+                </Card>
+                <Card flat padding="none">
+                    <EmptyState
+                        message="Nenhum bloco cadastrado."
+                        icon={<Layers size={32} strokeWidth={1.5} />}
+                        action={
+                            <Button leftIcon={<Plus />} onClick={() => toast.success('Ação do estado vazio (exemplo)')}>
+                                Adicionar bloco
+                            </Button>
+                        }
+                    />
+                </Card>
+            </Example>
+            <Example title="ErrorState" className="flex flex-col items-stretch gap-3">
+                <ErrorState message="Não foi possível carregar os moradores." onRetry={() => toast.success('Nova tentativa feita (exemplo)')} />
+                <ErrorState message="Sem o botão: erro que repetir não resolve." />
+            </Example>
+        </CatalogItem>
+    );
+}
+
+type Filter = 'open' | 'in_progress' | 'resolved';
+type WideFilter = 'all' | 'open' | 'in_progress' | 'resolved' | 'closed';
+
+export function NavigationCatalog() {
+    const [filter, setFilter] = useState<Filter>('open');
+    const [loadingFilter, setLoadingFilter] = useState<Filter>('open');
+    const [wide, setWide] = useState<WideFilter>('all');
+    return (
+        <CatalogItem
+            id="segmented-tabs"
+            title="SegmentedTabs, InfoDisclosure, StepIndicator e InitialsAvatar"
+            description="Filtro de escolha única com aria-pressed; explicação que abre por clique ou teclado; passos do login; avatar decorativo."
+            doc={{ anchor: '95-filtros-e-busca', section: '§9.5' }}
+        >
+            <Example title="SegmentedTabs: com contadores, carregando (–) e com 5 opções (rola na horizontal)" className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+                <SegmentedTabs
+                    label="Status (exemplo)"
+                    value={filter}
+                    onChange={setFilter}
+                    options={[
+                        { value: 'open', label: 'Abertas', count: 12 },
+                        { value: 'in_progress', label: 'Em andamento', count: 3 },
+                        { value: 'resolved', label: 'Resolvidas', count: 40 },
+                    ]}
+                />
+                <SegmentedTabs
+                    label="Status carregando (exemplo)"
+                    value={loadingFilter}
+                    onChange={setLoadingFilter}
+                    options={[
+                        { value: 'open', label: 'Abertas', count: null },
+                        { value: 'in_progress', label: 'Em andamento', count: null },
+                        { value: 'resolved', label: 'Resolvidas', count: null },
+                    ]}
+                />
+                <SegmentedTabs
+                    label="Status com cinco opções (exemplo)"
+                    value={wide}
+                    onChange={setWide}
+                    options={[
+                        { value: 'all', label: 'Todas', count: 58 },
+                        { value: 'open', label: 'Abertas', count: 12 },
+                        { value: 'in_progress', label: 'Em andamento', count: 3 },
+                        { value: 'resolved', label: 'Resolvidas', count: 40 },
+                        { value: 'closed', label: 'Encerradas', count: 3 },
+                    ]}
+                />
+            </Example>
+            <Example title="InfoDisclosure">
+                <InfoDisclosure info="O morador ainda não respondeu à mensagem de boas-vindas do bot.">
+                    <Badge tone="warning" dot>
+                        Não confirmado
+                    </Badge>
+                </InfoDisclosure>
+            </Example>
+            <Example title="StepIndicator" className="gap-8">
+                <StepIndicator currentStep={1} />
+                <StepIndicator currentStep={2} />
+            </Example>
+            <Example title="InitialsAvatar: sm e md">
+                {['Ana Ribeiro', 'Bruno Souza', 'Carla Mendes'].map((name) => (
+                    <span key={name} className="flex items-center gap-2 text-body-sm">
+                        <InitialsAvatar initials={initialsFor(name)} color={colorFor(name)} />
+                        {name}
+                    </span>
+                ))}
+                <InitialsAvatar initials={initialsFor('Marina Costa')} color={colorFor('Marina Costa')} size="md" />
+            </Example>
+        </CatalogItem>
+    );
+}

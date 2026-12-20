@@ -54,6 +54,12 @@ const Reports = lazy(() =>
     .catch(() => ({ default: ReportsLoadFailed }))
 );
 
+// Catálogo do design system (#50): só em desenvolvimento. No build de produção `import.meta.env.DEV`
+// vira `false`, o Rollup descarta o import e nem a rota nem o chunk existem (cai no "não encontrada").
+const DesignSystemCatalog = import.meta.env.DEV
+  ? lazy(() => import('./pages/dev/DesignSystemCatalog').then((m) => ({ default: m.DesignSystemCatalog })))
+  : null;
+
 function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -196,6 +202,16 @@ function App() {
             </RequireSyndicAccess>
           }
         />
+        {DesignSystemCatalog && (
+          <Route
+            path="/dev/design-system"
+            element={
+              <Suspense fallback={<FullScreenLoading />}>
+                <DesignSystemCatalog />
+              </Suspense>
+            }
+          />
+        )}
         <Route path="/" element={<RootRedirect />} />
         <Route path="*" element={<NotFoundPage homePath="/" fullScreen />} />
       </Routes>

@@ -314,6 +314,13 @@ Anel de 2 px em `--ring` com offset de 2 px, só com `:focus-visible` (já globa
 Ficam em `src/components/ui`. A base é **shadcn/ui** (Radix + Tailwind), copiada para dentro do
 projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (decisão D1, §10).
 
+`src/components/ui` guarda **só os primitivos do catálogo**. Drawers, modais e peças de uma tela
+ficam em `src/components/<domínio>` (`blocks`, `units`, `common-areas`, `residents`,
+`reservations`, `announcements`, `tickets`, `whatsapp`, `admin`), e as telas de estado do app
+(carregando, página não encontrada, falha de sessão ou de chunk) em `src/components/app`. Todos são
+montados com os primitivos daqui. Todo componente de `src/components/ui` aparece na página de
+catálogo (§8.6).
+
 | Componente | API principal | Substitui | Issue |
 |---|---|---|---|
 | `Button` | `variant: primary \| secondary \| ghost \| danger \| success \| link`, `size: sm \| md \| lg`, `loading` | 75 combinações de classe | #36 |
@@ -476,8 +483,8 @@ os botões na mesma linha também no celular.
 | `as` | `div` (padrão), `section`, `article`, `aside`, `li` |
 
 Elemento que não pode ser `Card` (ex.: `<form>` que é o próprio card do login) usa
-`cardVariants({ padding })` no `className`. `CardHeader` dá o título do card (`h2` por padrão ou
-`h3`, estilo `h3`), `description` em `caption` e `actions` à direita.
+`cardVariants({ padding })` no `className`. `CardHeader` dá o título do card (`h2` por padrão, `h3` ou `h4`,
+sempre no estilo `h3`), `description` em `caption` e `actions` à direita.
 
 **StatCard.** Número ou dado em destaque dentro de um `Card`. `size="md"` (padrão) é o KPI: ícone
 num círculo do `tone` (`softToneClasses`, §3.3), rótulo em `body-sm` 500, valor em `text-display`
@@ -537,6 +544,27 @@ durações e o "Tentar de novo" ficam num lugar só.
   e com a aba escondida; Alt+T leva o foco até os toasts.
 - **Durações:** sucesso 4 s; erro, aviso e sucesso com `long` (descrição para ler, ex.: quantos vão
   receber o comunicado) 8 s.
+
+### 8.6 Página de catálogo (`/dev/design-system`)
+
+Documentação viva do design system (#50), em `src/pages/dev/DesignSystemCatalog.tsx` e
+`src/pages/dev/catalog/`. Abra http://localhost:5173/dev/design-system com o `npm run dev`
+rodando; não precisa de login nem chama a API (salvar, excluir e confirmar só simulam a espera e
+mostram o toast).
+
+- **Fundamentos:** cores lidas do `index.css` em tempo de execução, com o contraste de cada par
+  calculado pela fórmula da WCAG (mudou um token, o número muda junto), escala tipográfica,
+  espaçamento, raio, elevação, camadas, ícones e movimento.
+- **Componentes e padrões:** todos os de `src/components/ui`, com variantes, tamanhos e estados
+  (desabilitado, carregando, erro, vazio), `Dialog`, `Sheet` e `ConfirmDialog` abríveis e os toasts.
+  Cada item tem link para a seção deste documento.
+- **Larguras de teste:** o seletor no cabeçalho mostra o catálogo num iframe de 390, 1024, 1366 ou
+  1920 px (§9.2).
+- **Só em desenvolvimento:** o `App` registra a rota só com `import.meta.env.DEV`, com import
+  `lazy`. No build de produção a condição vira `false` e o Rollup descarta o import: o chunk não
+  aparece no `dist` e o endereço cai em "Página não encontrada".
+
+Componente novo ou variante nova no catálogo entra também nesta página, no mesmo PR.
 
 ---
 
@@ -670,7 +698,7 @@ Em cada uma: componentes do catálogo, padrões do §9, acessibilidade (**#42**)
 - **Lint de design** (issue a criar): regra ESLint que acusa valores arbitrários (`text-[…]`,
   `w-[…px]`, `z-[…]`, hex em `className`) e famílias cruas para estado. Começa como `warn` e
   passa a `error` quando a Fase 3 terminar.
-- **Página de catálogo** `/dev/design-system`, só em desenvolvimento (issue a criar): todos os
+- **Página de catálogo** `/dev/design-system`, só em desenvolvimento (**#50**, §8.6): todos os
   componentes e estados lado a lado. Serve de documentação viva e de material para o TCC.
 - **Checagem de acessibilidade com axe** nas páginas do síndico, com o resultado antes e depois
   registrado. Feita na #42 (2026-12-20): de 4 a 11 ocorrências sérias por página para 0 crítica,
