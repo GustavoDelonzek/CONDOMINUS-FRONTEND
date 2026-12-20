@@ -546,13 +546,13 @@ export function Reservations() {
                     ${selectedId ? 'hidden lg:flex' : 'flex'}
                 `}
                 >
-                    <div className="p-4 md:p-6 flex flex-col h-full overflow-hidden">
-                        <div className="flex items-center justify-between mb-6">
+                    <div className="p-4 md:p-6 lg:max-xl:px-4 flex flex-col h-full overflow-hidden">
+                        <div className="flex items-center justify-between gap-2 mb-6">
                             <h3 className="font-bold text-xl text-foreground">Reservas</h3>
                             <div className="flex items-center gap-4 lg:max-xl:gap-2">
                                 <button
                                     onClick={() => setCreating(true)}
-                                    className="bg-brand text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 whitespace-nowrap hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
+                                    className="bg-brand text-white px-3 lg:max-xl:px-2 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 lg:max-xl:gap-1 whitespace-nowrap hover:bg-brand/90 transition-colors shadow-sm cursor-pointer"
                                 >
                                     <Plus size={16} /> Nova reserva
                                 </button>
