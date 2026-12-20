@@ -5,7 +5,7 @@ export type AnnouncementAudience = 'all' | 'block';
 
 /**
  * Where the announcement stands for one person. "sent" is handed to the
- * WhatsApp; "opted_out" answered SAIR to an earlier announcement.
+ * WhatsApp; "opted_out" sent PARAR (or SAIR right after one) to stop the announcements.
  */
 export type AnnouncementRecipientStatus = 'pending' | 'sent' | 'failed' | 'opted_out';
 

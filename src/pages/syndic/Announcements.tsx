@@ -339,7 +339,7 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                                     { label: 'Falhas', value: announcement.counts.failed },
                                     { label: 'Confirmados', value: announcement.counts.confirmed },
                                     { label: 'Pendentes', value: announcement.counts.pending },
-                                    // Counted in the total but not sent: they answered SAIR before.
+                                    // Counted in the total but not sent: they sent PARAR (or SAIR) before.
                                     ...(announcement.counts.opted_out > 0
                                         ? [{ label: 'Pediram para sair', value: announcement.counts.opted_out }]
                                         : []),

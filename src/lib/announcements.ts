@@ -4,16 +4,19 @@ import type { AnnouncementRecipientStatus, BackendAnnouncement } from '../servic
 export const ANNOUNCEMENT_MAX_TITLE = 120;
 export const ANNOUNCEMENT_MAX_BODY = 2000;
 
-/** Lines the bot adds when it waits for the answer (most announcements). */
-const CONFIRMATION_LINES = 'Responda 1 para confirmar a leitura.\nPara não receber mais comunicados, responda SAIR.';
+/** Line the bot adds when it waits for the answer (most announcements). */
+const CONFIRMATION_LINE = 'Responda 1 para confirmar a leitura.';
+
+/** Always the last line: PARAR stops the announcements at any time. */
+const OPT_OUT_LINE = 'Para não receber mais comunicados, envie PARAR.';
 
 /**
  * The message as the resident gets it on WhatsApp, the same text the API
  * sends (AnnouncementSender::text). "*...*" is bold on WhatsApp.
  */
 export function announcementMessage(title: string, body: string, asksConfirmation = true) {
-    const text = `*Comunicado do condomínio*\n*${title.trim()}*\n${body.trim()}`;
-    return asksConfirmation ? `${text}\n\n${CONFIRMATION_LINES}` : text;
+    const text = `*Comunicado do condomínio*\n*${title.trim()}*\n${body.trim()}\n`;
+    return `${text}${asksConfirmation ? `\n${CONFIRMATION_LINE}` : ''}\n${OPT_OUT_LINE}`;
 }
 
 export const RECIPIENT_STATUS_LABELS: Record<AnnouncementRecipientStatus, string> = {

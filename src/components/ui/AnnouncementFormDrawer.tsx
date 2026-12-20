@@ -190,7 +190,7 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                             <p className="text-xs text-muted-foreground">
                                 Recebem os moradores e proprietários ativos com telefone{' '}
                                 {pending.audience === 'block' ? 'de unidades deste bloco' : 'do condomínio'}, uma vez por
-                                pessoa. Quem já respondeu SAIR a um comunicado não recebe. Ao enviar, o painel mostra quantas
+                                pessoa. Quem pediu para parar (PARAR) não recebe. Ao enviar, o painel mostra quantas
                                 pessoas vão receber.
                             </p>
 
@@ -285,7 +285,7 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                                 <p className="text-xs font-medium text-foreground">Prévia no WhatsApp</p>
                                 <WhatsAppPreview text={preview} />
                                 <p className="text-[11px] text-muted-foreground">
-                                    O pedido de confirmação no fim só vai quando o bot pode esperar a resposta da pessoa.
+                                    O pedido de confirmação ("Responda 1") só vai quando o bot pode esperar a resposta da pessoa.
                                 </p>
                             </div>
 
