@@ -398,8 +398,6 @@ export function TicketsInbox() {
     const [notifyOnReply, setNotifyOnReply] = useState(true);
     const [isSending, setIsSending] = useState(false);
     const [sendError, setSendError] = useState<string | null>(null);
-    // Status to move to with the reply: answer and status change in one step (FRONT #28).
-    const [replyStatus, setReplyStatus] = useState<OccurrenceStatus | ''>('');
     const [phoneReveal, setPhoneReveal] = useState<PhoneReveal | null>(null);
 
     const [statusDrawerOpen, setStatusDrawerOpen] = useState(false);
@@ -534,7 +532,6 @@ export function TicketsInbox() {
         setComposerMode('public_reply');
         setComposerText('');
         setNotifyOnReply(true);
-        setReplyStatus('');
         setPhoneReveal(null);
         setSendError(null);
         setSaveError(null);
@@ -558,13 +555,9 @@ export function TicketsInbox() {
     const needsReason = !!selected && (selected.transitions_requiring_reason ?? []).includes(pendingStatus);
     const selectedReason = closeReasons.find((r) => r.value === closeReason) ?? null;
     const hasPhone = !!selected?.user?.phone_masked;
-    // A direct close needs a reason: that stays in the "Atualizar status" drawer.
-    const replyStatusChoices = selected
-        ? selected.allowed_transitions.filter((s) => !(selected.transitions_requiring_reason ?? []).includes(s))
-        : [];
-    const nextStatus =
-        effectiveMode === 'public_reply' && replyStatus && replyStatusChoices.includes(replyStatus) ? replyStatus : null;
-    const canSend = !!composerText.trim() || !!nextStatus;
+    // The status changes only in the "Atualizar status" drawer, the one with
+    // the note, the notice and the close reason (FRONT #43).
+    const canSend = !!composerText.trim();
     const currentPhoneReveal = phoneReveal?.id === selectedId ? phoneReveal : null;
     const canRevealPhone = !!selected?.user;
 
@@ -609,50 +602,34 @@ export function TicketsInbox() {
         setIsSending(true);
         setSendError(null);
         try {
-            if (nextStatus) {
-                // Reply and status change together: one save, one message to the resident (CONDOMINUS#16).
-                const updated = await occurrenceService.updateOccurrence(activeCondoId, sentFor, {
-                    status: nextStatus,
-                    ...(body ? { admin_response: body } : {}),
-                    notify_resident: notifyOnReply,
-                });
-                setSelected((current) => (current && current.id === updated.id ? updated : current));
-            } else {
-                const event = await occurrenceService.createOccurrenceEvent(activeCondoId, sentFor, {
-                    type: effectiveMode,
-                    body,
-                    ...(effectiveMode === 'public_reply' ? { notify_resident: notifyOnReply } : {}),
-                });
-                // A public reply changes first_response_at/admin_response on the occurrence.
-                // Mirror it here: the refetch below only refreshes the selected one
-                // when it is on the current page (there is no GET /occurrences/{id}).
-                if (effectiveMode === 'public_reply') {
-                    setSelected((current) =>
-                        current && current.id === event.occurrence_id
-                            ? {
-                                  ...current,
-                                  admin_response: body,
-                                  responded_at: event.created_at,
-                                  first_response_at: current.first_response_at ?? event.created_at,
-                              }
-                            : current,
-                    );
-                }
+            const event = await occurrenceService.createOccurrenceEvent(activeCondoId, sentFor, {
+                type: effectiveMode,
+                body,
+                ...(effectiveMode === 'public_reply' ? { notify_resident: notifyOnReply } : {}),
+            });
+            // A public reply changes first_response_at/admin_response on the occurrence.
+            // Mirror it here: the refetch below only refreshes the selected one
+            // when it is on the current page (there is no GET /occurrences/{id}).
+            if (effectiveMode === 'public_reply') {
+                setSelected((current) =>
+                    current && current.id === event.occurrence_id
+                        ? {
+                              ...current,
+                              admin_response: body,
+                              responded_at: event.created_at,
+                              first_response_at: current.first_response_at ?? event.created_at,
+                          }
+                        : current,
+                );
             }
             if (selectedIdRef.current === sentFor) {
                 setComposerText('');
                 setNotifyOnReply(true);
-                setReplyStatus('');
             }
             refreshAll();
         } catch (err) {
             if (selectedIdRef.current === sentFor) {
-                const fields = fieldErrors(err);
-                setSendError(
-                    fields.close_reason || fields.close_reason_note
-                        ? 'A ocorrência mudou. Atualize a página e tente novamente.'
-                        : describeApiError(err, 'Não foi possível registrar a mensagem.'),
-                );
+                setSendError(describeApiError(err, 'Não foi possível registrar a mensagem.'));
             }
         } finally {
             setIsSending(false);
@@ -1143,27 +1120,6 @@ export function TicketsInbox() {
                                         }`}
                                     />
 
-                                    {effectiveMode === 'public_reply' && replyStatusChoices.length > 0 && (
-                                        <div className="flex flex-wrap items-center gap-2 mt-3">
-                                            <label htmlFor="reply-status" className="text-sm font-medium text-foreground">
-                                                Status
-                                            </label>
-                                            <select
-                                                id="reply-status"
-                                                value={nextStatus ?? ''}
-                                                onChange={(e) => setReplyStatus(e.target.value as OccurrenceStatus | '')}
-                                                className={`${selectClass} min-h-11`}
-                                            >
-                                                <option value="">Manter como {STATUS_LABELS[selected.status]}</option>
-                                                {replyStatusChoices.map((s) => (
-                                                    <option key={s} value={s}>
-                                                        Mudar para {STATUS_LABELS[s]}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                    )}
-
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3">
                                         {effectiveMode === 'public_reply' ? (
                                             <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
@@ -1193,11 +1149,7 @@ export function TicketsInbox() {
                                                 ? 'Enviando...'
                                                 : effectiveMode === 'internal_note'
                                                   ? 'Salvar nota'
-                                                  : nextStatus && composerText.trim()
-                                                    ? 'Enviar e mudar status'
-                                                    : nextStatus
-                                                      ? 'Mudar status'
-                                                      : 'Enviar resposta'}
+                                                  : 'Enviar resposta'}
                                         </button>
                                     </div>
 
