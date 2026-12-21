@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
-import { useForm, useWatch, type Path } from 'react-hook-form';
+import { useController, useForm, useWatch, type Path } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as residentService from '../../services/residentService';
 import type { BackendResident, ResidentRelationship } from '../../services/residentService';
@@ -14,13 +14,27 @@ import {
 import { toast } from '../../lib/toast';
 import { Button } from '@/components/ui/Button';
 import { Form, FormField } from '@/components/ui/FormField';
+import { Combobox, type ComboboxOption } from '@/components/ui/Combobox';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 export interface UnitOption {
     id: string;
-    label: string;
+    number: string;
+    /** Block name; `null` when the unit has none. */
+    block: string | null;
+    /** Active residents of the unit (they help the search). */
+    residents: string[];
+}
+
+function unitComboboxOption(unit: UnitOption): ComboboxOption {
+    return {
+        value: unit.id,
+        label: unit.number,
+        group: unit.block ?? 'Sem bloco',
+        description: unit.residents.length ? unit.residents.join(', ') : 'Sem morador cadastrado',
+    };
 }
 
 interface ResidentFormDrawerProps {
@@ -116,6 +130,17 @@ export function ResidentFormDrawer({
     }, [condominiumId, resident, setValue]);
 
     const values = useWatch({ control });
+    // `useController`, not `<Controller>`: the Combobox is the FormField's direct child, so it takes the id and aria-*.
+    const { field: unitField } = useController({ control, name: 'unitId' });
+    const unitOptions = units.map(unitComboboxOption);
+    // The current unit, even if the list could not load.
+    if (resident?.unit && !units.some((u) => u.id === resident.unit?.id)) {
+        unitOptions.unshift({
+            value: resident.unit.id,
+            label: resident.unit.number,
+            group: resident.unit.block?.name ?? 'Sem bloco',
+        });
+    }
     const isResident = values.role === 'resident';
     const canSubmit = !submitting && !loadingDetail && residentFormSchema.safeParse(values).success;
 
@@ -229,24 +254,16 @@ export function ResidentFormDrawer({
                                             ) : undefined
                                         }
                                     >
-                                        <Select
-                                            {...register('unitId')}
-                                            // Controlled: the unit list may arrive after the drawer opens.
-                                            value={values.unitId ?? ''}
-                                        >
-                                            <option value="">Selecione a unidade</option>
-                                            {/* The current unit, even if the list could not load. */}
-                                            {resident?.unit && !units.some((u) => u.id === resident.unit?.id) && (
-                                                <option value={resident.unit.id}>
-                                                    {[resident.unit.block?.name, resident.unit.number].filter(Boolean).join(' · ')}
-                                                </option>
-                                            )}
-                                            {units.map((u) => (
-                                                <option key={u.id} value={u.id}>
-                                                    {u.label}
-                                                </option>
-                                            ))}
-                                        </Select>
+                                        <Combobox
+                                            ref={unitField.ref}
+                                            value={unitField.value ?? ''}
+                                            onChange={unitField.onChange}
+                                            onBlur={unitField.onBlur}
+                                            options={unitOptions}
+                                            placeholder="Selecione a unidade"
+                                            searchPlaceholder="Número, bloco ou morador"
+                                            emptyText="Nenhuma unidade encontrada."
+                                        />
                                     </FormField>
 
                                     <FormField label="Vínculo com a unidade" name="relationship" optional>

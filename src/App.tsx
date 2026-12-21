@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useState } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { AppHeader } from './components/layout/AppHeader';
 import { ADMIN_NAV, ADMIN_PAGE_TITLES, SYNDIC_MOBILE_BAR, SYNDIC_NAV, syndicPending } from './components/layout/navigation';
@@ -9,18 +9,22 @@ import { CondominiumDetail } from './pages/admin/CondominiumDetail';
 import { SyndicHeader } from './components/layout/SyndicHeader';
 import { SyndicDashboard } from './pages/SyndicDashboard';
 import { Residents } from './pages/syndic/Residents';
-import { Blocks } from './pages/syndic/Blocks';
 import { CommonAreas } from './pages/syndic/CommonAreas';
-import { Units } from './pages/syndic/Units';
+import { UnitsAndBlocks } from './pages/syndic/UnitsAndBlocks';
 import { TicketsInbox } from './pages/syndic/TicketsInbox';
 import { Reservations } from './pages/syndic/Reservations';
 import { Announcements } from './pages/syndic/Announcements';
 import { WhatsApp } from './pages/syndic/WhatsApp';
-import { WhatsAppDisconnectedBanner } from './components/layout/WhatsAppDisconnectedBanner';
+import { SyndicSidebarFooter } from './components/layout/SyndicSidebarFooter';
+import { SidebarWhatsAppStatus } from './components/layout/SidebarWhatsAppStatus';
+import { CondoSwitcher } from './components/layout/CondoSwitcher';
+import { isWhatsAppDropped, useWhatsAppConnection } from './contexts/WhatsAppConnectionContext';
 import { PendingAlerts } from './components/layout/PendingAlerts';
+import { GlobalSearchProvider } from './components/search/GlobalSearchProvider';
+import { SidebarSearchButton } from './components/search/GlobalSearchButton';
 import { WhatsAppConnectionProvider } from './contexts/WhatsAppConnectionProvider';
 import { DashboardSummaryProvider } from './contexts/DashboardSummaryProvider';
-import { usePendingCounts } from './contexts/DashboardSummaryContext';
+import { useDashboardSummary, usePendingCounts } from './contexts/DashboardSummaryContext';
 import { Login } from './pages/auth/Login';
 import { SelectCondominium } from './pages/auth/SelectCondominium';
 import { RequireAuth, RequireAdminAccess, RequireSyndicAccess } from './routes/guards';
@@ -33,7 +37,9 @@ import { PageContainer } from './components/ui/PageContainer';
 import { PageHeader } from './components/ui/PageHeader';
 import { Spinner } from './components/ui/Spinner';
 import { Toaster } from './components/ui/Toaster';
+import { TooltipProvider } from './components/ui/Tooltip';
 import { destinationForRole, hasAdminAccess } from './lib/roles';
+import { remountNonce } from './lib/remountLink';
 
 function ReportsLoadFailed() {
   return (
@@ -61,15 +67,13 @@ const DesignSystemCatalog = import.meta.env.DEV
   : null;
 
 function AdminLayout() {
-  const navigate = useNavigate();
   const location = useLocation();
   const activeItem = location.pathname.split('/')[2] || 'dashboard';
 
   return (
     <AppShell
-      items={ADMIN_NAV}
+      sections={ADMIN_NAV}
       activeItem={activeItem}
-      onNavigate={(id) => navigate(`/admin/${id}`)}
       header={<AppHeader title={ADMIN_PAGE_TITLES[activeItem] ?? 'Página não encontrada'} />}
     >
       <Routes>
@@ -83,67 +87,80 @@ function AdminLayout() {
   );
 }
 
-function SyndicLayout() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const activeItem = location.pathname.split('/').pop() || 'dashboard';
-  const pendingCounts = usePendingCounts();
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`;
+}
 
-  const handleNavigate = (id: string, query?: string) => {
-    if (id === 'dashboard') navigate('/syndic/dashboard');
-    if (id === 'residents') navigate('/syndic/residents');
-    if (id === 'blocks') navigate('/syndic/blocks');
-    if (id === 'common-areas') navigate('/syndic/common-areas');
-    if (id === 'units') navigate('/syndic/units');
-    // A pending badge opens the inbox on "Sem resposta" (FRONT #30).
-    if (id === 'tickets') navigate(query ? `/syndic/tickets?${query}` : '/syndic/tickets');
-    if (id === 'reservations') navigate('/syndic/reservations');
-    if (id === 'announcements') navigate('/syndic/announcements');
-    if (id === 'whatsapp') navigate('/syndic/whatsapp');
-    if (id === 'reports') navigate('/syndic/reports');
-  };
+function SyndicLayout() {
+  const location = useLocation();
+  // The page is the segment after /syndic (/syndic/units-blocks?tab=blocks → units-blocks).
+  const activeItem = location.pathname.split('/')[2] || 'dashboard';
+  const pendingCounts = usePendingCounts();
+  const { summary } = useDashboardSummary();
+  const { whatsapp } = useWhatsAppConnection();
+  const size = summary?.condominium;
+  const condoDetail = size ? `${plural(size.units, 'unidade', 'unidades')} · ${plural(size.blocks, 'bloco', 'blocos')}` : undefined;
+  const onWhatsAppPage = activeItem === 'whatsapp';
+
+  // A result of the global search (FRONT #62) or a notification of the bell (FRONT #58) opens its
+  // page again even when it is the page on screen: the pages read ?busca= and ?id= once, so they
+  // remount. Whatever was typed on that page (a reply not sent) is lost, as on any other navigation.
+  const linkNonce = remountNonce(location.state);
+  const [seenNonce, setSeenNonce] = useState(linkNonce);
+  const [pageKey, setPageKey] = useState(0);
+  if (linkNonce !== undefined && linkNonce !== seenNonce) {
+    setSeenNonce(linkNonce);
+    setPageKey((key) => key + 1);
+  }
 
   return (
-    <AppShell
-      items={SYNDIC_NAV}
-      mobileBarIds={SYNDIC_MOBILE_BAR}
-      activeItem={activeItem}
-      onNavigate={handleNavigate}
-      getPending={(id) => syndicPending(id, pendingCounts)}
-      header={<SyndicHeader activeItem={activeItem} />}
-      banner={<WhatsAppDisconnectedBanner onWhatsAppPage={activeItem === 'whatsapp'} />}
-      overlay={<PendingAlerts />}
-    >
-      <Routes>
-        <Route path="dashboard" element={<SyndicDashboard />} />
-        <Route path="residents" element={<Residents />} />
-        <Route path="blocks" element={<Blocks />} />
-        <Route path="common-areas" element={<CommonAreas />} />
-        <Route path="units" element={<Units />} />
-        <Route path="tickets" element={<TicketsInbox />} />
-        <Route path="reservations" element={<Reservations />} />
-        <Route path="announcements" element={<Announcements />} />
-        <Route path="whatsapp" element={<WhatsApp />} />
-        <Route
-          path="reports"
-          element={
-            <Suspense
-              fallback={
-                <PageContainer width="reading">
-                  <div className="flex justify-center py-16">
-                    <Spinner size="lg" label="Carregando relatório..." />
-                  </div>
-                </PageContainer>
-              }
-            >
-              <Reports />
-            </Suspense>
-          }
-        />
-        <Route index element={<Navigate to="/syndic/dashboard" replace />} />
-        <Route path="*" element={<NotFoundPage homePath="/syndic/dashboard" />} />
-      </Routes>
-    </AppShell>
+    <GlobalSearchProvider>
+      <AppShell
+        sections={SYNDIC_NAV}
+        mobileBarIds={SYNDIC_MOBILE_BAR}
+        activeItem={activeItem}
+        getPending={(id) => syndicPending(id, pendingCounts)}
+        renderTop={(collapsed) => <CondoSwitcher variant="sidebar" collapsed={collapsed} detail={condoDetail} />}
+        renderSearch={(collapsed) => <SidebarSearchButton collapsed={collapsed} />}
+        renderFooter={(collapsed) => <SyndicSidebarFooter collapsed={collapsed} onWhatsAppPage={onWhatsAppPage} />}
+        renderMoreExtra={(close) => <SidebarWhatsAppStatus active={onWhatsAppPage} onNavigate={close} />}
+        moreAlert={isWhatsAppDropped(whatsapp) ? 'WhatsApp desconectado' : null}
+        header={<SyndicHeader activeItem={activeItem} />}
+        overlay={<PendingAlerts />}
+      >
+        <Routes>
+          <Route path="dashboard" element={<SyndicDashboard />} />
+          <Route path="residents" element={<Residents key={pageKey} />} />
+          <Route path="units-blocks" element={<UnitsAndBlocks key={pageKey} />} />
+          {/* Old addresses (bookmarks, links): the tab of the merged page (FRONT #60). */}
+          <Route path="blocks" element={<Navigate to="/syndic/units-blocks?tab=blocks" replace />} />
+          <Route path="units" element={<Navigate to="/syndic/units-blocks?tab=units" replace />} />
+          <Route path="common-areas" element={<CommonAreas />} />
+          <Route path="tickets" element={<TicketsInbox key={pageKey} />} />
+          <Route path="reservations" element={<Reservations key={pageKey} />} />
+          <Route path="announcements" element={<Announcements key={pageKey} />} />
+          <Route path="whatsapp" element={<WhatsApp />} />
+          <Route
+            path="reports"
+            element={
+              <Suspense
+                fallback={
+                  <PageContainer width="reading">
+                    <div className="flex justify-center py-16">
+                      <Spinner size="lg" label="Carregando relatório..." />
+                    </div>
+                  </PageContainer>
+                }
+              >
+                <Reports />
+              </Suspense>
+            }
+          />
+          <Route index element={<Navigate to="/syndic/dashboard" replace />} />
+          <Route path="*" element={<NotFoundPage homePath="/syndic/dashboard" />} />
+        </Routes>
+      </AppShell>
+    </GlobalSearchProvider>
   );
 }
 
@@ -171,7 +188,7 @@ function RootRedirect() {
 
 function App() {
   return (
-    <>
+    <TooltipProvider>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route
@@ -217,7 +234,7 @@ function App() {
       </Routes>
       {/* Toasts de retorno das ações (§9.6): um só para o app inteiro. */}
       <Toaster />
-    </>
+    </TooltipProvider>
   );
 }
 

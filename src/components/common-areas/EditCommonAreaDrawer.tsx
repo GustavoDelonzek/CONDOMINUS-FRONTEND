@@ -6,6 +6,8 @@ import { IconButton } from '@/components/ui/IconButton';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
+import { TimePicker } from '@/components/ui/TimePicker';
+import { formatTimeSpan } from '@/lib/dateInput';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 export interface EditCommonAreaPayload {
@@ -205,40 +207,50 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
 
                         {usesSlots ? (
                             <div className="flex flex-col gap-3">
-                                {rules.slots.map((slot, index) => (
-                                    <div key={index} className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
-                                        <FormField label="Nome" optional className="basis-full min-w-0 sm:basis-0 sm:flex-1">
-                                            <Input
-                                                value={slot.label}
-                                                maxLength={MAX_SLOT_LABEL}
-                                                placeholder="Ex.: Noite"
-                                                onChange={(e) => updateSlot(index, { label: e.target.value })}
-                                            />
-                                        </FormField>
-                                        <FormField label="Início" required className="w-28 shrink-0">
-                                            <Input
-                                                type="time"
-                                                value={slot.start}
-                                                onChange={(e) => updateSlot(index, { start: e.target.value })}
-                                                invalid={!slot.start}
-                                            />
-                                        </FormField>
-                                        <FormField label="Fim" required className="w-28 shrink-0">
-                                            <Input
-                                                type="time"
-                                                value={slot.end}
-                                                onChange={(e) => updateSlot(index, { end: e.target.value })}
-                                                invalid={!slot.end}
-                                            />
-                                        </FormField>
-                                        <IconButton
-                                            variant="danger"
-                                            onClick={() => removeSlot(index)}
-                                            aria-label={`Remover período ${slot.label || index + 1}`}
-                                            icon={<Trash2 />}
-                                        />
-                                    </div>
-                                ))}
+                                {rules.slots.map((slot, index) => {
+                                    const span = formatTimeSpan(slot.start, slot.end, { overnight: true });
+                                    const overnight = !!slot.start && !!slot.end && slot.end < slot.start;
+                                    return (
+                                        <div key={index} className="flex flex-col gap-1">
+                                            <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+                                                <FormField label="Nome" optional className="basis-full min-w-0 sm:basis-0 sm:flex-1">
+                                                    <Input
+                                                        value={slot.label}
+                                                        maxLength={MAX_SLOT_LABEL}
+                                                        placeholder="Ex.: Noite"
+                                                        onChange={(e) => updateSlot(index, { label: e.target.value })}
+                                                    />
+                                                </FormField>
+                                                <FormField label="Início" required className="w-28 shrink-0">
+                                                    <TimePicker
+                                                        value={slot.start}
+                                                        onChange={(start) => updateSlot(index, { start })}
+                                                        invalid={!slot.start}
+                                                    />
+                                                </FormField>
+                                                <FormField label="Fim" required className="w-28 shrink-0">
+                                                    <TimePicker
+                                                        value={slot.end}
+                                                        onChange={(end) => updateSlot(index, { end })}
+                                                        invalid={!slot.end}
+                                                    />
+                                                </FormField>
+                                                <IconButton
+                                                    variant="danger"
+                                                    onClick={() => removeSlot(index)}
+                                                    aria-label={`Remover período ${slot.label || index + 1}`}
+                                                    icon={<Trash2 />}
+                                                />
+                                            </div>
+                                            {span && (
+                                                <p className="text-caption text-muted-foreground">
+                                                    Duração: {span}
+                                                    {overnight && ' (termina no dia seguinte)'}
+                                                </p>
+                                            )}
+                                        </div>
+                                    );
+                                })}
                             </div>
                         ) : (
                             <div className="grid grid-cols-2 gap-4">
@@ -247,22 +259,19 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
                                     required
                                     error={missingHours && !rules.opens_at ? 'Preencha o horário de abertura.' : undefined}
                                 >
-                                    <Input
-                                        type="time"
-                                        value={rules.opens_at}
-                                        onChange={(e) => updateRule('opens_at', e.target.value)}
-                                    />
+                                    <TimePicker value={rules.opens_at} onChange={(time) => updateRule('opens_at', time)} />
                                 </FormField>
                                 <FormField
                                     label="Fecha às"
                                     required
+                                    hint={
+                                        formatTimeSpan(rules.opens_at, rules.closes_at)
+                                            ? `Aberta por ${formatTimeSpan(rules.opens_at, rules.closes_at)}`
+                                            : undefined
+                                    }
                                     error={missingHours && !rules.closes_at ? 'Preencha o horário de fechamento.' : undefined}
                                 >
-                                    <Input
-                                        type="time"
-                                        value={rules.closes_at}
-                                        onChange={(e) => updateRule('closes_at', e.target.value)}
-                                    />
+                                    <TimePicker value={rules.closes_at} onChange={(time) => updateRule('closes_at', time)} />
                                 </FormField>
                             </div>
                         )}

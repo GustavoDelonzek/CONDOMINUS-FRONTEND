@@ -13,9 +13,13 @@ import {
     NavigationCatalog,
     PageCatalog,
     StatCardCatalog,
+    TabsTooltipCatalog,
+    CountPopoverCatalog,
 } from './catalog/CompositionSection';
 import { ChoiceCatalog, FormFieldCatalog, SelectCatalog } from './catalog/FormsSection';
 import { FoundationsSection } from './catalog/FoundationsSection';
+import { ComboboxCatalog, DateRangePickerCatalog } from './catalog/PickersSection';
+import { CommandCatalog } from './catalog/CommandSection';
 import { OverlayCatalog, ToastCatalog } from './catalog/OverlaysSection';
 
 /*
@@ -51,11 +55,16 @@ const TOC = [
             ['badge', 'Badge'],
             ['form-field', 'Campos'],
             ['select', 'Select e busca'],
+            ['date-pickers', 'Datas'],
+            ['combobox', 'Combobox e horário'],
+            ['command', 'Paleta e Kbd'],
             ['checkbox-switch', 'Checkbox e Switch'],
             ['card', 'Card'],
             ['stat-card', 'StatCard'],
             ['skeleton', 'Skeleton e Spinner'],
-            ['segmented-tabs', 'Abas e avatar'],
+            ['segmented-tabs', 'Abas, filtros e avatar'],
+            ['tabs-tooltip', 'Tabs e Tooltip'],
+            ['count-popover', 'CountBadge e Popover'],
         ],
     },
     {
@@ -116,11 +125,16 @@ function Catalog({ actions }: { actions?: ReactNode }) {
                 <BadgeCatalog />
                 <FormFieldCatalog />
                 <SelectCatalog />
+                <DateRangePickerCatalog />
+                <ComboboxCatalog />
+                <CommandCatalog />
                 <ChoiceCatalog />
                 <CardCatalog />
                 <StatCardCatalog />
                 <LoadingCatalog />
                 <NavigationCatalog />
+                <TabsTooltipCatalog />
+                <CountPopoverCatalog />
             </CatalogPart>
 
             <CatalogPart

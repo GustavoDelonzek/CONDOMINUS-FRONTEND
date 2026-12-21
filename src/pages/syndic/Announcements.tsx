@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
 import { ChevronRight, Megaphone, Plus, RefreshCw, Users } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
@@ -78,7 +79,13 @@ export function Announcements() {
     const [loadError, setLoadError] = useState<string | null>(null);
 
     const [formOpen, setFormOpen] = useState(false);
-    const [detailId, setDetailId] = useState<string | null>(null);
+    // ?id=<uuid> (a notification of the bell, FRONT #58) opens that announcement's deliveries. Read
+    // once and removed from the URL, as the inbox does with its links.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const [detailId, setDetailId] = useState<string | null>(() => searchParams.get('id'));
+    useEffect(() => {
+        if (searchParams.has('id')) setSearchParams({}, { replace: true });
+    }, [searchParams, setSearchParams]);
     const formPresence = useOverlayPresence(true, formOpen);
     const detailPresence = useOverlayPresence(detailId, detailId !== null);
 

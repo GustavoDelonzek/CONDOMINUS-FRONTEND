@@ -4,6 +4,8 @@ import { IconButton } from '@/components/ui/IconButton';
 import { Badge } from '@/components/ui/Badge';
 import { TONES } from '@/components/ui/badgeVariants';
 import { OCCURRENCE_PRIORITY, OCCURRENCE_STATUS, RESERVATION_STATUS } from '@/lib/status';
+import { OccurrencePriorityBadge, OccurrenceStatusBadge } from '@/components/tickets/OccurrenceBadges';
+import type { OccurrencePriority, OccurrenceStatus } from '@/services/occurrenceService';
 import { CatalogItem, Example } from './CatalogParts';
 
 /* Button, IconButton e Badge (docs/design-system.md §8.1 e §3.3). */
@@ -105,17 +107,14 @@ export function BadgeCatalog() {
                     Solid md com ponto
                 </Badge>
             </Example>
-            <Example title="Status de domínio (src/lib/status.ts): status em soft com ponto, prioridade em outline">
-                {Object.entries(OCCURRENCE_STATUS).map(([key, info]) => (
-                    <Badge key={key} tone={info.tone} dot>
-                        {info.label}
-                    </Badge>
+            <Example title="Status de domínio (src/lib/status.ts): o mesmo padrão soft; status com ponto, prioridade com ícone de barras">
+                {(Object.keys(OCCURRENCE_STATUS) as OccurrenceStatus[]).map((status) => (
+                    <OccurrenceStatusBadge key={status} status={status} />
                 ))}
-                {Object.entries(OCCURRENCE_PRIORITY).map(([key, info]) => (
-                    <Badge key={key} tone={info.tone} variant="outline">
-                        Prioridade {info.label.toLowerCase()}
-                    </Badge>
+                {(Object.keys(OCCURRENCE_PRIORITY) as OccurrencePriority[]).map((priority) => (
+                    <OccurrencePriorityBadge key={priority} priority={priority} />
                 ))}
+                <OccurrencePriorityBadge priority="high" withLabel />
                 {Object.entries(RESERVATION_STATUS).map(([key, info]) => (
                     <Badge key={key} tone={info.tone} dot>
                         {info.label}

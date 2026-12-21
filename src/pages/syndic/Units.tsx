@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
 import { Alert } from '@/components/ui/Alert';
 import { Link } from 'react-router-dom';
@@ -23,8 +25,6 @@ import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Card } from '@/components/ui/Card';
-import { PageContainer } from '@/components/ui/PageContainer';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { SkeletonList } from '@/components/ui/Skeleton';
 
@@ -40,7 +40,16 @@ function residentsLabel(names: string[]) {
     return rest > 0 ? `${shown} e mais ${rest}` : shown;
 }
 
-export function Units() {
+export interface UnitsProps {
+    /**
+     * Lugar das ações no cabeçalho da página ("Adicionar unidade"). O cabeçalho e as abas ficam em
+     * `UnitsAndBlocks` e não remontam ao trocar de aba; a ação desta aba entra por portal.
+     */
+    actionsSlot: HTMLElement | null;
+}
+
+/** Aba "Unidades" da página "Unidades e blocos" (FRONT #60). */
+export function Units({ actionsSlot }: UnitsProps) {
     const { activeCondoId } = useCondo();
     const [blocks, setBlocks] = useState<BackendBlock[]>([]);
     /** Blocks answered for this condominium: null while loading, false when the request failed. */
@@ -56,8 +65,19 @@ export function Units() {
     const [refreshToken, setRefreshToken] = useState(0);
     const [blocksRetry, setBlocksRetry] = useState(0);
 
-    const [filterBlockId, setFilterBlockId] = useState('');
-    const [filterNumber, setFilterNumber] = useState('');
+    // ?bloco=<id>&numero=402 (a unit picked in the global search, FRONT #62) opens the list filtered
+    // to it. Read once and then taken off the URL (the tab stays), as the other pages do.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const [filterBlockId, setFilterBlockId] = useState(() => searchParams.get('bloco') ?? '');
+    const [filterNumber, setFilterNumber] = useState(() => searchParams.get('numero') ?? '');
+    useEffect(() => {
+        if (searchParams.has('bloco') || searchParams.has('numero')) {
+            const rest = new URLSearchParams(searchParams);
+            rest.delete('bloco');
+            rest.delete('numero');
+            setSearchParams(rest, { replace: true });
+        }
+    }, [searchParams, setSearchParams]);
     const [filterFloor, setFilterFloor] = useState('');
     const number = useDebouncedValue(filterNumber.trim());
     const floor = useDebouncedValue(filterFloor.trim());
@@ -194,16 +214,14 @@ export function Units() {
     }
 
     return (
-        <PageContainer>
-            <PageHeader
-                title="Unidades"
-                description="Gerencie as unidades deste condomínio."
-                actions={
+        <>
+            {actionsSlot &&
+                createPortal(
                     <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
                         Adicionar unidade
-                    </Button>
-                }
-            />
+                    </Button>,
+                    actionsSlot,
+                )}
 
             {/* Filtros com rótulo visível e larguras iguais; no celular, número e andar lado a lado (FRONT #43). */}
             <div role="search" aria-label="Filtrar unidades" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -272,7 +290,7 @@ export function Units() {
                             description="Toda unidade pertence a um bloco. Crie os blocos do condomínio e volte para cadastrar as unidades."
                             action={
                                 <Button asChild>
-                                    <Link to="/syndic/blocks">
+                                    <Link to="/syndic/units-blocks?tab=blocks">
                                         <Plus aria-hidden="true" />
                                         Adicionar bloco
                                     </Link>
@@ -363,6 +381,6 @@ export function Units() {
                 onConfirm={handleDelete}
                 onCancel={() => setDeleteTarget(null)}
             />
-        </PageContainer>
+        </>
     );
 }

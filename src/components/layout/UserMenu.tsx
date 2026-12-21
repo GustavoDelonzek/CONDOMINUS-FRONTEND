@@ -1,12 +1,24 @@
-import { useEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, LogOut } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCondo } from '../../contexts/CondoContext';
 import { ROLE_LABELS, hasAdminAccess, panelMemberships } from '../../lib/roles';
+import { cn } from '@/lib/utils';
+import { Tooltip } from '@/components/ui/Tooltip';
+
+export interface UserMenuProps {
+  /**
+   * `header` (padrão): só as iniciais, menu abrindo para baixo. `sidebar`: rodapé do menu lateral
+   * (FRONT #60), com nome e papel, menu abrindo para cima.
+   */
+  variant?: 'header' | 'sidebar';
+  /** Menu lateral recolhido: só as iniciais, com o nome na dica. */
+  collapsed?: boolean;
+}
 
 /** Menu of the logged user: who is in, switch condominium and log out (FRONT #26). */
-export function UserMenu() {
+export function UserMenu({ variant = 'header', collapsed = false }: UserMenuProps) {
   const { user, memberships, logout } = useAuth();
   const { activeMembership } = useCondo();
   const navigate = useNavigate();
@@ -14,6 +26,7 @@ export function UserMenu() {
   const [loggingOut, setLoggingOut] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -62,32 +75,71 @@ export function UserMenu() {
     navigate('/login', { replace: true });
   }
 
+  const sidebar = variant === 'sidebar';
+  const roleLabel = activeMembership ? ROLE_LABELS[activeMembership.role] : null;
+
+  const avatar = (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'shrink-0 rounded-full bg-primary-soft border border-primary/20 flex items-center justify-center text-primary font-semibold',
+        sidebar ? 'size-8 text-caption' : 'size-9 text-body-sm',
+      )}
+    >
+      {user.initials}
+    </span>
+  );
+
+  const trigger = (
+    <button
+      ref={buttonRef}
+      type="button"
+      onClick={() => setOpen((v) => !v)}
+      // The initials are the visible text, so they are part of the name (WCAG 2.5.3, FRONT #42).
+      // Expanded in the sidebar, the visible name and role are the name ("Menu de" only for screen readers).
+      aria-label={sidebar && !collapsed ? undefined : `Menu de ${user.name}, iniciais ${user.initials}`}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls={open ? panelId : undefined}
+      className={cn(
+        'flex items-center cursor-pointer',
+        sidebar
+          ? cn('w-full min-h-11 lg:min-h-10 gap-3 rounded-md transition-colors duration-150 hover:bg-accent', collapsed ? 'justify-center' : 'px-1 py-1')
+          : 'w-11 h-11 rounded-full justify-center',
+      )}
+    >
+      {avatar}
+      {sidebar && !collapsed && (
+        <span className="flex min-w-0 flex-1 flex-col text-left">
+          <span className="truncate text-body-sm font-medium text-foreground">
+            <span className="sr-only">Menu de </span>
+            {user.name}
+          </span>
+          {roleLabel && ' '}
+          {roleLabel && <span className="truncate text-caption text-muted-foreground">{roleLabel}</span>}
+        </span>
+      )}
+    </button>
+  );
+
   return (
     <div className="relative" ref={containerRef} onKeyDown={handleKeyDown} onBlur={handleBlur}>
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        // The initials are the visible text, so they are part of the name (WCAG 2.5.3, FRONT #42).
-        aria-label={`Menu de ${user.name}, iniciais ${user.initials}`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls="user-menu-panel"
-        className="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer"
-      >
-        <span
-          aria-hidden="true"
-          className="w-9 h-9 rounded-full bg-brand/10 border border-brand/20 flex items-center justify-center text-brand font-semibold text-body-sm"
-        >
-          {user.initials}
-        </span>
-      </button>
+      {sidebar && collapsed ? (
+        <Tooltip side="right" content={roleLabel ? `${user.name} · ${roleLabel}` : user.name}>
+          {trigger}
+        </Tooltip>
+      ) : (
+        trigger
+      )}
 
       {open && (
         <div
-          id="user-menu-panel"
-          // eslint-disable-next-line design/no-arbitrary-value -- no celular o menu não passa da tela: largura da viewport menos as margens de 16 px.
-          className="absolute right-0 mt-1 w-64 max-w-[calc(100vw-2rem)] bg-card border border-border rounded-xl shadow-md py-2 z-dropdown"
+          id={panelId}
+          className={cn(
+            'absolute w-64 bg-card border border-border rounded-xl shadow-md py-2 z-dropdown',
+            // eslint-disable-next-line design/no-arbitrary-value -- no celular o menu não passa da tela: largura da viewport menos as margens de 16 px.
+            sidebar ? 'left-0 bottom-full mb-2' : 'right-0 mt-1 max-w-[calc(100vw-2rem)]',
+          )}
         >
           <div className="px-4 pt-1 pb-3 border-b border-border">
             <p className="text-body-sm font-semibold text-foreground truncate">{user.name}</p>

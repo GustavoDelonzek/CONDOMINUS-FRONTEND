@@ -1,21 +1,26 @@
 import { useState } from 'react';
-import { AlertTriangle, CalendarDays, Clock, Layers, Pencil, Plus, Star, Tag, Ticket, Trash2 } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarDays, Clock, Layers, MessageSquare, Pencil, Plus, Star, Tag, Ticket, Trash2 } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { CountBadge } from '@/components/ui/CountBadge';
 import { DataList, type DataListColumn } from '@/components/ui/DataList';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { FilterChip } from '@/components/ui/FilterChip';
 import { IconButton } from '@/components/ui/IconButton';
 import { InfoDisclosure } from '@/components/ui/InfoDisclosure';
 import { InitialsAvatar } from '@/components/ui/InitialsAvatar';
 import { Pagination } from '@/components/ui/Pagination';
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { Skeleton, SkeletonList } from '@/components/ui/Skeleton';
 import { Spinner } from '@/components/ui/Spinner';
 import { StatCard } from '@/components/ui/StatCard';
 import { StepIndicator } from '@/components/ui/StepIndicator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { colorFor, initialsFor } from '@/lib/avatar';
 import { kpiDelta } from '@/lib/kpiDelta';
 import { OCCURRENCE_STATUS } from '@/lib/status';
@@ -351,21 +356,24 @@ export function FeedbackCatalog() {
 }
 
 type Filter = 'open' | 'in_progress' | 'resolved';
-type WideFilter = 'all' | 'open' | 'in_progress' | 'resolved' | 'closed';
+type WideFilter = 'open' | 'in_progress' | 'resolved' | 'all';
 
 export function NavigationCatalog() {
     const [filter, setFilter] = useState<Filter>('open');
     const [loadingFilter, setLoadingFilter] = useState<Filter>('open');
-    const [wide, setWide] = useState<WideFilter>('all');
+    const [wide, setWide] = useState<WideFilter>('open');
     const [view, setView] = useState<'list' | 'calendar'>('list');
+    const [mode, setMode] = useState<'reply' | 'note'>('note');
+    const [unanswered, setUnanswered] = useState(false);
+    const [chips, setChips] = useState(['Categoria: Limpeza', 'Prioridade: Alta', 'Status: Encerrada']);
     return (
         <CatalogItem
             id="segmented-tabs"
-            title="SegmentedTabs, InfoDisclosure, StepIndicator e InitialsAvatar"
-            description="Filtro de escolha única com aria-pressed; explicação que abre por clique ou teclado; passos do login; avatar decorativo."
+            title="SegmentedTabs, FilterChip, InfoDisclosure, StepIndicator e InitialsAvatar"
+            description="Filtro de escolha única com aria-pressed; chip de filtro (liga/desliga ou aplicado, removível); explicação que abre por clique ou teclado; passos do login; avatar decorativo."
             doc={{ anchor: '95-filtros-e-busca', section: '§9.5' }}
         >
-            <Example title="SegmentedTabs: com contadores, carregando (–) e com 5 opções (rola na horizontal)" className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+            <Example title="SegmentedTabs: com contadores, carregando (–) e 4 opções empilhadas (layout stacked, coluna da lista de Ocorrências)" className="grid grid-cols-1 gap-4 xl:grid-cols-3">
                 <SegmentedTabs
                     label="Status (exemplo)"
                     value={filter}
@@ -386,20 +394,22 @@ export function NavigationCatalog() {
                         { value: 'resolved', label: 'Resolvidas', count: null },
                     ]}
                 />
-                <SegmentedTabs
-                    label="Status com cinco opções (exemplo)"
-                    value={wide}
-                    onChange={setWide}
-                    options={[
-                        { value: 'all', label: 'Todas', count: 58 },
-                        { value: 'open', label: 'Abertas', count: 12 },
-                        { value: 'in_progress', label: 'Em andamento', count: 3 },
-                        { value: 'resolved', label: 'Resolvidas', count: 40 },
-                        { value: 'closed', label: 'Encerradas', count: 3 },
-                    ]}
-                />
+                <div className="w-full max-w-72">
+                    <SegmentedTabs
+                        label="Status com quatro opções (exemplo)"
+                        layout="stacked"
+                        value={wide}
+                        onChange={setWide}
+                        options={[
+                            { value: 'open', label: 'Abertas', count: 12 },
+                            { value: 'in_progress', label: 'Andamento', count: 3 },
+                            { value: 'resolved', label: 'Resolvidas', count: 140 },
+                            { value: 'all', label: 'Todas', count: 158 },
+                        ]}
+                    />
+                </div>
             </Example>
-            <Example title="SegmentedTabs sem contador: alternância de visualização (Lista | Calendário das Reservas)">
+            <Example title="SegmentedTabs sem contador: alternância de visualização (Lista | Calendário das Reservas) e tipo de mensagem da ocorrência (Responder desabilitado quando encerrada)">
                 <div className="w-full sm:w-72">
                     <SegmentedTabs
                         label="Visualização (exemplo)"
@@ -411,6 +421,36 @@ export function NavigationCatalog() {
                         ]}
                     />
                 </div>
+                <div className="w-full sm:w-72">
+                    <SegmentedTabs
+                        label="Tipo de mensagem (exemplo)"
+                        value={mode}
+                        onChange={setMode}
+                        options={[
+                            { value: 'reply', label: 'Responder', disabled: true, title: 'Ocorrência encerrada: não aceita novas respostas' },
+                            { value: 'note', label: 'Nota interna' },
+                        ]}
+                    />
+                </div>
+            </Example>
+            <Example title="FilterChip: recorte que liga e desliga (aria-pressed) e filtros aplicados, removíveis no X, com Limpar filtros">
+                <FilterChip pressed={unanswered} onClick={() => setUnanswered((v) => !v)} icon={<MessageSquare />}>
+                    Sem resposta (2)
+                </FilterChip>
+                {chips.map((chip) => (
+                    <FilterChip key={chip} onRemove={() => setChips((list) => list.filter((c) => c !== chip))} removeLabel={`Remover filtro ${chip}`}>
+                        {chip}
+                    </FilterChip>
+                ))}
+                {chips.length > 0 ? (
+                    <Button variant="ghost" size="sm" onClick={() => setChips([])}>
+                        Limpar filtros
+                    </Button>
+                ) : (
+                    <Button variant="ghost" size="sm" onClick={() => setChips(['Categoria: Limpeza', 'Prioridade: Alta', 'Status: Encerrada'])}>
+                        Restaurar exemplo
+                    </Button>
+                )}
             </Example>
             <Example title="InfoDisclosure">
                 <InfoDisclosure info="O morador ainda não respondeu à mensagem de boas-vindas do bot.">
@@ -431,6 +471,84 @@ export function NavigationCatalog() {
                     </span>
                 ))}
                 <InitialsAvatar initials={initialsFor('Marina Costa')} color={colorFor('Marina Costa')} size="md" />
+            </Example>
+        </CatalogItem>
+    );
+}
+
+export function TabsTooltipCatalog() {
+    const [tab, setTab] = useState('units');
+    return (
+        <CatalogItem
+            id="tabs-tooltip"
+            title="Tabs e Tooltip"
+            description="Tabs: abas WAI-ARIA (tablist, setas) quando trocam o conteúdo da página, como Unidades | Blocos; filtro de lista é SegmentedTabs. Tooltip: dica no hover e no foco, em z-popover; não substitui o aria-label."
+            doc={{ anchor: '8-catálogo-de-componentes', section: '§8' }}
+        >
+            <Example title="Tabs (sublinhado; 44 px no celular, 40 px no desktop)">
+                <Tabs value={tab} onValueChange={setTab} className="flex w-full flex-col gap-4">
+                    <TabsList aria-label="Unidades e blocos (exemplo)">
+                        <TabsTrigger value="units">Unidades</TabsTrigger>
+                        <TabsTrigger value="blocks">Blocos</TabsTrigger>
+                        <TabsTrigger value="off" disabled>
+                            Desabilitada
+                        </TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="units" className="text-body-sm text-muted-foreground">
+                        Conteúdo da aba Unidades.
+                    </TabsContent>
+                    <TabsContent value="blocks" className="text-body-sm text-muted-foreground">
+                        Conteúdo da aba Blocos.
+                    </TabsContent>
+                </Tabs>
+            </Example>
+            <Example title="Tooltip: passe o mouse ou foque com Tab (lados top e right)">
+                <Tooltip content="Editar Bloco A">
+                    <IconButton aria-label="Editar Bloco A" icon={<Pencil />} />
+                </Tooltip>
+                <Tooltip side="right" content="Reservas · 2 reservas aguardando sua decisão">
+                    <IconButton variant="secondary" aria-label="Reservas, 2 reservas aguardando sua decisão" icon={<CalendarDays />} />
+                </Tooltip>
+            </Example>
+        </CatalogItem>
+    );
+}
+
+export function CountPopoverCatalog() {
+    return (
+        <CatalogItem
+            id="count-popover"
+            title="CountBadge e Popover"
+            description="CountBadge: número de um item (aria-hidden; o nome do controle diz o que conta). Neutro para fila de trabalho do menu (branco no item ativo), marca para novidade não lida (sino). Popover: painel ancorado no gatilho, fecha com Esc e devolve o foco a ele."
+            doc={{ anchor: '8-catálogo-de-componentes', section: '§8' }}
+        >
+            <Example title="CountBadge: neutro, neutro ativo, marca, 99+ e no canto de um ícone">
+                <CountBadge count={2} />
+                <span className="inline-flex rounded-md bg-sidebar-active-bg p-2">
+                    <CountBadge count={2} active />
+                </span>
+                <CountBadge count={3} tone="brand" />
+                <CountBadge count={120} />
+                <span className="relative inline-flex">
+                    <IconButton variant="secondary" aria-label="Notificações, 3 não lidas" icon={<Bell size={20} strokeWidth={1.75} />} />
+                    <CountBadge count={3} tone="brand" placement="corner" className="pointer-events-none -top-1 -right-1" />
+                </span>
+            </Example>
+            <Example title="Popover com PopoverClose (como o sino): abra com clique ou Enter, feche com Esc">
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="secondary">Abrir popover</Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="end" className="flex w-72 flex-col gap-3 p-4" aria-label="Exemplo de popover">
+                        <p className="text-h3 text-foreground">Painel ancorado</p>
+                        <p className="text-body-sm text-muted-foreground">Como a central de notificações do sino. No celular, a central usa um Sheet.</p>
+                        <PopoverClose asChild>
+                            <Button variant="ghost" size="sm">
+                                Fechar
+                            </Button>
+                        </PopoverClose>
+                    </PopoverContent>
+                </Popover>
             </Example>
         </CatalogItem>
     );

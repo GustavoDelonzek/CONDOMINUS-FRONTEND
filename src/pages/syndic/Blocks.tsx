@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
 import { Alert } from '@/components/ui/Alert';
 import { Plus, Pencil, Trash2, Layers } from 'lucide-react';
@@ -16,11 +17,18 @@ import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { BlockFormDrawer } from '@/components/blocks/BlockFormDrawer';
 import { Card } from '@/components/ui/Card';
-import { PageContainer } from '@/components/ui/PageContainer';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonList } from '@/components/ui/Skeleton';
 
-export function Blocks() {
+export interface BlocksProps {
+    /**
+     * Lugar das ações no cabeçalho da página ("Adicionar bloco"). O cabeçalho e as abas ficam em
+     * `UnitsAndBlocks` e não remontam ao trocar de aba; a ação desta aba entra por portal.
+     */
+    actionsSlot: HTMLElement | null;
+}
+
+/** Aba "Blocos" da página "Unidades e blocos" (FRONT #60). */
+export function Blocks({ actionsSlot }: BlocksProps) {
     const { activeCondoId } = useCondo();
     const [items, setItems] = useState<BackendBlock[]>([]);
     /** Units per block; null while loading or if the units did not load. */
@@ -106,16 +114,14 @@ export function Blocks() {
     }
 
     return (
-        <PageContainer>
-            <PageHeader
-                title="Blocos"
-                description="Gerencie os blocos deste condomínio."
-                actions={
+        <>
+            {actionsSlot &&
+                createPortal(
                     <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
                         Adicionar bloco
-                    </Button>
-                }
-            />
+                    </Button>,
+                    actionsSlot,
+                )}
 
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
             {unitCountsError && !loadError && (
@@ -191,6 +197,6 @@ export function Blocks() {
                 onConfirm={handleDelete}
                 onCancel={() => setDeleteTarget(null)}
             />
-        </PageContainer>
+        </>
     );
 }

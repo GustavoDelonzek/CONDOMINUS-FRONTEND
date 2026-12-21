@@ -68,9 +68,6 @@ export function FormFieldCatalog() {
                     <Label htmlFor="catalog-input-sm">Input size sm (32 px no desktop)</Label>
                     <Input id="catalog-input-sm" size="sm" placeholder="Filtro de toolbar" />
                 </div>
-                <FormField label="Data" hint="Tipos nativos herdam o mesmo estilo.">
-                    <Input type="date" defaultValue="2026-12-20" />
-                </FormField>
             </Example>
             <Example title="Textarea" className={GRID}>
                 <FormField label="Descrição" counter={`${note.length}/120`}>
@@ -95,7 +92,7 @@ export function SelectCatalog() {
         <CatalogItem
             id="select"
             title="Select e SearchInput"
-            description="Select é o <select> nativo estilizado. SearchInput exige aria-label (sem label visível)."
+            description="Select é o <select> nativo estilizado, para lista curta e fixa; lista longa ou com busca usa o Combobox. SearchInput exige aria-label (sem label visível)."
             doc={FIELD_DOC}
         >
             <Example title="Select" className={GRID}>

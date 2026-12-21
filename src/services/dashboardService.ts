@@ -10,6 +10,15 @@ export interface PendingOccurrence {
   priority: OccurrencePriority;
   created_at: string;
   age_seconds: number;
+  /** Who opened it, by the name this condominium gave; null for a porter's or a removed user (FRONT #61). */
+  resident?: PendingResident | null;
+  /** "Bloco B - 402", "Unidade 101" or "Portaria" (FRONT #61). */
+  location?: string;
+}
+
+export interface PendingResident {
+  id: string;
+  name: string | null;
 }
 
 export interface PendingReservation {
@@ -23,6 +32,10 @@ export interface PendingReservation {
   end_time: string | null;
   created_at: string;
   age_seconds: number;
+  /** Who asked (FRONT #61). */
+  resident?: PendingResident | null;
+  /** "Bloco B - 402" or "Unidade 101"; null without a unit (FRONT #61). */
+  location?: string | null;
 }
 
 /** Last state stored for the instance (not asked to the provider). */
@@ -70,6 +83,8 @@ export interface DashboardSummary {
     to: string;
     /** First day (YYYY-MM-DD) in the condominium's time zone, for date_from. */
     date_from: string;
+    /** Last day (YYYY-MM-DD), for date_to (FRONT #61). */
+    date_to?: string;
     timezone: string;
   };
   kpis: {
@@ -81,7 +96,11 @@ export interface DashboardSummary {
       /** Sample size of the median. */
       responded_in_period: number;
     };
-    reservations: { pending: number };
+    reservations: {
+      pending: number;
+      /** When the oldest pending request was made, null without any (FRONT #61). */
+      oldest_pending_at?: string | null;
+    };
     bot: DashboardBotNumbers;
     /**
      * The same numbers for the `days` whole days right before the period (FRONT #51); null when
@@ -98,8 +117,12 @@ export interface DashboardSummary {
     reservations: { total: number; items: PendingReservation[] };
   };
   whatsapp: DashboardWhatsApp;
+  /** Size of the condominium, under its name in the menu (FRONT #60). Older backends do not send it. */
+  condominium?: { units: number; blocks: number };
   /** When it was computed: the API caches it for up to 60 s. */
   generated_at: string;
+  /** Unread notifications of the user (the bell, FRONT #58); never cached. Older backends do not send it. */
+  notifications?: { unread: number };
 }
 
 interface DashboardSummaryResponse {
@@ -114,14 +137,68 @@ interface DashboardSummaryResponse {
 export const SUMMARY_PERIOD_DAYS = 30;
 export const SUMMARY_PENDING_LIMIT = 5;
 
-/** Home of the panel (CONDOMINUS#32): pending items, KPIs of the period and the WhatsApp state. */
+/**
+ * Home of the panel (CONDOMINUS#32): pending items, KPIs of the period and the WhatsApp state.
+ * The period is the last `days` days, or a chosen one (`{ from, to }`, days of the condominium,
+ * both inclusive, FRONT #61).
+ */
 export async function getDashboardSummary(
   condominiumId: string,
-  days = SUMMARY_PERIOD_DAYS,
+  period: number | { from: string; to: string } = SUMMARY_PERIOD_DAYS,
   limit = SUMMARY_PENDING_LIMIT
 ) {
-  const response = await apiRequest<DashboardSummaryResponse>(`/v1/dashboard/summary?days=${days}&limit=${limit}`, {
+  const query =
+    typeof period === 'number'
+      ? `days=${period}`
+      : `from=${encodeURIComponent(period.from)}&to=${encodeURIComponent(period.to)}`;
+  const response = await apiRequest<DashboardSummaryResponse>(`/v1/dashboard/summary?${query}&limit=${limit}`, {
     condoId: condominiumId,
   });
+  return response.data;
+}
+
+/** Kinds of a row of "Atividade recente" (FRONT #61). */
+export type DashboardActivityType =
+  | 'occurrence_created'
+  | 'occurrence_replied'
+  | 'occurrence_status_changed'
+  | 'reservation_requested'
+  | 'reservation_confirmed'
+  | 'reservation_denied'
+  | 'reservation_canceled'
+  | 'reservation_completed'
+  | 'announcement_sent';
+
+export interface DashboardActivityItem {
+  /** Unique in the feed ("occurrence_event:<uuid>"). */
+  id: string;
+  type: DashboardActivityType;
+  occurred_at: string;
+  /** Who did it; `is_me` when it was the person asking. Null for the system or the scheduler. */
+  actor: { id: string; name: string | null; is_me: boolean } | null;
+  /** How an occurrence was opened: "whatsapp" or "panel". */
+  channel: string | null;
+  /** The new status of occurrence_status_changed. */
+  status: string | null;
+  subject: {
+    kind: 'occurrence' | 'reservation' | 'announcement';
+    id: string | null;
+    protocol: string | null;
+    /** Occurrence title, common area or announcement title. */
+    title: string | null;
+    /** Occurrence category, to take its prefix off the title. */
+    category?: OccurrenceCategory | null;
+    start_time?: string | null;
+  };
+  /** announcement_sent: how many received it (sent) of how many. */
+  recipients?: { total: number; sent: number; pending: number };
+}
+
+/** "Atividade recente" of the home (FRONT #61): what happened lately, newest first. */
+export async function getDashboardActivity(condominiumId: string, limit = 8) {
+  const response = await apiRequest<{ status_code: number; data: DashboardActivityItem[] }>(
+    `/v1/dashboard/activity?limit=${limit}`,
+    { condoId: condominiumId }
+  );
   return response.data;
 }
