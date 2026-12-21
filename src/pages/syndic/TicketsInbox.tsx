@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
     Filter,
     Phone,
@@ -340,6 +340,16 @@ export function TicketsInbox() {
     }
     const [refreshToken, setRefreshToken] = useState(0);
     const filterRef = useRef<HTMLDivElement>(null);
+    const filterButtonRef = useRef<HTMLButtonElement>(null);
+    const filterPanelRef = useRef<HTMLDivElement>(null);
+    const listColumnRef = useRef<HTMLDivElement>(null);
+    const appliedChipsRef = useRef<HTMLDivElement>(null);
+    // Where the focus goes after a filter chip (or "Limpar filtros") unmounts (§9.5): the chip now at
+    // that position, the previous one, or the "Filtrar" button when none is left.
+    const pendingChipFocusRef = useRef<number | 'filter' | null>(null);
+    // The filter panel is clipped by the page (overflow hidden): it never goes past the viewport and
+    // scrolls inside when the screen is short (FRONT #63).
+    const [filterPanelMaxHeight, setFilterPanelMaxHeight] = useState<number | undefined>(undefined);
     // The first occurrence is opened only on the first load of a condominium (and only on wide screens);
     // later fetches (page, search, filters) must not open one, or on small
     // screens the list would be hidden behind a detail the user did not pick.
@@ -397,6 +407,22 @@ export function TicketsInbox() {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
+    useLayoutEffect(() => {
+        if (!filterPanelOpen) return;
+        function fitPanel() {
+            const panel = filterPanelRef.current;
+            if (!panel) return;
+            // Bounded by the list column (it ends above the mobile bottom bar), 16 px from its bottom edge.
+            const columnBottom = listColumnRef.current?.getBoundingClientRect().bottom ?? window.innerHeight;
+            const bottomGap = 16;
+            const limit = Math.min(columnBottom, window.innerHeight);
+            setFilterPanelMaxHeight(Math.max(0, Math.floor(limit - panel.getBoundingClientRect().top - bottomGap)));
+        }
+        fitPanel();
+        window.addEventListener('resize', fitPanel);
+        return () => window.removeEventListener('resize', fitPanel);
+    }, [filterPanelOpen]);
+
     // Another condominium: nothing of the previous one stays on screen.
     const [listedCondoId, setListedCondoId] = useState(activeCondoId);
     if (activeCondoId !== listedCondoId) {
@@ -447,6 +473,15 @@ export function TicketsInbox() {
             : []),
     ];
     const hasExtraFilters = appliedFilters.length > 0;
+
+    useEffect(() => {
+        const pending = pendingChipFocusRef.current;
+        if (pending === null) return;
+        pendingChipFocusRef.current = null;
+        const chips = appliedChipsRef.current?.querySelectorAll<HTMLButtonElement>('[data-applied-filter]');
+        const target = pending === 'filter' ? null : (chips?.[pending] ?? chips?.[pending - 1] ?? null);
+        (target ?? filterButtonRef.current)?.focus();
+    }, [appliedFilters.length]);
     const listKey = `${activeCondoId}|${refreshToken}|${unansweredOnly}|${JSON.stringify(params)}`;
 
     useEffect(() => {
@@ -625,6 +660,16 @@ export function TicketsInbox() {
         setPage(1);
     }
 
+    function removeAppliedFilter(index: number, remove: () => void) {
+        pendingChipFocusRef.current = index;
+        remove();
+    }
+
+    function clearFiltersAndFocusFilter() {
+        pendingChipFocusRef.current = 'filter';
+        clearFilters();
+    }
+
     function clearFilters() {
         setFilterStatus('');
         setFilterPriority('');
@@ -784,6 +829,7 @@ export function TicketsInbox() {
     return (
         <PageContainer fill className="relative lg:flex-row">
             <div
+                ref={listColumnRef}
                 className={`
         w-full lg:w-80 xl:w-96 flex flex-col flex-1 lg:flex-none min-h-0 bg-card border-r border-border lg:shrink-0 z-sticky
         ${selectedId ? 'hidden lg:flex' : 'flex'}
@@ -796,6 +842,7 @@ export function TicketsInbox() {
                         actions={
                             <div className="relative" ref={filterRef}>
                                 <IconButton
+                                    ref={filterButtonRef}
                                     onClick={() => setFilterPanelOpen((v) => !v)}
                                     title="Filtrar"
                                     aria-label={
@@ -819,7 +866,11 @@ export function TicketsInbox() {
                                 )}
 
                                 {filterPanelOpen && (
-                                    <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-md p-4 z-dropdown flex flex-col gap-4">
+                                    <div
+                                        ref={filterPanelRef}
+                                        style={{ maxHeight: filterPanelMaxHeight }}
+                                        className="absolute right-0 top-full mt-2 w-72 overflow-y-auto overscroll-contain custom-scrollbar bg-card border border-border rounded-xl shadow-md p-4 z-dropdown flex flex-col gap-4"
+                                    >
                                         <div className="flex items-center justify-between">
                                             <p className="text-overline text-muted-foreground">Filtros</p>
                                             <IconButton
@@ -830,7 +881,7 @@ export function TicketsInbox() {
                                             />
                                         </div>
 
-                                        <FormField label="Status" hint="Encerradas aparecem em Todas.">
+                                        <FormField label="Status">
                                             <Select
                                                 value={activeTab === 'all' ? filterStatus : activeTab}
                                                 onChange={(e) => changeStatusFilter(e.target.value as OccurrenceStatus | '')}
@@ -903,7 +954,7 @@ export function TicketsInbox() {
                                         </FormField>
 
                                         {hasExtraFilters && (
-                                            <Button variant="ghost" size="sm" className="self-start" onClick={clearFilters}>
+                                            <Button variant="ghost" size="sm" className="self-start" onClick={clearFiltersAndFocusFilter}>
                                                 Limpar filtros
                                             </Button>
                                         )}
@@ -938,7 +989,7 @@ export function TicketsInbox() {
 
                     {/* Recortes e filtros aplicados, todos como chip (FRONT #63): "Sem resposta" liga e desliga; os do funil saem no X. */}
                     {(activeTab === 'open' || hasExtraFilters) && (
-                        <div role="group" aria-label="Filtros aplicados" className="flex flex-wrap items-center gap-2 mt-3">
+                        <div ref={appliedChipsRef} role="group" aria-label="Filtros aplicados" className="flex flex-wrap items-center gap-2 mt-3">
                             {activeTab === 'open' && (
                                 <FilterChip
                                     pressed={onlyUnanswered}
@@ -957,13 +1008,18 @@ export function TicketsInbox() {
                                     )}
                                 </FilterChip>
                             )}
-                            {appliedFilters.map((filter) => (
-                                <FilterChip key={filter.key} onRemove={filter.remove} removeLabel={`Remover filtro ${filter.label}`}>
+                            {appliedFilters.map((filter, index) => (
+                                <FilterChip
+                                    key={filter.key}
+                                    data-applied-filter=""
+                                    onRemove={() => removeAppliedFilter(index, filter.remove)}
+                                    removeLabel={`Remover filtro ${filter.label}`}
+                                >
                                     {filter.label}
                                 </FilterChip>
                             ))}
                             {hasExtraFilters && (
-                                <Button variant="ghost" size="sm" onClick={clearFilters}>
+                                <Button variant="ghost" size="sm" onClick={clearFiltersAndFocusFilter}>
                                     Limpar filtros
                                 </Button>
                             )}

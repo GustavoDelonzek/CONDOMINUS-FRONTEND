@@ -687,6 +687,14 @@ abas mostram skeleton enquanto carregam, nunca "(0)" provisório.
   ("Sem resposta (2)", liga e desliga) e cada filtro do funil aplicado ("Categoria: Limpeza ×"),
   removível no próprio chip. Com algum filtro do funil aplicado, "Limpar filtros" (`Button` `ghost`
   `sm`) fecha a linha. A ordem não é filtro e não vira chip.
+- **Foco ao remover** (§1 regra 8): o chip removido some, então o foco vai para o chip que ficou na
+  mesma posição (o seguinte) ou, se era o último, para o anterior; sem nenhum chip do funil, vai para
+  o botão "Filtrar". "Limpar filtros" (na linha de chips ou no painel) também leva o foco ao "Filtrar".
+- **Painel do funil cabe na tela:** a altura máxima é medida ao abrir (e no `resize`) até 16 px acima
+  do fim da coluna da lista (acima da barra inferior no celular); passando disso, o painel rola por
+  dentro (`overflow-y-auto`, `overscroll-contain`). Sem texto de ajuda nos campos do painel, para ele
+  ficar curto: "Encerradas aparecem em Todas" se vê ao escolher o status. De e Até ficam um por linha
+  (o `input type="date"` precisa de 244 px).
 
 ### 9.6 Retorno ao usuário
 
