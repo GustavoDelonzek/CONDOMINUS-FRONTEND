@@ -715,6 +715,14 @@ e texto: `neutral` "Responder em 30 h" (relógio), `warning` nas últimas 12 h (
 ponto da marca antes dele (padrão de não lido), com "Sem resposta" para o leitor de tela. Prazo por
 condomínio é trabalho futuro.
 
+**Quando conta como respondida** (CONDOMINUS#95, decisão D8). A API só grava `first_response_at`
+(e `responded_at`) quando a resposta pública chega ao morador: no horário em que o WhatsApp aceita
+a mensagem, não no horário em que o síndico escreveu. Resposta que falhou ("Não foi enviado pelo
+WhatsApp") fica na conversa, mas a ocorrência continua "Sem resposta", com prazo e no contador;
+mandar de novo e dar certo conta no horário do novo envio. Sem canal (morador sem telefone ou
+removido) ou com o aviso ao morador desligado, conta na hora. Depois de salvar com aviso, a caixa
+de entrada busca de novo em 5 s para mostrar o resultado do envio.
+
 **Atalhos** (só com o foco na área deles, nunca dentro de campo de texto, WCAG 2.1.4): `j`/`k`
 passam para a próxima ou a anterior na lista (lado a lado, abrindo-a no detalhe) e `r`, no detalhe,
 leva ao campo de resposta. Os itens e o campo declaram `aria-keyshortcuts`.
@@ -809,6 +817,7 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
 | D5 | Dark mode fora do escopo do TCC (#45) | Sem uso nem teste; manter dobra o custo de cada token |
 | D6 | Inter self-hosted | Funciona offline e na impressão; sem requisição a terceiros (LGPD) |
 | D7 | Toast (`sonner`) para o retorno das ações; erro de formulário fica no formulário (#48) | O toast não rouba o foco e some sozinho, bom para "deu certo". O erro de um formulário aberto precisa ficar junto dos campos que a pessoa vai corrigir; num toast ele sumiria e ficaria longe do campo. Erro de ação sem formulário (excluir, aprovar) não tem lugar fixo na tela: vai para o toast |
+| D8 | Ocorrência só conta como respondida quando a resposta chega ao morador (CONDOMINUS#95, §9.8) | O prazo, o "Sem resposta", os contadores e o tempo de resposta do Relatório medem o atendimento ao morador, e uma mensagem que falhou não o atendeu. Sem canal possível (sem telefone) ou com o aviso desligado não há o que esperar: conta na hora |
 
 ---
 

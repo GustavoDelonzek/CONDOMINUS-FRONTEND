@@ -39,7 +39,11 @@ function compactDuration(ms: number) {
     return `${days} dias`;
 }
 
-/** Aberta ou em andamento e ainda sem nenhuma resposta ao morador. */
+/**
+ * Aberta ou em andamento e ainda sem nenhuma resposta ao morador. A API só grava
+ * `first_response_at` quando a resposta chega ao morador (CONDOMINUS#95): resposta que falhou
+ * no WhatsApp continua "Sem resposta"; sem canal (sem telefone) ou sem aviso, conta na hora.
+ */
 export function isAwaitingFirstResponse(occ: BackendOccurrence) {
     return !occ.first_response_at && (occ.status === 'open' || occ.status === 'in_progress');
 }

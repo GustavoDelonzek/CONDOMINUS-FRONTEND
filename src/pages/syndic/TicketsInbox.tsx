@@ -71,6 +71,8 @@ import { SkeletonList } from '@/components/ui/Skeleton';
 import { StatCard } from '@/components/ui/StatCard';
 
 const PER_PAGE = 20;
+/** How long after a save with a WhatsApp notice to look for its outcome (CONDOMINUS#95). */
+const SEND_OUTCOME_REFRESH_MS = 5000;
 
 const STATUS_OPTIONS: OccurrenceStatus[] = ['open', 'in_progress', 'resolved', 'closed'];
 const PRIORITY_OPTIONS: OccurrencePriority[] = ['low', 'medium', 'high'];
@@ -579,6 +581,16 @@ export function TicketsInbox() {
         setEventsToken((t) => t + 1);
     }
 
+    // A reply sent to the resident only counts as answered once WhatsApp takes the message
+    // (CONDOMINUS#95), in a job that runs after the request: look again a moment later to
+    // show the outcome ("Morador avisado" or "Não foi enviado") and the unanswered state.
+    const outcomeRefreshRef = useRef<number | null>(null);
+    useEffect(() => () => window.clearTimeout(outcomeRefreshRef.current ?? undefined), []);
+    function refreshForSendOutcome() {
+        window.clearTimeout(outcomeRefreshRef.current ?? undefined);
+        outcomeRefreshRef.current = window.setTimeout(refreshAll, SEND_OUTCOME_REFRESH_MS);
+    }
+
     async function handleSend() {
         if (!activeCondoId || !selected || !canSend) return;
         const sentFor = selected.id;
@@ -591,10 +603,11 @@ export function TicketsInbox() {
                 body,
                 ...(effectiveMode === 'public_reply' ? { notify_resident: notifyOnReply } : {}),
             });
-            // A public reply changes first_response_at/admin_response on the occurrence.
-            // Mirror it here: the refetch below only refreshes the selected one
+            // A reply with the notice off counts as the answer right away (CONDOMINUS#95);
+            // one sent by WhatsApp only once the message is taken, so it is left to the
+            // refetch. Mirror it here: the refetch below only refreshes the selected one
             // when it is on the current page (there is no GET /occurrences/{id}).
-            if (effectiveMode === 'public_reply') {
+            if (effectiveMode === 'public_reply' && !notifyOnReply) {
                 setSelected((current) =>
                     current && current.id === event.occurrence_id
                         ? {
@@ -612,8 +625,11 @@ export function TicketsInbox() {
             }
             if (effectiveMode === 'public_reply') {
                 toast.success('Resposta registrada', {
-                    description: notifyOnReply ? 'O morador é avisado pelo WhatsApp.' : undefined,
+                    description: notifyOnReply
+                        ? 'O morador é avisado pelo WhatsApp. Conta como respondida quando o envio der certo.'
+                        : undefined,
                 });
+                if (notifyOnReply) refreshForSendOutcome();
             } else {
                 toast.success('Nota interna registrada');
             }
@@ -686,6 +702,7 @@ export function TicketsInbox() {
             });
             setSelected(updated);
             refreshAll();
+            if (notifyOnStatus) refreshForSendOutcome();
             setStatusDrawerOpen(false);
             toast.success('Ocorrência atualizada', {
                 description: `${updated.protocol} · ${OCCURRENCE_STATUS[updated.status].label}`,
