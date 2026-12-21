@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { MoreHorizontal, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CountBadge } from '@/components/ui/CountBadge';
-import { IconButton } from '@/components/ui/IconButton';
 import { Sheet, SheetBody, SheetContent, SheetHeader } from '@/components/ui/Sheet';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -149,7 +148,7 @@ function MoreSheet({ open, sections, activeItem, getPending, onClose, extra }: M
 
 /**
  * Menu principal do `AppShell` (FRONT #44, #60). A partir de `md`, lateral: topo (condomínio ou logo)
- * com o botão de recolher, seções com rótulo e rodapé (status do WhatsApp, Configurações, usuário).
+ * com a alça de recolher na borda, seções com rótulo e rodapé (status do WhatsApp, Configurações, usuário).
  * Em `lg+` a pessoa escolhe entre expandido (248 px) e recolhido (64 px, só ícones com dica), pelo
  * botão ou pela tecla "["; a escolha fica salva. Entre `md` e `lg`, sempre recolhido. Abaixo de `md`,
  * barra inferior com "Mais" (folha inferior) quando os itens não cabem.
@@ -184,27 +183,38 @@ export function AppSidebar({
         <>
             <aside
                 className={cn(
-                    'sticky top-0 z-header hidden h-screen shrink-0 flex-col gap-2 border-r border-sidebar-border bg-sidebar p-3 md:flex print:hidden',
+                    'sticky top-0 hidden h-screen shrink-0 flex-col gap-2 border-r border-sidebar-border bg-sidebar p-3 md:flex print:hidden',
                     // Recolhido abaixo de `lg` (tablet), 8 px de respiro: os itens ficam com 48 px de largura, acima dos 44 px (§1 regra 7).
                     collapsed ? 'w-16 px-2 lg:px-3' : 'w-62',
+                    // A alça de recolher passa da borda: acima do header da página (z-header), que vem depois no DOM.
+                    isDesktop ? 'z-dropdown' : 'z-header',
                 )}
             >
-                <div className={cn('flex items-center gap-1', collapsed && 'flex-col gap-2')}>
-                    {renderTop ? renderTop(collapsed) : <BrandLogo collapsed={collapsed} />}
-                    {isDesktop && (
-                        <Tooltip side="right" content={`${toggleLabel} ( [ )`}>
-                            <IconButton
-                                size="sm"
-                                aria-label={toggleLabel}
-                                aria-keyshortcuts="["
-                                aria-expanded={!collapsed}
-                                onClick={toggleCollapsed}
-                                icon={collapsed ? <PanelLeftOpen size={20} strokeWidth={1.75} /> : <PanelLeftClose size={20} strokeWidth={1.75} />}
-                                className="shrink-0"
-                            />
-                        </Tooltip>
-                    )}
-                </div>
+                <div className="flex min-w-0">{renderTop ? renderTop(collapsed) : <BrandLogo collapsed={collapsed} />}</div>
+
+                {/*
+                  Alça de recolher na borda do menu, na altura do topo: o topo fica inteiro para o nome do
+                  condomínio. O círculo visível tem 24 px; o botão, 32 px (mínimo no desktop, §1 regra 7).
+                */}
+                {isDesktop && (
+                    <Tooltip side="right" content={`${toggleLabel} ( [ )`}>
+                        <button
+                            type="button"
+                            aria-label={toggleLabel}
+                            aria-keyshortcuts="["
+                            aria-expanded={!collapsed}
+                            onClick={toggleCollapsed}
+                            className="group absolute top-6 -right-4 flex size-8 cursor-pointer items-center justify-center rounded-full"
+                        >
+                            <span
+                                aria-hidden="true"
+                                className="flex size-6 items-center justify-center rounded-full border border-sidebar-border bg-card text-muted-foreground shadow-xs transition-colors duration-150 group-hover:border-primary group-hover:text-primary motion-reduce:transition-none"
+                            >
+                                {collapsed ? <ChevronRight size={14} strokeWidth={2} /> : <ChevronLeft size={14} strokeWidth={2} />}
+                            </span>
+                        </button>
+                    </Tooltip>
+                )}
 
                 {renderSearch && <div className="mb-2">{renderSearch(collapsed)}</div>}
 

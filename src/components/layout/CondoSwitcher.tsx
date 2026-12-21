@@ -89,7 +89,7 @@ export function CondoSwitcher({ variant = 'header', collapsed = false, detail }:
             </span>
             {!collapsed && (
                 <span className="flex min-w-0 flex-1 flex-col text-left">
-                    <span className="truncate text-body-sm font-semibold text-foreground" title={name}>
+                    <span className="line-clamp-2 text-body-sm font-semibold break-words text-foreground" title={name}>
                         <span className="sr-only">Condomínio </span>
                         {name}
                     </span>

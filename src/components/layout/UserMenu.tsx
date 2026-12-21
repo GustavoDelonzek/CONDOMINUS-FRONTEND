@@ -111,7 +111,7 @@ export function UserMenu({ variant = 'header', collapsed = false }: UserMenuProp
       {avatar}
       {sidebar && !collapsed && (
         <span className="flex min-w-0 flex-1 flex-col text-left">
-          <span className="truncate text-body-sm font-medium text-foreground">
+          <span className="line-clamp-2 text-body-sm font-medium break-words text-foreground" title={user.name}>
             <span className="sr-only">Menu de </span>
             {user.name}
           </span>
