@@ -994,9 +994,11 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
   com `from`/`to` (dias do condomínio, inclusivos) e pede de novo a cada resumo novo do painel
   (polling ou decisão na fila), para os cards seguirem a fila. A fila não depende do período: é o agora.
 - **KPIs primeiro** (`StatCard`, uma coluna no celular, duas a partir de `sm`, quatro em `xl`):
-  Ocorrências abertas ("2 sem resposta · 1 em andamento"), Mediana até a 1ª resposta (variação e
+  Ocorrências não resolvidas (status Aberta ou Em andamento; "2 sem resposta · 1 respondida · 1 em
+  andamento", partes que somam o número e omitidas quando zero), Mediana até a 1ª resposta (variação e
   sparkline), Reservas pendentes ("a mais antiga espera há 18 h") e Conversas do bot (variação e
-  sparkline). Abertas e pendentes não têm variação (§8.4).
+  sparkline). Não resolvidas e pendentes não têm variação (§8.4). O número de um KPI e a linha de
+  contexto contam sempre o mesmo conjunto, e o rótulo diz qual é.
 - **"Precisa da sua atenção"** (2/3 da largura a partir de `xl`; abaixo, a largura toda, com
   "Atividade recente" embaixo): uma fila só, ocorrências sem resposta (mais antigas primeiro) e
   reservas pendentes (evento mais próximo primeiro). Cada linha: ícone num quadrado `soft` do tom,

@@ -110,17 +110,26 @@ function Kpis({ summary, now }: { summary: DashboardSummary; now: number }) {
     const { occurrences, reservations, bot, previous, series } = summary.kpis;
     const days = summary.period.days;
     const median = occurrences.median_first_response_seconds;
+    // Não resolvidas: status Aberta (com ou sem resposta) mais Em andamento. As partes da linha de
+    // baixo somam o número do card; "sem resposta" é a fila "Precisa da sua atenção".
     const unanswered = summary.pending.occurrences.total;
+    const answeredOpen = Math.max(occurrences.open - unanswered, 0);
+    const notResolved = occurrences.open + occurrences.in_progress;
+    const notResolvedParts = [
+        unanswered > 0 && `${unanswered} sem resposta`,
+        answeredOpen > 0 && plural(answeredOpen, 'respondida', 'respondidas'),
+        occurrences.in_progress > 0 && `${occurrences.in_progress} em andamento`,
+    ].filter(Boolean);
     const oldestPending = reservations.oldest_pending_at;
-    // Abertas e pendentes são o estado de agora: não têm período anterior para comparar (§8.4).
+    // Não resolvidas e pendentes são o estado de agora: não têm período anterior para comparar (§8.4).
 
     return (
         <section aria-label="Indicadores" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
                 icon={<AlertCircle strokeWidth={1.75} />}
-                label="Ocorrências abertas"
-                value={String(occurrences.open)}
-                detail={`${unanswered} sem resposta · ${occurrences.in_progress} em andamento`}
+                label="Ocorrências não resolvidas"
+                value={String(notResolved)}
+                detail={notResolvedParts.length > 0 ? notResolvedParts.join(' · ') : 'todas resolvidas'}
                 to="/syndic/tickets"
             />
             <StatCard
