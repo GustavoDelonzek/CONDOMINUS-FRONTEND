@@ -715,8 +715,8 @@ PageContainer
   menu e o header. O `h1` é sempre o do `PageHeader`, nunca o do header.
 - **Menu lateral (`AppSidebar`, #60)**, a partir de `md`:
   - **topo:** o condomínio ativo (`CondoSwitcher variant="sidebar"`: iniciais num quadrado da marca,
-    nome e "48 unidades · 2 blocos", do `condominium` do resumo do painel); troca de condomínio quando
-    há mais de um. O admin mostra o logo. Ao lado, o botão de recolher. Logo abaixo, o botão "Buscar… ⌘K" da
+    nome em até duas linhas e "48 unidades · 2 blocos", do `condominium` do resumo do painel); troca de
+    condomínio quando há mais de um. O admin mostra o logo. Logo abaixo, o botão "Buscar… ⌘K" da
     busca global (#62, §9.12): cara de campo (`--muted`, borda, 36 px em `lg+`, 44 px abaixo), mas é um
     botão que abre a paleta; recolhido, a lupa com a dica "Buscar (⌘K)", como os itens;
   - **seções com rótulo** (`overline`): sem rótulo, Início; **Operação** (Ocorrências, Reservas,
@@ -740,9 +740,10 @@ PageContainer
     (ainda sem tela própria: leva à tela do WhatsApp, onde ficam o número e o aviso de novas
     ocorrências); o usuário (`UserMenu variant="sidebar"`: nome, papel e o menu abrindo para cima);
   - **modo recolhido (64 px):** em `lg+`, a pessoa alterna entre expandido (248 px, `w-62`) e
-    recolhido pelo botão do topo ou pela tecla `[` (ignorada em campo de texto e com modificador); a
+    recolhido pela alça na borda do menu (círculo de 24 px com chevron, centrado na `border-r` na altura
+    do topo, botão de 32 px; o menu fica em `z-dropdown` para a alça passar por cima do header) ou pela tecla `[` (ignorada em campo de texto e com modificador); a
     escolha fica no `localStorage` (`condominus.sidebarCollapsed`). Entre `md` e `lg`, sempre
-    recolhido, sem o botão. Recolhido: só ícones; rótulos de seção viram divisórias; contadores viram
+    recolhido, sem a alça. Recolhido: só ícones; rótulos de seção viram divisórias; contadores viram
     badge sobre o ícone; todo item tem `Tooltip` à direita com o nome (e o que o contador conta:
     "Reservas · 2 reservas aguardando sua decisão") e `aria-label`; o WhatsApp vira só a bolinha.
   - **contadores** (#58): Ocorrências (abertas sem resposta) e Reservas (aguardando decisão) mostram a

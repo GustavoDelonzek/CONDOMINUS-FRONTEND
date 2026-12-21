@@ -22,7 +22,7 @@ function isTextEntry(target: EventTarget | null) {
 
 /**
  * Preferência de menu recolhido (FRONT #60): salva no `localStorage`, então vale entre visitas, e
- * alternada pelo botão do topo do menu ou pela tecla "[" (fora de campo de texto e sem modificador).
+ * alternada pela alça na borda do menu ou pela tecla "[" (fora de campo de texto e sem modificador).
  * Sem `shortcutEnabled` (abaixo de `lg`, onde o menu é sempre recolhido), a tecla não faz nada.
  */
 export function useSidebarCollapsed(shortcutEnabled = true) {
