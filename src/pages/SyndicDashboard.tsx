@@ -224,7 +224,7 @@ function QueueRow({
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <Link
                         to={to}
-                        className="flex min-h-11 min-w-0 items-center text-body-sm font-medium text-foreground hover:underline lg:min-h-0"
+                        className="flex min-h-11 min-w-0 items-center text-body-sm font-medium text-foreground hover:underline lg:min-h-6"
                     >
                         <span className="min-w-0 truncate">
                             <span className="mr-2 font-semibold text-muted-foreground">{protocol}</span>
