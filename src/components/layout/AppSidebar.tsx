@@ -78,7 +78,12 @@ function SidebarLink({ item, active, collapsed, pending }: SidebarLinkProps) {
                 {pending && ' '}
                 {pending &&
                     (collapsed ? (
-                        <CountBadge count={pending.count} active={active} placement="corner" className="top-0 right-0" />
+                        <CountBadge
+                            count={pending.count}
+                            active={active}
+                            placement="corner"
+                            className={cn('top-0 right-0', active ? 'ring-sidebar-active-bg' : 'ring-sidebar')}
+                        />
                     ) : (
                         <CountBadge count={pending.count} active={active} />
                     ))}
@@ -263,7 +268,7 @@ export function AppSidebar({
                                 {item.label}
                             </span>
                             {pending && ' '}
-                            {pending && <CountBadge count={pending.count} placement="corner" className="top-1 left-1/2 ml-1" />}
+                            {pending && <CountBadge count={pending.count} placement="corner" className="top-1 left-1/2 ml-1 ring-sidebar" />}
                             {isActive && <span aria-hidden="true" className="absolute bottom-0 w-8 h-1 bg-brand rounded-t-full" />}
                         </Link>
                     );

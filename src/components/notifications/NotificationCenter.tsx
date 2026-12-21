@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { BellRing, CalendarCheck, CalendarClock, CalendarX, MessageSquareReply, Megaphone, Wrench, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -158,6 +158,8 @@ export function NotificationCenter({
     const [error, setError] = useState<string | null>(null);
     const [loadingMore, setLoadingMore] = useState(false);
     const [markingAll, setMarkingAll] = useState(false);
+    const markAllRef = useRef<HTMLButtonElement>(null);
+    const tabsRef = useRef<HTMLDivElement>(null);
     const [now] = useState(() => new Date());
 
     const key = `${condominiumId}|${filter}|${reloadToken}`;
@@ -234,6 +236,9 @@ export function NotificationCenter({
     }
 
     async function markAll() {
+        // The button turns disabled once nothing is unread: the focus moves to the active tab,
+        // so it is not left on a disabled control (keyboard).
+        const hadFocus = tabsRef.current?.ownerDocument.activeElement === markAllRef.current;
         setMarkingAll(true);
         try {
             await notificationService.markAllNotificationsRead(condominiumId);
@@ -250,6 +255,9 @@ export function NotificationCenter({
                     : current,
             );
             onUnreadChange(0);
+            if (hadFocus) {
+                requestAnimationFrame(() => tabsRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus());
+            }
         } catch (err) {
             toast.error(describeApiError(err, 'Não foi possível marcar as notificações como lidas.'), {
                 onRetry: isRetryable(err) ? () => void markAll() : undefined,
@@ -271,13 +279,13 @@ export function NotificationCenter({
                     </h2>,
                 )}
                 <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => void markAll()} loading={markingAll} disabled={unreadCount === 0}>
+                    <Button ref={markAllRef} variant="ghost" size="sm" onClick={() => void markAll()} loading={markingAll} disabled={unreadCount === 0}>
                         Marcar todas como lidas
                     </Button>
                     {headerEnd}
                 </div>
             </div>
-            <div className="px-4 pb-3">
+            <div ref={tabsRef} className="px-4 pb-3">
                 <SegmentedTabs
                     label="Mostrar"
                     value={filter}

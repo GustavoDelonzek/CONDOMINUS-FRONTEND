@@ -358,7 +358,7 @@ catálogo (§8.6).
 | `Combobox` | `options` (`value`, `label`, `description`, `group`, `keywords`, `disabled`), `value`, `onChange`, `placeholder`, `searchPlaceholder`, `emptyText`, `loading`, `onSearchChange` (busca na API), `selectedOption`, `footer`. `cmdk` + `Popover`; busca sem acento nem maiúscula; grupos; setas, Enter e Esc | `Select` de unidade e a lista de busca de morador da reserva | #59 |
 | `CommandDialog`, `CommandInput`, `CommandList`, `CommandGroup`, `CommandItem`, `CommandItemIcon`, `CommandFooter` | `open`, `onOpenChange`, `title` (só leitor de tela), `description`, e as props do `cmdk` (`shouldFilter`, `value`, `onValueChange`, `loop`); `CommandInput` `trailing`; `CommandItem` `value`, `icon`, `title`, `description`, `meta`, `onSelect`. Paleta de comandos: Radix Dialog + `cmdk`, tela cheia no celular, no alto da tela a partir de `sm` (§8.7) | — | #62 |
 | `Kbd` | `children` (tecla ou atalho: "⌘K", "↑↓", "Esc"); `caption` 500, borda `--border`, `rounded-sm` | `<kbd>` à mão | #62 |
-| `CountBadge` | `count`, `tone: neutral \| brand`, `active`, `placement: inline \| corner`; acima de 99, "99+"; `aria-hidden` (o nome do controle diz o que conta). `neutral`: fila de trabalho do menu, cinza (`border` + `neutral-soft-foreground`, 8,6:1), branco sobre o item ativo (`card` + `primary-soft-foreground`, 7,8:1). `brand`: não lidas do sino (marca sólida, 5,6:1). Nunca tom de perigo (§9.13) | contador vermelho do menu (`bg-destructive`) | #58 |
+| `CountBadge` | `count`, `tone: neutral \| brand`, `active`, `placement: inline \| corner`; acima de 99, "99+"; `aria-hidden` (o nome do controle diz o que conta). `neutral`: fila de trabalho do menu, cinza (`border` + `neutral-soft-foreground`, 8,6:1), branco sobre o item ativo (`card` + `primary-soft-foreground`, 7,8:1). `brand`: não lidas do sino (marca sólida, 5,6:1). No canto, o anel tem a cor da superfície de baixo (`ring-card` por padrão; `ring-sidebar` no menu, `ring-sidebar-active-bg` no item ativo). Nunca tom de perigo (§9.13) | contador vermelho do menu (`bg-destructive`) | #58 |
 | `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; `ErrorState` é um `Alert` `danger` com "Tentar de novo" | — | #40, #43, #49 |
 
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
@@ -1085,7 +1085,8 @@ um com o próprio estado de lida, e só aparecem no condomínio ativo. API: `GET
   abaixo de `md`, `Sheet` da largura e da altura da tela, com "Fechar". Os dois fecham com Esc e
   devolvem o foco ao sino.
 - **Central** (`NotificationCenter`): título "Notificações" e "Marcar todas como lidas" (`Button`
-  `ghost` `sm`, desabilitado sem não lidas); filtro "Todas | Não lidas (n)" (`SegmentedTabs`: é filtro
+  `ghost` `sm`, desabilitado sem não lidas; quem o aciona pelo teclado recebe o foco na aba ativa,
+  para não ficar num controle desabilitado); filtro "Todas | Não lidas (n)" (`SegmentedTabs`: é filtro
   da lista, não troca de conteúdo); lista agrupada por dia ("Hoje", "Ontem", data, `h3` em `overline`)
   e "Carregar mais" de 20 em 20.
 - **Item:** ícone por tipo num quadrado de 32 px no tom de `NOTIFICATION_KIND` (`lib/status.ts`),

@@ -20,7 +20,8 @@ export interface CountBadgeProps {
     active?: boolean;
     /**
      * `inline` (padrão): no fim da linha, 20 px. `corner`: sobre o canto de um ícone (menu recolhido,
-     * barra do celular, sino), 16 px com anel da superfície de baixo; a posição vem do `className`.
+     * barra do celular, sino), 16 px com anel da superfície de baixo: `ring-card` por padrão; sobre
+     * outra superfície, troque a cor no `className` (ex. `ring-sidebar`). A posição vem do `className`.
      */
     placement?: 'inline' | 'corner';
     className?: string;
