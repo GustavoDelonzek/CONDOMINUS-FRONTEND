@@ -802,6 +802,7 @@ export function Reservations() {
                                                         <DateRangePicker
                                                             variant="field"
                                                             clearable
+                                                            presets="future"
                                                             value={
                                                                 filterDateFrom || filterDateTo
                                                                     ? { from: filterDateFrom || filterDateTo, to: filterDateTo || filterDateFrom }

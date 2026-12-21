@@ -1,7 +1,7 @@
 import { useState, type FocusEvent, type Ref } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { dateToIso, isoToBr, isoToDate, maskBrDate, parseBrDate } from '@/lib/dateInput';
+import { dateToIso, isCompleteBrDate, isoToBr, isoToDate, maskBrDate, parseBrDate } from '@/lib/dateInput';
 import { Calendar } from './Calendar';
 import { IconButton } from './IconButton';
 import { Popover, PopoverContent, PopoverTrigger } from './Popover';
@@ -36,8 +36,9 @@ export interface DatePickerProps extends FieldVariantProps {
  * entram sozinhas) com um botão que abre o calendário de um mês. O valor continua `YYYY-MM-DD`.
  *
  * Use dentro de `FormField`: o `id` e o `aria-*` vão para o campo de texto. Com react-hook-form,
- * ligue por `Controller` (`value`, `onChange`, `onBlur`). Texto que não é uma data (ou fora de
- * `min`/`max`) volta ao valor anterior ao sair do campo.
+ * ligue por `useController` (`value`, `onChange`, `onBlur`), para o campo ser o filho direto do
+ * `FormField`. A data vale assim que o ano tem quatro dígitos ("1/12/2026"); ao sair, "1/12/26"
+ * também vale. Texto que não é uma data (ou fora de `min`/`max`) volta ao valor anterior.
  */
 export function DatePicker({
     value,
@@ -75,7 +76,7 @@ export function DatePicker({
             return;
         }
         const iso = parseBrDate(masked);
-        if (iso && inBounds(iso) && masked.length >= 10) {
+        if (iso && inBounds(iso) && isCompleteBrDate(masked)) {
             setShown(iso);
             onChange(iso);
         }

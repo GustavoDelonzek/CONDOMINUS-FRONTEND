@@ -36,8 +36,8 @@ export interface ComboboxProps extends FieldVariantProps {
     loading?: boolean;
     /**
      * Busca feita fora (na API): o `Combobox` repassa o texto e mostra as `options` como vieram,
-     * sem filtrar. Sem esta prop, filtra sozinho pelo rótulo, descrição, grupo e `keywords`,
-     * sem diferenciar acento nem maiúscula.
+     * sem filtrar (acento e maiúscula dependem da API). Sem esta prop, filtra sozinho pelo rótulo,
+     * descrição, grupo e `keywords`, sem diferenciar acento nem maiúscula.
      */
     onSearchChange?: (search: string) => void;
     /** A opção escolhida, quando ela pode não estar em `options` (busca na API). */
@@ -79,7 +79,10 @@ function matches(haystack: string, search: string) {
  *   Enter escolhe e Esc fecha devolvendo o foco ao gatilho.
  * - Opção de 44 px no celular e 40 px no desktop; a escolhida em `primary-soft` com o visto.
  *
- * Com react-hook-form, ligue por `Controller` (`value`, `onChange`, `onBlur`).
+ * Com react-hook-form, ligue por `useController` (`value`, `onChange`, `onBlur`), para o gatilho ser o
+ * filho direto do `FormField`. O `onBlur` só vale quando o foco sai com a lista fechada.
+ *
+ * A busca sem acento é a local. Com `onSearchChange`, quem filtra é a API, com as regras dela.
  */
 export function Combobox({
     options,
@@ -150,7 +153,11 @@ export function Combobox({
                     aria-haspopup="listbox"
                     aria-invalid={invalid || ariaInvalid || undefined}
                     disabled={disabled}
-                    onBlur={onBlur}
+                    // Abrir leva o foco para a busca: isso não é sair do campo (o react-hook-form marcaria
+                    // erro enquanto a pessoa ainda escolhe). Conta só a saída com a lista fechada.
+                    onBlur={(event) => {
+                        if (!open) onBlur?.(event);
+                    }}
                     className={cn(
                         fieldVariants({ size }),
                         'flex cursor-pointer items-center gap-2 text-left',
@@ -189,6 +196,7 @@ export function Combobox({
                             onValueChange={changeSearch}
                             placeholder={searchPlaceholder}
                             aria-label={searchPlaceholder}
+                            maxLength={100}
                             className="h-11 w-full min-w-0 bg-transparent text-body text-foreground outline-none placeholder:text-muted-foreground md:h-10 md:text-body-sm"
                         />
                     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type Ref } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type Ref } from 'react';
 import { Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { parseTime, timeOptions, timeToMinutes } from '@/lib/dateInput';
@@ -51,7 +51,9 @@ export function TimePicker({
     const options = timeOptions(step);
     const listId = useId();
     const anchorRef = useRef<HTMLDivElement>(null);
-    const listRef = useRef<HTMLUListElement>(null);
+    // A lista vai num portal e só existe com o popover aberto: o estado acompanha a montagem dela.
+    const [list, setList] = useState<HTMLUListElement | null>(null);
+    const revealedList = useRef<HTMLUListElement | null>(null);
     const [open, setOpen] = useState(false);
     const [text, setText] = useState(value);
     const [shown, setShown] = useState(value);
@@ -69,11 +71,24 @@ export function TimePicker({
         return index === -1 ? options.length - 1 : index;
     }
 
-    // A opção ativa fica à vista na lista.
-    useEffect(() => {
-        if (!open || active < 0) return;
-        listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' });
-    }, [open, active]);
+    // A opção ativa fica à vista: ao abrir (por clique, seta ou digitando), no meio da lista; depois,
+    // ao andar pelas setas, só o necessário. Roda quando a lista monta, não só quando `active` muda.
+    useLayoutEffect(() => {
+        if (!open || !list || active < 0) return;
+        const item = list.querySelector<HTMLElement>(`[data-index="${active}"]`);
+        const box = list.closest<HTMLElement>('[data-slot="popover-content"]');
+        if (!item || !box) return;
+        const top = item.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientTop + box.scrollTop;
+        const bottom = top + item.offsetHeight;
+        if (revealedList.current !== list) {
+            revealedList.current = list;
+            box.scrollTop = top - (box.clientHeight - item.offsetHeight) / 2;
+        } else if (top < box.scrollTop) {
+            box.scrollTop = top;
+        } else if (bottom > box.scrollTop + box.clientHeight) {
+            box.scrollTop = bottom - box.clientHeight;
+        }
+    }, [open, list, active]);
 
     function openList() {
         if (disabled) return;
@@ -187,7 +202,7 @@ export function TimePicker({
                     if (anchorRef.current?.contains(event.target as Node)) event.preventDefault();
                 }}
             >
-                <ul ref={listRef} id={listId} role="listbox" aria-label="Horários">
+                <ul ref={setList} id={listId} role="listbox" aria-label="Horários">
                     {options.map((time, index) => {
                         const isSelected = time === value;
                         return (

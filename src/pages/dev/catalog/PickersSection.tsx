@@ -33,12 +33,13 @@ function lastDays(id: 'last30' | 'last7'): DateRange {
 export function DateRangePickerCatalog() {
     const [chip, setChip] = useState<DateRange>(lastDays('last30'));
     const [filter, setFilter] = useState<DateRange | null>(null);
+    const [future, setFuture] = useState<DateRange | null>(null);
     const [day, setDay] = useState('2026-12-20');
     return (
         <CatalogItem
             id="date-pickers"
             title="DateRangePicker, DatePicker, Calendar e Popover"
-            description="Calendar e Popover são a base dos seletores. Período com atalhos, dois meses a partir de md (um no celular), De e Até digitáveis em dd/mm/aaaa e Cancelar / Aplicar. O valor é YYYY-MM-DD, o formato da API."
+            description="Calendar e Popover são a base dos seletores. Período com atalhos, dois meses a partir de md (um no celular), De e Até digitáveis em dd/mm/aaaa (a barra digitada vale: 1/12/2026) e Cancelar / Aplicar sempre à vista; só atalhos e calendário rolam. Atalhos para trás (padrão) ou para a frente (prop presets em future, reservas). O valor é YYYY-MM-DD, o formato da API."
             doc={FIELD_DOC}
         >
             <Example title="DateRangePicker chip (Relatório)" className="flex flex-col items-start gap-2">
@@ -50,6 +51,9 @@ export function DateRangePickerCatalog() {
             <Example title="DateRangePicker field (filtro, com Limpar)" className={GRID}>
                 <FormField label="Data de abertura">
                     <DateRangePicker variant="field" clearable value={filter} onChange={setFilter} max={todayIso()} />
+                </FormField>
+                <FormField label="Data da reserva" hint='Atalhos para a frente: presets="future".'>
+                    <DateRangePicker variant="field" clearable presets="future" value={future} onChange={setFuture} />
                 </FormField>
                 <FormField label="Período" hint="Desabilitado.">
                     <DateRangePicker variant="field" value={lastDays('last7')} onChange={() => {}} disabled />

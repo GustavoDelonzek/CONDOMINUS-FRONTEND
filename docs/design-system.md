@@ -352,7 +352,7 @@ catálogo (§8.6).
 | `Tooltip`, `TooltipProvider` | Radix Tooltip: `content`, `side`, `disabled`; um gatilho focável com `ref`. Abre no hover e no foco, fecha com Esc; `z-popover`, fundo `foreground`, texto `caption` 500. **Não é o nome** do controle: o gatilho mantém `aria-label` ou texto. `TooltipProvider` uma vez no `App` | dica à mão com `group-hover` no menu lateral | #60 |
 | `Popover` | Radix Popover: `Popover`, `PopoverTrigger`, `PopoverAnchor`, `PopoverContent` (`align`, `sideOffset`). Portal em `z-popover`, card `rounded-xl` com `shadow-md`, nunca passa da tela (rola por dentro); `data-slot="popover-content"` e `isInsidePopover` (`popoverTarget.ts`) para painéis que fecham com clique fora. Base dos seletores abaixo | — | #59 |
 | `Calendar` | `react-day-picker` v9 em pt-BR (`mode: single \| range`, `numberOfMonths`, `disabled`, `startMonth`/`endMonth`). Dia de 44 px no celular e 40 px no desktop; escolhido e pontas do intervalo em `--primary`, meio em `primary-soft`; hoje em 600 sublinhado | `input type="date"` | #59 |
-| `DateRangePicker` | `value` (`{ from, to }` em `YYYY-MM-DD` ou `null`), `onChange(valor, atalho)`, `variant: chip \| field`, `label`, `placeholder`, `min`, `max`, `maxDays`, `clearable`. Atalhos, dois meses a partir de `md`, De/Até digitáveis, duração, Cancelar/Aplicar (§8.3) | dois `type="date"` e o toggle de período do Relatório | #59 |
+| `DateRangePicker` | `value` (`{ from, to }` em `YYYY-MM-DD` ou `null`), `onChange(valor, atalho)`, `variant: chip \| field`, `label`, `placeholder`, `min`, `max`, `maxDays`, `clearable`, `presets: past \| future`. Atalhos, dois meses a partir de `md`, De/Até digitáveis, duração, Cancelar/Aplicar em rodapé fixo (§8.3) | dois `type="date"` e o toggle de período do Relatório | #59 |
 | `DatePicker` | `value` (`YYYY-MM-DD` ou `''`), `onChange`, `min`, `max`, `invalid`, `size`. Campo `dd/mm/aaaa` com máscara e botão que abre um mês | `input type="date"` | #59 |
 | `TimePicker` | `value` (`HH:mm` ou `''`), `onChange`, `step` (padrão 30), `invalid`, `size`. Combobox do WAI-ARIA: digitável, lista de 30 em 30 min; duração com `formatTimeSpan` (`lib/dateInput.ts`) | `input type="time"` | #59 |
 | `Combobox` | `options` (`value`, `label`, `description`, `group`, `keywords`, `disabled`), `value`, `onChange`, `placeholder`, `searchPlaceholder`, `emptyText`, `loading`, `onSearchChange` (busca na API), `selectedOption`, `footer`. `cmdk` + `Popover`; busca sem acento nem maiúscula; grupos; setas, Enter e Esc | `Select` de unidade e a lista de busca de morador da reserva | #59 |
@@ -487,16 +487,24 @@ navegador para navegador e não havia atalhos.
   data" sem período) dentro de formulário e do painel de filtros (Ocorrências, Reservas). O popover
   tem os atalhos à esquerda (Hoje, Ontem, Últimos 7 dias, Últimos 30 dias, Este mês, Mês passado,
   Últimos 3 meses, Personalizado; o atalho em uso tem o visto e `aria-pressed`), dois meses lado a
-  lado a partir de `md` e um no celular (atalhos em duas colunas em cima, o popover rola por dentro),
-  De e Até digitáveis com a duração ("30 dias") e Cancelar / Aplicar. Nada muda antes do "Aplicar";
-  Esc e clique fora cancelam. O erro (data inválida, início depois do fim, fora de `min`/`max`, mais
-  que `maxDays`) aparece embaixo dos campos, que ficam inválidos, e desabilita o "Aplicar". Clicar
-  num dia com o intervalo completo começa outro. `clearable` põe "Limpar período" nos filtros. No
+  lado a partir de `md` e um no celular (atalhos em duas colunas em cima), De e Até digitáveis com a
+  duração ("30 dias") e Cancelar / Aplicar. **Só atalhos e calendário rolam**: De/Até, a mensagem e
+  Cancelar / Aplicar ficam num rodapé fixo, sempre à vista mesmo em tela baixa (notebook de ~650 px,
+  celular). Nada muda antes do "Aplicar"; Esc e clique fora cancelam. A data digitada vale quando o
+  ano tem quatro dígitos; a barra digitada é respeitada ("1/12/2026" vale como 01/12/2026) e, ao sair
+  do campo, "1/12/26" também vale. O erro (data inválida, ao sair do campo ou com o ano completo;
+  início depois do fim; fora de `min`/`max`; mais que `maxDays`) aparece embaixo dos campos, que
+  ficam inválidos, e desabilita o "Aplicar". O "Aplicar" nunca fica desabilitado sem motivo: sem
+  erro e sem intervalo completo, a mesma linha diz o que falta ("Escolha a data final.", "Termine de
+  digitar a data"). Clicar num dia com o intervalo completo começa outro. `presets="future"` troca
+  os atalhos pelos que olham para a frente (Hoje, Amanhã, Próximos 7 e 30 dias, Este mês inteiro,
+  Próximo mês, Mês passado), para o que tem data marcada: filtro de Reservas. `clearable` põe "Limpar período" nos filtros. No
   Relatório, "Últimos 30 dias" continua indo sem datas (o padrão da API, no fuso do condomínio).
-- **`DatePicker`:** campo digitável com máscara (as barras entram sozinhas) e botão de calendário de
-  um mês (Alt + seta para baixo também abre). Texto que não é data volta ao valor anterior ao sair.
+- **`DatePicker`:** campo digitável com máscara (as barras entram sozinhas; a barra digitada é
+  respeitada) e botão de calendário de um mês (Alt + seta para baixo também abre). Texto que não é data volta ao valor anterior ao sair.
 - **`TimePicker`:** combobox do WAI-ARIA (foco no campo, `aria-activedescendant`): clique ou seta para
-  baixo abrem a lista de 30 em 30 min na opção mais perto; Enter escolhe, Esc fecha. Digitar "9",
+  baixo abrem a lista de 30 em 30 min na opção mais perto, já rolada até ela (no meio da lista);
+  Enter escolhe, Esc fecha. Digitar "9",
   "930", "9h30" ou "18:15" vale e vira `HH:mm` ao sair. A duração vem da tela com `formatTimeSpan`
   ("Duração: 7 h 30 min (termina no dia seguinte)" nos períodos de reserva; "Aberta por 14 h").
 - **`Combobox`:** gatilho com a cara do `Select` (`role="combobox"`), que mostra "Bloco A · 302" e o
@@ -504,11 +512,13 @@ navegador para navegador e não havia atalhos.
   agrupadas (`group`, rótulo `overline`), com descrição em `muted-foreground` e a escolhida em
   `primary-soft` com o visto; a ativa pelo teclado em `--muted`. Filtra sozinho pelo rótulo,
   descrição, grupo e `keywords`, sem acento nem maiúscula; com `onSearchChange`, a busca vai para a
-  API (morador da reserva) e a lista vem pronta, com `loading` e `footer` ("Refine a busca para ver
+  API (morador da reserva) e a lista vem pronta (acento e maiúscula seguem a API: hoje "joao" não acha
+  "João"), com `loading` e `footer` ("Refine a busca para ver
   mais."). Hoje: unidade do morador (por bloco, com os moradores ativos, busca por número, bloco e
   nome) e morador da nova reserva.
 - **Com react-hook-form:** ligue por `useController` (não `<Controller>`), para o seletor ser o filho
-  direto do `FormField` e receber o `id` e os `aria-*`.
+  direto do `FormField` e receber o `id` e os `aria-*`. O `onBlur` do `Combobox` só dispara quando o foco sai
+  com a lista fechada: abrir a busca não marca o campo como tocado (sem erro enquanto se escolhe).
 - **Dentro de `Sheet` e do painel de filtros:** o popover vai num portal em `z-popover`; o painel de
   filtros feito à mão ignora o clique dentro dele (`isInsidePopover`). Esc fecha só o popover.
 
@@ -1124,7 +1134,10 @@ Fontes consultadas em 2026-12-20.
   `Combobox` (busca, grupos, teclado) no catálogo. Nenhum `type="date"`/`type="time"` nas telas do
   síndico: período do Relatório no chip, período nos filtros de Ocorrências e Reservas, horários de
   Áreas comuns. Unidade do morador e morador da reserva no `Combobox`. D11 (`Select` nativo só para
-  lista curta e fixa).
+  lista curta e fixa). Revisão: rodapé do período (De/Até, Cancelar/Aplicar) fixo fora da área que
+  rola; a máscara de data respeita a barra digitada e o "Aplicar" desabilitado sempre diz o motivo;
+  a lista de horários abre rolada até a opção ativa também pelo teclado; o `Combobox` não marca o
+  campo como tocado ao abrir; atalhos para a frente (`presets="future"`) no filtro de Reservas.
 
 - **2026-12-21 (#60):** menu lateral em seções (Operação, Condomínio, Análise), com o condomínio no
   topo, o status do WhatsApp, Configurações e o usuário no rodapé (sai o banner fixo do topo) e modo

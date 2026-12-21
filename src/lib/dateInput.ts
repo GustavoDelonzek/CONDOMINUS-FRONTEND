@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays, endOfMonth, startOfMonth, subMonths } from 'date-fns';
+import { addDays, addMonths, differenceInCalendarDays, endOfMonth, startOfMonth, subMonths } from 'date-fns';
 
 /*
  * Datas e horários dos seletores do design system (docs/design-system.md §8.3; FRONT #59).
@@ -55,15 +55,33 @@ export function parseBrDate(text: string): string | null {
 }
 
 /**
- * Máscara de digitação `dd/mm/aaaa`: põe as barras sozinha enquanto a pessoa digita só números.
- * Texto com separador próprio fica como está (o `parseBrDate` aceita).
+ * Máscara de digitação `dd/mm/aaaa`. Só números: as barras entram sozinhas ("01122026" →
+ * "01/12/2026"). A barra digitada é respeitada e fecha o dia ou o mês com um dígito ("1/12/2026"
+ * fica como está; o `parseBrDate` aceita). Texto com outro separador fica como está.
  */
 export function maskBrDate(text: string): string {
     if (/[^\d/]/.test(text)) return text.slice(0, 10);
-    const digits = text.replace(/\D/g, '').slice(0, 8);
-    if (digits.length <= 2) return digits;
-    if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-    return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+    const parts = ['', '', ''];
+    let index = 0;
+    for (const char of text) {
+        if (char === '/') {
+            // A barra fecha o dia ou o mês; barra repetida ou no começo é ignorada.
+            if (index < 2 && parts[index]) index += 1;
+            continue;
+        }
+        if (index < 2 && parts[index].length === 2) index += 1;
+        if (index === 2 && parts[2].length === 4) break;
+        parts[index] += char;
+    }
+    return parts.slice(0, index + 1).join('/');
+}
+
+/**
+ * A data digitada parece completa ("1/12/2026", "20-12-2026"): ano com quatro dígitos. Antes disso
+ * a pessoa ainda está digitando ("1/12/20" viraria 2020 no meio do caminho).
+ */
+export function isCompleteBrDate(text: string): boolean {
+    return /^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/.test(text.trim());
 }
 
 /** Hoje em `YYYY-MM-DD`, na data local. */
@@ -98,7 +116,18 @@ export type DateRangePresetId =
     | 'thisMonth'
     | 'lastMonth'
     | 'last3Months'
+    | 'tomorrow'
+    | 'next7'
+    | 'next30'
+    | 'wholeMonth'
+    | 'nextMonth'
     | 'custom';
+
+/**
+ * Conjunto de atalhos: `past` (padrão) olha para trás (Relatório, Ocorrências); `future` olha para a
+ * frente, para o que tem data marcada (reservas), e ainda tem "Mês passado".
+ */
+export type DateRangePresetSet = 'past' | 'future';
 
 export interface DateRangePreset {
     id: DateRangePresetId;
@@ -109,34 +138,61 @@ export interface DateRangePreset {
 }
 
 /** Os atalhos do `DateRangePicker`, na ordem da lista (protótipo "Seletor de período"). */
-export function dateRangePresets(now: Date = new Date()): DateRangePreset[] {
+export function dateRangePresets(now: Date = new Date(), set: DateRangePresetSet = 'past'): DateRangePreset[] {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const iso = dateToIso;
     const lastMonth = subMonths(today, 1);
+    const lastMonthPreset: DateRangePreset = {
+        id: 'lastMonth',
+        label: 'Mês passado',
+        range: { from: iso(startOfMonth(lastMonth)), to: iso(endOfMonth(lastMonth)) },
+    };
+    const custom: DateRangePreset = { id: 'custom', label: 'Personalizado', range: null };
+    const todayPreset: DateRangePreset = { id: 'today', label: 'Hoje', range: { from: iso(today), to: iso(today) } };
+
+    if (set === 'future') {
+        const tomorrow = addDays(today, 1);
+        const nextMonth = addMonths(today, 1);
+        return [
+            todayPreset,
+            { id: 'tomorrow', label: 'Amanhã', range: { from: iso(tomorrow), to: iso(tomorrow) } },
+            { id: 'next7', label: 'Próximos 7 dias', range: { from: iso(today), to: iso(addDays(today, 6)) } },
+            { id: 'next30', label: 'Próximos 30 dias', range: { from: iso(today), to: iso(addDays(today, 29)) } },
+            { id: 'wholeMonth', label: 'Este mês', range: { from: iso(startOfMonth(today)), to: iso(endOfMonth(today)) } },
+            {
+                id: 'nextMonth',
+                label: 'Próximo mês',
+                range: { from: iso(startOfMonth(nextMonth)), to: iso(endOfMonth(nextMonth)) },
+            },
+            lastMonthPreset,
+            custom,
+        ];
+    }
+
     return [
-        { id: 'today', label: 'Hoje', range: { from: iso(today), to: iso(today) } },
+        todayPreset,
         { id: 'yesterday', label: 'Ontem', range: { from: iso(addDays(today, -1)), to: iso(addDays(today, -1)) } },
         { id: 'last7', label: 'Últimos 7 dias', range: { from: iso(addDays(today, -6)), to: iso(today) } },
         { id: 'last30', label: 'Últimos 30 dias', range: { from: iso(addDays(today, -29)), to: iso(today) } },
         { id: 'thisMonth', label: 'Este mês', range: { from: iso(startOfMonth(today)), to: iso(today) } },
-        {
-            id: 'lastMonth',
-            label: 'Mês passado',
-            range: { from: iso(startOfMonth(lastMonth)), to: iso(endOfMonth(lastMonth)) },
-        },
+        lastMonthPreset,
         {
             id: 'last3Months',
             label: 'Últimos 3 meses',
             range: { from: iso(addDays(subMonths(today, 3), 1)), to: iso(today) },
         },
-        { id: 'custom', label: 'Personalizado', range: null },
+        custom,
     ];
 }
 
 /** O atalho cujo intervalo é exatamente este (ou "Personalizado"). */
-export function matchDateRangePreset(range: DateRange | null, now: Date = new Date()): DateRangePresetId | null {
+export function matchDateRangePreset(
+    range: DateRange | null,
+    now: Date = new Date(),
+    set: DateRangePresetSet = 'past',
+): DateRangePresetId | null {
     if (!range) return null;
-    const preset = dateRangePresets(now).find((p) => p.range?.from === range.from && p.range?.to === range.to);
+    const preset = dateRangePresets(now, set).find((p) => p.range?.from === range.from && p.range?.to === range.to);
     return preset?.id ?? 'custom';
 }
 
@@ -144,8 +200,8 @@ export function matchDateRangePreset(range: DateRange | null, now: Date = new Da
  * Texto do intervalo para o gatilho: o nome do atalho em minúsculas ("últimos 30 dias"), um dia só
  * ("20/12/2026") ou "01/12/2026 a 20/12/2026".
  */
-export function formatDateRange(range: DateRange, now: Date = new Date()): string {
-    const preset = dateRangePresets(now).find((p) => p.range?.from === range.from && p.range?.to === range.to);
+export function formatDateRange(range: DateRange, now: Date = new Date(), set: DateRangePresetSet = 'past'): string {
+    const preset = dateRangePresets(now, set).find((p) => p.range?.from === range.from && p.range?.to === range.to);
     if (preset) return preset.label.charAt(0).toLowerCase() + preset.label.slice(1);
     if (range.from === range.to) return isoToBr(range.from);
     return `${isoToBr(range.from)} a ${isoToBr(range.to)}`;
