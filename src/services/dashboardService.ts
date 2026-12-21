@@ -184,6 +184,8 @@ export interface DashboardActivityItem {
     protocol: string | null;
     /** Occurrence title, common area or announcement title. */
     title: string | null;
+    /** Occurrence category, to take its prefix off the title. */
+    category?: OccurrenceCategory | null;
     start_time?: string | null;
   };
   /** announcement_sent: how many received it (sent) of how many. */

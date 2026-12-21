@@ -190,6 +190,7 @@ function QueueRow({
     meta,
     tags,
     actions,
+    detail,
 }: {
     icon: ReactNode;
     tone: Tone;
@@ -199,6 +200,8 @@ function QueueRow({
     meta: string;
     tags: ReactNode;
     actions: ReactNode;
+    /** A line of its own under the title, never cut (the date and time of a reservation). */
+    detail?: string;
 }) {
     return (
         <li className="flex flex-col gap-3 px-4 py-4 md:px-6 lg:flex-row lg:items-center lg:gap-4">
@@ -210,10 +213,16 @@ function QueueRow({
                     {icon}
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <Link to={to} className="min-w-0 truncate text-body-sm font-medium text-foreground hover:underline">
-                        <span className="mr-2 font-semibold text-muted-foreground">{protocol}</span>
-                        {title}
+                    <Link
+                        to={to}
+                        className="flex min-h-11 min-w-0 items-center text-body-sm font-medium text-foreground hover:underline lg:min-h-0"
+                    >
+                        <span className="min-w-0 truncate">
+                            <span className="mr-2 font-semibold text-muted-foreground">{protocol}</span>
+                            {title}
+                        </span>
                     </Link>
+                    {detail && <p className="text-body-sm text-foreground">{detail}</p>}
                     <p className="text-caption text-muted-foreground">{meta}</p>
                 </div>
             </div>
@@ -296,7 +305,8 @@ function ReservationRow({
             icon={<CalendarClock size={20} strokeWidth={1.75} />}
             tone="brand"
             protocol={item.protocol}
-            title={slot ? `${area} · ${slot}` : area}
+            title={area}
+            detail={slot ?? undefined}
             to={reservationLink(item.id, item.protocol)}
             meta={meta}
             tags={
@@ -500,7 +510,9 @@ function describeActivity(item: DashboardActivityItem): { text: ReactNode; tone:
                 text: (
                     <>
                         {actorName(item, 'Um morador')} abriu {link}
-                        {subject.title ? `: ${subject.title}` : ''}
+                        {subject.title
+                            ? `: ${occurrenceTitle(subject.title, subject.category ? (CATEGORY_LABELS[subject.category] ?? subject.category) : '')}`
+                            : ''}
                     </>
                 ),
                 tone: 'brand',
@@ -640,6 +652,7 @@ function usePeriodSummary(condominiumId: string | null, period: DateRange | null
     const [custom, setCustom] = useState<CustomSummary | null>(null);
     const [retry, setRetry] = useState(0);
     const key = period ? `${condominiumId}|${period.from}|${period.to}` : null;
+    const panelGeneratedAt = panelSummary?.generated_at ?? null;
 
     useEffect(() => {
         if (!condominiumId || !period || !key) return;
@@ -656,9 +669,10 @@ function usePeriodSummary(condominiumId: string | null, period: DateRange | null
         return () => {
             cancelled = true;
         };
-        // `period` is in `key`.
+        // `period` is in `key`. A new panel summary (polling, or a decision in the queue) asks
+        // for the period again, so the cards follow the queue.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [condominiumId, key, retry]);
+    }, [condominiumId, key, retry, panelGeneratedAt]);
 
     if (!period) return { summary: panelSummary, error: null, retry: () => {} };
     const current = custom?.key === key ? custom : null;

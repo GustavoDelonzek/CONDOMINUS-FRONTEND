@@ -957,7 +957,8 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
   descrição, o condomínio e quantos itens precisam da pessoa ("3 itens precisam de você"). Nas ações,
   o período dos KPIs (`DateRangePicker` `chip`, até hoje, no máximo 366 dias) e "Atualizar". Os
   últimos 30 dias são o resumo do painel (o mesmo do contador do menu); outro período pede o resumo
-  com `from`/`to` (dias do condomínio, inclusivos). A fila não depende do período: é o agora.
+  com `from`/`to` (dias do condomínio, inclusivos) e pede de novo a cada resumo novo do painel
+  (polling ou decisão na fila), para os cards seguirem a fila. A fila não depende do período: é o agora.
 - **KPIs primeiro** (`StatCard`, uma coluna no celular, duas a partir de `sm`, quatro em `xl`):
   Ocorrências abertas ("2 sem resposta · 1 em andamento"), Mediana até a 1ª resposta (variação e
   sparkline), Reservas pendentes ("a mais antiga espera há 18 h") e Conversas do bot (variação e
@@ -965,11 +966,14 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
 - **"Precisa da sua atenção"** (2/3 da largura a partir de `xl`; abaixo, a largura toda, com
   "Atividade recente" embaixo): uma fila só, ocorrências sem resposta (mais antigas primeiro) e
   reservas pendentes (evento mais próximo primeiro). Cada linha: ícone num quadrado `soft` do tom,
-  protocolo e título (link para o item), "morador · unidade · há quanto tempo" em `caption`, a marca
-  de urgência e a **ação na própria linha**:
+  protocolo e título (link para o item, cortado com reticências numa linha; abaixo de `lg` com
+  alvo de 44 px), "morador · unidade · há quanto tempo" em `caption`, a marca de urgência e a
+  **ação na própria linha**:
   - ocorrência: prioridade alta e `ResponseDeadlineBadge`; "Responder" (`Button secondary sm`, link)
     abre a conversa;
-  - reserva: "Hoje", "Amanhã" (`warning`), "Em 5 dias" (`neutral`) ou "Data já passou" (`warning`);
+  - reserva: o título é a área e a data e o horário ("sáb., 26/12 · 18:00 - 23:00") ficam numa
+    linha própria em `body-sm`, que nunca é cortada: é o que a síndica precisa ver para decidir na
+    linha, em qualquer largura; "Hoje", "Amanhã" (`warning`), "Em 5 dias" (`neutral`) ou "Data já passou" (`warning`);
     "Recusar" (`secondary`) e "Aprovar" (`success`) abrem os diálogos de `useReservationActions` (§9.4).
     A reserva decidida sai da fila na hora e o resumo novo atualiza a fila e o contador do menu.
   O nome acessível das ações leva o protocolo ("Aprovar RS-8"). Abaixo de `lg` a linha quebra:
@@ -979,7 +983,8 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
 - **"Atividade recente"** (1/3): `GET /v1/dashboard/activity` (CONDOMINUS), as 8 últimas coisas que
   aconteceram: ocorrência aberta (com o canal), respondida, com status alterado; reserva pedida,
   aprovada, recusada, cancelada, concluída; comunicado "entregue a x de y moradores". A frase é
-  montada no painel ("Você aprovou RS-10", "Ana Ribeiro abriu OC-12: …") com o protocolo como link;
+  montada no painel ("Você aprovou RS-10", "Ana Ribeiro abriu OC-12: …", com o título sem o prefixo
+  da categoria, por `occurrenceTitle` e o `subject.category`) com o protocolo como link;
   ponto do tom do evento (`accentToneClasses`, decorativo) e "há 2 h" em `<time>`. Recarrega junto
   com o resumo (a cada minuto). Estados: `SkeletonList`, `ErrorState`, `EmptyState` `sm`.
 
