@@ -675,6 +675,19 @@ export function TicketsInbox() {
         remove();
     }
 
+    /** Fecha o funil pelo teclado ou pelo X e devolve o foco ao botão que o abriu (§1.8). */
+    function closeFilterPanel() {
+        setFilterPanelOpen(false);
+        filterButtonRef.current?.focus();
+    }
+
+    function handleFilterKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+        // Esc num calendário ou numa lista aberta de dentro do painel fecha só ela (o Radix marca o evento).
+        if (event.key !== 'Escape' || !filterPanelOpen || event.defaultPrevented || isInsidePopover(event.target)) return;
+        event.preventDefault();
+        closeFilterPanel();
+    }
+
     function clearFiltersAndFocusFilter() {
         pendingChipFocusRef.current = 'filter';
         clearFilters();
@@ -853,7 +866,7 @@ export function TicketsInbox() {
                         title="Ocorrências"
                         className="flex-row items-center justify-between mb-6 md:items-center"
                         actions={
-                            <div className="relative" ref={filterRef}>
+                            <div className="relative" ref={filterRef} onKeyDown={handleFilterKeyDown}>
                                 <IconButton
                                     ref={filterButtonRef}
                                     onClick={() => setFilterPanelOpen((v) => !v)}
@@ -888,7 +901,7 @@ export function TicketsInbox() {
                                             <p className="text-overline text-muted-foreground">Filtros</p>
                                             <IconButton
                                                 className="-m-3"
-                                                onClick={() => setFilterPanelOpen(false)}
+                                                onClick={closeFilterPanel}
                                                 aria-label="Fechar filtros"
                                                 icon={<X />}
                                             />
