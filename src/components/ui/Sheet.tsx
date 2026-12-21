@@ -16,6 +16,8 @@ import { overlayClasses, sheetContentVariants, type SheetContentVariantProps } f
 export const Sheet = DialogPrimitive.Root;
 export const SheetTrigger = DialogPrimitive.Trigger;
 export const SheetClose = DialogPrimitive.Close;
+/** Título do drawer quando o cabeçalho não é o `SheetHeader` (ex.: central de notificações no celular, #58). */
+export const SheetTitle = DialogPrimitive.Title;
 export const SheetHeader = DialogHeader;
 export const SheetBody = DialogBody;
 export const SheetFooter = DialogFooter;

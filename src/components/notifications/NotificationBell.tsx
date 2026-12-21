@@ -1,0 +1,98 @@
+import { useId, useState, type ReactNode } from 'react';
+import { Bell, X } from 'lucide-react';
+import { CountBadge } from '@/components/ui/CountBadge';
+import { IconButton } from '@/components/ui/IconButton';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/Sheet';
+import { useCondo } from '../../contexts/CondoContext';
+import { useDashboardSummary } from '../../contexts/DashboardSummaryContext';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { NotificationCenter, type NotificationCenterProps } from './NotificationCenter';
+
+function bellLabel(unread: number) {
+    if (unread === 0) return 'Notificações';
+    return `Notificações, ${unread} ${unread === 1 ? 'não lida' : 'não lidas'}`;
+}
+
+/**
+ * Sino do header do síndico (FRONT #58). O número de não lidas vem do resumo do painel (o mesmo
+ * polling dos contadores do menu) e fica na cor da marca: é novidade, não erro. A partir de `md`
+ * abre um `Popover` de 400 px ancorado no sino; no celular, uma folha da largura da tela. Os dois
+ * fecham com Esc e devolvem o foco ao sino.
+ */
+export function NotificationBell() {
+    const { activeCondoId } = useCondo();
+    const { summary, invalidate } = useDashboardSummary();
+    const isDesktop = useMediaQuery('(min-width: 768px)');
+    const [open, setOpen] = useState(false);
+    // The count changed here (opened one, marked all): shown until the next summary arrives (each
+    // answer is a new object; the unread count in it is never cached by the API).
+    const [local, setLocal] = useState<{ unread: number; base: typeof summary } | null>(null);
+    const titleId = useId();
+
+    const summaryUnread = summary?.notifications?.unread ?? 0;
+    const unread = local && local.base === summary ? local.unread : summaryUnread;
+
+    if (!activeCondoId) return null;
+
+    function onUnreadChange(next: number) {
+        setLocal({ unread: next, base: summary });
+        if (next !== summaryUnread) invalidate();
+    }
+
+    const center = (wrapTitle?: NotificationCenterProps['wrapTitle'], headerEnd?: ReactNode) => (
+        <NotificationCenter
+            // Another condominium: a new list, nothing of the previous one.
+            key={activeCondoId}
+            condominiumId={activeCondoId}
+            unread={unread}
+            onUnreadChange={onUnreadChange}
+            onNavigate={() => setOpen(false)}
+            titleId={wrapTitle ? undefined : titleId}
+            wrapTitle={wrapTitle}
+            headerEnd={headerEnd}
+        />
+    );
+
+    const trigger = (
+        <IconButton
+            variant="secondary"
+            aria-label={bellLabel(unread)}
+            aria-haspopup="dialog"
+            icon={<Bell size={20} strokeWidth={1.75} />}
+        />
+    );
+
+    return (
+        <div className="relative">
+            {isDesktop ? (
+                <Popover open={open} onOpenChange={setOpen}>
+                    <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+                    <PopoverContent
+                        role="dialog"
+                        aria-labelledby={titleId}
+                        align="end"
+                        sideOffset={8}
+                        collisionPadding={16}
+                        className="flex h-160 w-100 flex-col overflow-hidden"
+                    >
+                        {center()}
+                    </PopoverContent>
+                </Popover>
+            ) : (
+                <Sheet open={open} onOpenChange={setOpen}>
+                    <SheetTrigger asChild>{trigger}</SheetTrigger>
+                    <SheetContent side="right" aria-describedby={undefined}>
+                        {center(
+                            (title) => <SheetTitle asChild>{title}</SheetTitle>,
+                            <SheetClose asChild>
+                                <IconButton aria-label="Fechar" icon={<X />} />
+                            </SheetClose>,
+                        )}
+                    </SheetContent>
+                </Sheet>
+            )}
+            {unread > 0 && <CountBadge count={unread} tone="brand" placement="corner" className="pointer-events-none -top-1 -right-1" />}
+        </div>
+    );
+}

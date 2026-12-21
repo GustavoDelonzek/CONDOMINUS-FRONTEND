@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { AlertTriangle, CalendarDays, Clock, Layers, MessageSquare, Pencil, Plus, Star, Tag, Ticket, Trash2 } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarDays, Clock, Layers, MessageSquare, Pencil, Plus, Star, Tag, Ticket, Trash2 } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { CountBadge } from '@/components/ui/CountBadge';
 import { DataList, type DataListColumn } from '@/components/ui/DataList';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -12,6 +13,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { InfoDisclosure } from '@/components/ui/InfoDisclosure';
 import { InitialsAvatar } from '@/components/ui/InitialsAvatar';
 import { Pagination } from '@/components/ui/Pagination';
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { Skeleton, SkeletonList } from '@/components/ui/Skeleton';
 import { Spinner } from '@/components/ui/Spinner';
@@ -504,9 +506,49 @@ export function TabsTooltipCatalog() {
                 <Tooltip content="Editar Bloco A">
                     <IconButton aria-label="Editar Bloco A" icon={<Pencil />} />
                 </Tooltip>
-                <Tooltip side="right" content="Reservas · 2 reservas pendentes">
-                    <IconButton variant="secondary" aria-label="Reservas, 2 reservas pendentes" icon={<CalendarDays />} />
+                <Tooltip side="right" content="Reservas · 2 reservas aguardando sua decisão">
+                    <IconButton variant="secondary" aria-label="Reservas, 2 reservas aguardando sua decisão" icon={<CalendarDays />} />
                 </Tooltip>
+            </Example>
+        </CatalogItem>
+    );
+}
+
+export function CountPopoverCatalog() {
+    return (
+        <CatalogItem
+            id="count-popover"
+            title="CountBadge e Popover"
+            description="CountBadge: número de um item (aria-hidden; o nome do controle diz o que conta). Neutro para fila de trabalho do menu (branco no item ativo), marca para novidade não lida (sino). Popover: painel ancorado no gatilho, fecha com Esc e devolve o foco a ele."
+            doc={{ anchor: '8-catálogo-de-componentes', section: '§8' }}
+        >
+            <Example title="CountBadge: neutro, neutro ativo, marca, 99+ e no canto de um ícone">
+                <CountBadge count={2} />
+                <span className="inline-flex rounded-md bg-sidebar-active-bg p-2">
+                    <CountBadge count={2} active />
+                </span>
+                <CountBadge count={3} tone="brand" />
+                <CountBadge count={120} />
+                <span className="relative inline-flex">
+                    <IconButton variant="secondary" aria-label="Notificações, 3 não lidas" icon={<Bell size={20} strokeWidth={1.75} />} />
+                    <CountBadge count={3} tone="brand" placement="corner" className="pointer-events-none -top-1 -right-1" />
+                </span>
+            </Example>
+            <Example title="Popover: abra com clique ou Enter, feche com Esc">
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="secondary">Abrir popover</Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-72 gap-3 p-4" aria-label="Exemplo de popover">
+                        <p className="text-h3 text-foreground">Painel ancorado</p>
+                        <p className="text-body-sm text-muted-foreground">Como a central de notificações do sino. No celular, a central usa um Sheet.</p>
+                        <PopoverClose asChild>
+                            <Button variant="ghost" size="sm">
+                                Fechar
+                            </Button>
+                        </PopoverClose>
+                    </PopoverContent>
+                </Popover>
             </Example>
         </CatalogItem>
     );

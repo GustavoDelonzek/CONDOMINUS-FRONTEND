@@ -81,7 +81,7 @@ export interface ReservationActions {
  * contador do menu seguirem a ação (a API derruba o cache do resumo na mudança de status).
  */
 export function useReservationActions({ condominiumId, onDone }: UseReservationActionsOptions): ReservationActions {
-    const { refresh: refreshSummary } = useDashboardSummary();
+    const { invalidate: invalidateSummary } = useDashboardSummary();
     const [actioningId, setActioningId] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const [approving, setApproving] = useState<ReservationActionTarget | null>(null);
@@ -106,7 +106,9 @@ export function useReservationActions({ condominiumId, onDone }: UseReservationA
         try {
             const updated = await reservationService.updateReservationStatus(condominiumId, reservation.id, status, reason);
             toast.success(actionDoneLabel(reservation, status), { description: reservation.protocol });
-            refreshSummary();
+            // The menu counter and the home queue drop now (FRONT #58); a poll already running may
+            // have read the numbers before the action, so ask again after it.
+            invalidateSummary();
             onDone?.(updated, status);
             return true;
         } catch (err) {

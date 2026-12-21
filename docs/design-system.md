@@ -140,12 +140,12 @@ os rótulos e os tons dali; nenhuma página guarda mapa próprio. Tabela tom →
 
 | Tom | Onde aparece hoje |
 |---|---|
-| brand | Reserva selecionada na barra de disponibilidade (`solid`); reserva confirmada no calendário semanal (`RESERVATION_CALENDAR_TONE`, §9.9); unidade do solicitante; contadores; resposta ao morador na conversa da ocorrência (`primary-soft`); ponto de ocorrência sem resposta na lista |
+| brand | Reserva selecionada na barra de disponibilidade (`solid`); reserva confirmada no calendário semanal (`RESERVATION_CALENDAR_TONE`, §9.9); unidade do solicitante; contador de não lidas do sino (`CountBadge tone="brand"`, §9.13); resposta do morador na central de notificações; resposta ao morador na conversa da ocorrência (`primary-soft`); ponto de ocorrência sem resposta na lista |
 | danger | Ocorrência de prioridade alta; reserva recusada; horário ocupado na barra (confirmada ou bloqueada); WhatsApp desconectado; comunicado que falhou; falha ao notificar o morador; prazo de resposta estourado |
-| warning | Prazo de resposta nas últimas 12 h; ocorrência aberta; prioridade média; reserva aguardando aprovação (também no calendário); horário que pode entrar em conflito na barra; WhatsApp conectando ou não confirmado; morador que contestou a unidade; nota interna |
-| success | Ocorrência resolvida; reserva confirmada; WhatsApp conectado; morador ativo; comunicado enviado; morador notificado |
+| warning | Nova ocorrência e reserva pedida na central de notificações (`NOTIFICATION_KIND`); prazo de resposta nas últimas 12 h; ocorrência aberta; prioridade média; reserva aguardando aprovação (também no calendário); horário que pode entrar em conflito na barra; WhatsApp conectando ou não confirmado; morador que contestou a unidade; nota interna |
+| success | Comunicado entregue (central de notificações); ocorrência resolvida; reserva confirmada; WhatsApp conectado; morador ativo; comunicado enviado; morador notificado |
 | info | Ocorrência em andamento; comunicado na fila |
-| neutral | Prazo de resposta em dia; ocorrência encerrada; prioridade baixa; reserva cancelada, concluída, expirada ou bloqueada (no calendário, concluída e bloqueio); morador inativo; vínculo (proprietário, inquilino, dependente, porteiro); categoria; área comum inativa; comunicado com pedido de saída |
+| neutral | Contadores de fila de trabalho do menu (`CountBadge`, #58); reserva concluída ou cancelada na central de notificações; prazo de resposta em dia; ocorrência encerrada; prioridade baixa; reserva cancelada, concluída, expirada ou bloqueada (no calendário, concluída e bloqueio); morador inativo; vínculo (proprietário, inquilino, dependente, porteiro); categoria; área comum inativa; comunicado com pedido de saída |
 
 **Status e prioridade usam o mesmo padrão de `Badge`** (decisão D9, #63): `soft`, tamanho `sm`, com
 uma marca à esquerda. O status leva o ponto (`dot`); a prioridade, o ícone de barras do lucide
@@ -296,7 +296,7 @@ Fora da escala: `rounded` (sem sufixo), `rounded-2xl` e `rounded-3xl`.
 | `z-dropdown` | 30 | Menu fora de modal (menu do usuário, troca de condomínio) |
 | `z-overlay` | 40 | Fundo escurecido |
 | `z-modal` | 50 | Modal e drawer |
-| `z-popover` | 60 | `Popover` (calendário, lista de horários e `Combobox`, também dentro de um `Sheet`); `Tooltip` (vai num portal e tem de passar por cima do menu, do header e de um modal aberto) |
+| `z-popover` | 60 | `Popover` (calendário, lista de horários, `Combobox`, também dentro de um `Sheet`, e a central de notificações do sino, #58); `Tooltip` (vai num portal e tem de passar por cima do menu, do header e de um modal aberto) |
 | `z-toast` | 70 | Toasts, o aviso flutuante de pendências (`PendingAlerts`) e o link "Pular para o conteúdo" quando focado |
 
 Não use `z-10`…`z-50` numéricos. O header fica em `z-header` e cria o próprio contexto de
@@ -350,7 +350,7 @@ catálogo (§8.6).
 | `Alert` | `tone: info \| success \| warning \| danger`, `title`, `icon` (lucide ou `false`), `action`, `variant: inline \| banner`, `live: alert \| status \| none` (§9.6) | caixas de aviso com `bg-destructive/10`, `bg-amber-50` e `-mt-4` | #49 |
 | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | Radix Tabs: `value`, `onValueChange`; `TabsList` com `aria-label`. Abas WAI-ARIA (`tablist`/`tab`/`tabpanel`, setas) para trocar o **conteúdo** da página; sublinhado na `--primary`, 44 px no celular e 40 px no desktop. Filtro de lista continua `SegmentedTabs`. Hoje: "Unidades \| Blocos" | Blocos e Unidades em duas páginas | #60 |
 | `Tooltip`, `TooltipProvider` | Radix Tooltip: `content`, `side`, `disabled`; um gatilho focável com `ref`. Abre no hover e no foco, fecha com Esc; `z-popover`, fundo `foreground`, texto `caption` 500. **Não é o nome** do controle: o gatilho mantém `aria-label` ou texto. `TooltipProvider` uma vez no `App` | dica à mão com `group-hover` no menu lateral | #60 |
-| `Popover` | Radix Popover: `Popover`, `PopoverTrigger`, `PopoverAnchor`, `PopoverContent` (`align`, `sideOffset`). Portal em `z-popover`, card `rounded-xl` com `shadow-md`, nunca passa da tela (rola por dentro); `data-slot="popover-content"` e `isInsidePopover` (`popoverTarget.ts`) para painéis que fecham com clique fora. Base dos seletores abaixo | — | #59 |
+| `Popover` | Radix Popover: `Popover`, `PopoverTrigger`, `PopoverAnchor`, `PopoverContent` (`align`, `sideOffset`, `collisionPadding`), `PopoverClose`. Portal em `z-popover`, card `rounded-xl` com `shadow-md`, nunca passa da tela (rola por dentro); `data-slot="popover-content"` e `isInsidePopover` (`popoverTarget.ts`) para painéis que fecham com clique fora. Base dos seletores abaixo e da central de notificações do sino (no celular ela vira `Sheet`) | — | #59, #58 |
 | `Calendar` | `react-day-picker` v9 em pt-BR (`mode: single \| range`, `numberOfMonths`, `disabled`, `startMonth`/`endMonth`). Dia de 44 px no celular e 40 px no desktop; escolhido e pontas do intervalo em `--primary`, meio em `primary-soft`; hoje em 600 sublinhado | `input type="date"` | #59 |
 | `DateRangePicker` | `value` (`{ from, to }` em `YYYY-MM-DD` ou `null`), `onChange(valor, atalho)`, `variant: chip \| field`, `label`, `placeholder`, `min`, `max`, `maxDays`, `clearable`, `presets: past \| future`. Atalhos, dois meses a partir de `md`, De/Até digitáveis, duração, Cancelar/Aplicar em rodapé fixo (§8.3) | dois `type="date"` e o toggle de período do Relatório | #59 |
 | `DatePicker` | `value` (`YYYY-MM-DD` ou `''`), `onChange`, `min`, `max`, `invalid`, `size`. Campo `dd/mm/aaaa` com máscara e botão que abre um mês | `input type="date"` | #59 |
@@ -358,6 +358,7 @@ catálogo (§8.6).
 | `Combobox` | `options` (`value`, `label`, `description`, `group`, `keywords`, `disabled`), `value`, `onChange`, `placeholder`, `searchPlaceholder`, `emptyText`, `loading`, `onSearchChange` (busca na API), `selectedOption`, `footer`. `cmdk` + `Popover`; busca sem acento nem maiúscula; grupos; setas, Enter e Esc | `Select` de unidade e a lista de busca de morador da reserva | #59 |
 | `CommandDialog`, `CommandInput`, `CommandList`, `CommandGroup`, `CommandItem`, `CommandItemIcon`, `CommandFooter` | `open`, `onOpenChange`, `title` (só leitor de tela), `description`, e as props do `cmdk` (`shouldFilter`, `value`, `onValueChange`, `loop`); `CommandInput` `trailing`; `CommandItem` `value`, `icon`, `title`, `description`, `meta`, `onSelect`. Paleta de comandos: Radix Dialog + `cmdk`, tela cheia no celular, no alto da tela a partir de `sm` (§8.7) | — | #62 |
 | `Kbd` | `children` (tecla ou atalho: "⌘K", "↑↓", "Esc"); `caption` 500, borda `--border`, `rounded-sm` | `<kbd>` à mão | #62 |
+| `CountBadge` | `count`, `tone: neutral \| brand`, `active`, `placement: inline \| corner`; acima de 99, "99+"; `aria-hidden` (o nome do controle diz o que conta). `neutral`: fila de trabalho do menu, cinza (`border` + `neutral-soft-foreground`, 8,6:1), branco sobre o item ativo (`card` + `primary-soft-foreground`, 7,8:1). `brand`: não lidas do sino (marca sólida, 5,6:1). Nunca tom de perigo (§9.13) | contador vermelho do menu (`bg-destructive`) | #58 |
 | `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; `ErrorState` é um `Alert` `danger` com "Tentar de novo" | — | #40, #43, #49 |
 
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
@@ -742,7 +743,12 @@ PageContainer
     escolha fica no `localStorage` (`condominus.sidebarCollapsed`). Entre `md` e `lg`, sempre
     recolhido, sem o botão. Recolhido: só ícones; rótulos de seção viram divisórias; contadores viram
     badge sobre o ícone; todo item tem `Tooltip` à direita com o nome (e o que o contador conta:
-    "Reservas · 2 reservas pendentes") e `aria-label`; o WhatsApp vira só a bolinha. Sem animação de
+    "Reservas · 2 reservas aguardando sua decisão") e `aria-label`; o WhatsApp vira só a bolinha.
+  - **contadores** (#58): Ocorrências (abertas sem resposta) e Reservas (aguardando decisão) mostram a
+    fila de trabalho num `CountBadge` neutro (cinza; branco no item ativo), nunca vermelho: esperar
+    resposta não é erro. O que ele conta está no `aria-label` do item ("Reservas, 2 reservas aguardando
+    sua decisão") e numa `Tooltip` nos dois modos (expandido: só a frase do contador; recolhido: nome ·
+    frase). Cai logo depois de responder, aprovar ou recusar (§9.13), sem esperar o polling. Sem animação de
     largura (§7.4 anima só `opacity` e `transform`).
 - **Celular (abaixo de `md`):** barra inferior de 64 px, com "Mais" (folha inferior) quando os itens
   não cabem: o síndico mostra Início, Ocorrências e Reservas na barra e o resto na folha, nas mesmas
@@ -973,7 +979,8 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
   área; Moradores (sem cadastro, com "Cadastrar morador" e "Importar CSV"; aba de inativos; busca);
   Unidades (sem bloco, sem unidade, filtros); Blocos; Áreas comuns; Comunicados e destinatários;
   WhatsApp (histórico); Relatório (período sem ocorrência: `no-results`); admin, Condomínios
-  (sem cadastro e busca); seleção de condomínio sem vínculo.
+  (sem cadastro e busca); seleção de condomínio sem vínculo; central de notificações ("Todas": `first-use`;
+  "Não lidas": `all-clear`, #58).
 
 ### 9.11 Início (Dashboard)
 
@@ -1060,6 +1067,47 @@ que tela ela está.
 
 ---
 
+### 9.13 Notificações e contadores (#58)
+
+**Origem** (CONDOMINUS, decisão D14). Notificações por usuário, gravadas nos eventos que já existem:
+nova ocorrência, informação nova do morador numa ocorrência, reserva pedida (aguardando aprovação),
+reserva concluída ou cancelada e comunicado entregue ("chegou a 46 de 48 moradores. 2 não
+receberam."). Vão para cada síndico e administradora ativos do condomínio, menos quem fez a ação, cada
+um com o próprio estado de lida, e só aparecem no condomínio ativo. API: `GET /notifications`
+(paginado, `?unread=1`, com o total de não lidas), `GET /notifications/unread-count`,
+`PATCH /notifications/{id}/read` e `POST /notifications/read-all`. O resumo do painel traz
+`notifications.unread`, então o sino não faz polling próprio.
+
+**Sino** (`NotificationBell`, `src/components/notifications`, no header do síndico):
+
+- `IconButton` `secondary` com o `CountBadge` `brand` no canto; nome "Notificações, 3 não lidas".
+- A partir de `md`, `Popover` de 400 × 640 px (a altura encolhe com a tela) alinhado à direita do sino;
+  abaixo de `md`, `Sheet` da largura e da altura da tela, com "Fechar". Os dois fecham com Esc e
+  devolvem o foco ao sino.
+- **Central** (`NotificationCenter`): título "Notificações" e "Marcar todas como lidas" (`Button`
+  `ghost` `sm`, desabilitado sem não lidas); filtro "Todas | Não lidas (n)" (`SegmentedTabs`: é filtro
+  da lista, não troca de conteúdo); lista agrupada por dia ("Hoje", "Ontem", data, `h3` em `overline`)
+  e "Carregar mais" de 20 em 20.
+- **Item:** ícone por tipo num quadrado de 32 px no tom de `NOTIFICATION_KIND` (`lib/status.ts`),
+  título (600 quando não lida, 500 lida), resumo em `muted-foreground`, tempo relativo nas últimas 24 h
+  ("há 2 h") e a hora antes disso (a data está no grupo), e a ação com verbo ("Abrir ocorrência",
+  "Responder", "Ver reserva", "Ver entregas"), que navega e fecha o painel. Não lida: fundo
+  `primary-soft` leve e ponto da marca, com "Não lida" para o leitor de tela. **Abrir o item o marca
+  como lido.**
+- **Destino:** ocorrência e reserva abrem na aba "Todas" (`?busca=<protocolo>&id=<id>&aba=all`,
+  `itemLink` em `lib/inboxLinks.ts`), porque o item pode estar em qualquer status; o comunicado abre as
+  entregas (`/syndic/announcements?id=`). Uma notificação da página em que a pessoa já está remonta a
+  página (chave da rota no `App`), que lê o item de novo.
+- **Estados:** skeleton ao abrir; `ErrorState` com "Tentar de novo"; vazio em "Todas" (`first-use`,
+  sem ação: explica o que aparece ali) e em "Não lidas" (`all-clear`, "Tudo lido").
+
+**Contadores depois da ação.** Responder ou mudar o status de uma ocorrência, aprovar ou recusar uma
+reserva e ler notificações chamam `invalidate()` do `DashboardSummaryProvider`, que pede o resumo na
+hora (e de novo depois de um pedido que já estava em andamento). A API descarta o cache do resumo do
+condomínio quando o status de uma ocorrência ou reserva muda ou quando a ocorrência passa a contar como
+respondida (D8), então o número já vem novo. A resposta enviada pelo WhatsApp só conta quando o envio
+dá certo: o contador cai na nova busca de 5 s da caixa de entrada.
+
 ## 10. Decisões
 
 | # | Decisão | Motivo |
@@ -1077,6 +1125,7 @@ que tela ela está.
 | D11 | `Select` nativo só para lista curta e fixa; lista longa ou com busca no `Combobox`; datas e horários nos seletores próprios, nunca `type="date"`/`type="time"` (#59, §8.3) | O `<select>` nativo continua o melhor no celular e com `register`, mas não busca: escolher a unidade entre dezenas rolando era lento e não achava pelo nome do morador. Os campos nativos de data e hora mudavam de aparência e de formato por navegador e não tinham atalhos de período. Os seletores mantêm o formato que a API já recebia |
 | D12 | Início com KPIs no topo e fila única com ação na linha; atividade a partir dos registros que já existem (#61, §9.11) | A pesquisa de referências mostrou o padrão "números em cima, pendências com ação embaixo" (Linear, Stripe): a pessoa decide uma reserva sem trocar de tela. As duas listas separadas exigiam abrir outra tela para cada ação. O feed não ganhou tabela própria: eventos de ocorrência, datas da reserva e comunicados já contam a história, e um log novo dobraria a escrita |
 | D13 | Busca global numa paleta ⌘K (`CommandDialog`), com a API buscando no condomínio ativo, poucos por grupo, e o resultado abrindo a página do item (#62, §9.12) | Achar alguém exigia saber a tela e usar a busca dela. A paleta (Linear, Raycast, GitHub) é o padrão conhecido para isso e não ocupa espaço nas telas; o atalho e o botão do menu a deixam a um gesto. A busca é no servidor para não baixar o condomínio inteiro e para a regra de cada tipo (protocolo, "B 402", telefone) ficar num lugar só; poucos por grupo mantêm a lista curta, e a página do item continua sendo onde se trabalha com ele |
+| D14 | Notificações do painel com as *database notifications* do Laravel, com `condominium_id` em coluna própria, e contadores do menu neutros (#58, §9.13) | A tabela padrão (`notifications`) já traz estado de lida por usuário, `markAsRead` e a API de `Notification`; a coluna de condomínio (gravada pelo `PanelDatabaseChannel`) deixa a consulta do sino indexada no condomínio ativo, sem filtrar JSON. Gravadas na mesma transação do evento: somem se ele for desfeito. O texto é escrito no momento do evento, como numa mensagem. Os contadores do menu contam trabalho a fazer, não erro: vermelho ali competia com o alerta real (WhatsApp caído) e não dizia o que contava |
 
 ---
 
@@ -1248,6 +1297,10 @@ Fontes consultadas em 2026-12-20.
   `md:text-sm`. Aqui viram `text-body md:text-body-sm` (§8.3).
 
 ## 13. Histórico
+
+- **2026-12-21 (#58):** contadores do menu neutros (`CountBadge`), com dica e nome que dizem o que
+  contam, atualizados logo depois de responder, aprovar ou recusar; central de notificações no sino
+  (`Popover` no desktop, `Sheet` no celular), com notificações por usuário na API (CONDOMINUS). D14.
 
 - **2026-12-21 (#62):** busca global (⌘K): `CommandDialog` e `Kbd` no catálogo (§8.7), botão
   "Buscar… ⌘K" no menu lateral (lupa recolhido, no header do celular), escopos, resultados agrupados,

@@ -13,27 +13,3 @@ export const GlobalSearchContext = createContext<GlobalSearchContextValue | null
 export function useGlobalSearch() {
     return useContext(GlobalSearchContext);
 }
-
-/**
- * Estado de navegação que a busca põe no link: a página de destino remonta mesmo quando já estava
- * aberta, para ler de novo `?busca=` e `?id=` (que as páginas leem uma vez só).
- */
-export interface GlobalSearchNavigationState {
-    globalSearch: number;
-}
-
-export function globalSearchNonce(state: unknown): number | undefined {
-    if (state && typeof state === 'object' && 'globalSearch' in state) {
-        const value = (state as GlobalSearchNavigationState).globalSearch;
-        return typeof value === 'number' ? value : undefined;
-    }
-    return undefined;
-}
-
-let navigationCount = 0;
-
-/** O estado do próximo link aberto pela busca; único também depois de recarregar a página. */
-export function nextGlobalSearchState(): GlobalSearchNavigationState {
-    navigationCount += 1;
-    return { globalSearch: performance.timeOrigin + navigationCount };
-}

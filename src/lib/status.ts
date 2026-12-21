@@ -1,6 +1,7 @@
 import type { Tone } from '@/components/ui/badgeVariants';
 import type { AnnouncementRecipientStatus } from '../services/announcementService';
 import type { OccurrenceEventType, OccurrencePriority, OccurrenceStatus } from '../services/occurrenceService';
+import type { NotificationKind } from '../services/notificationService';
 import type { ReservationStatus } from '../services/reservationService';
 import type { ResidentOnboardingStatus, ResidentRelationship, ResidentRole, ResidentStatus } from '../services/residentService';
 
@@ -152,4 +153,21 @@ export const ANNOUNCEMENT_RECIPIENT_STATUS: Record<AnnouncementRecipientStatus, 
     sent: { label: 'Enviado', tone: 'success' },
     failed: { label: 'Falhou', tone: 'danger' },
     opted_out: { label: 'Pediu para sair', tone: 'neutral' },
+};
+
+// Notificações do sino (FRONT #58)
+
+/**
+ * Tipo de notificação → `label` (a ação que ela oferece, verbo no início) e `tone` (o círculo do
+ * ícone). Pede ação: nova ocorrência e reserva pedida em `warning` (aguardando o síndico); resposta do
+ * morador em `brand` (conversa); comunicado entregue em `success`; reserva concluída ou cancelada em
+ * `neutral` (só informa).
+ */
+export const NOTIFICATION_KIND: Record<NotificationKind, StatusInfo> = {
+    occurrence_created: { label: 'Abrir ocorrência', tone: 'warning' },
+    occurrence_resident_replied: { label: 'Responder', tone: 'brand' },
+    reservation_requested: { label: 'Ver reserva', tone: 'warning' },
+    reservation_completed: { label: 'Ver reserva', tone: 'neutral' },
+    reservation_canceled: { label: 'Ver reserva', tone: 'neutral' },
+    announcement_sent: { label: 'Ver entregas', tone: 'success' },
 };

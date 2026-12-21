@@ -31,7 +31,7 @@ export interface NavSection {
 /** Contador de pendências de um item do menu; `query` abre a lista já filtrada (FRONT #30). */
 export interface NavPending {
     count: number;
-    /** Lido pelo leitor de tela no nome do item ("2 reservas pendentes"). */
+    /** O que o contador conta, no nome do item e na dica ("2 reservas aguardando sua decisão"). */
     description: string;
     /** Busca da página, sem "?". */
     query?: string;
@@ -95,16 +95,17 @@ export const ADMIN_PAGE_TITLES: Record<string, string> = {
 };
 
 /**
- * Itens do síndico que mostram quantos itens esperam por ele (FRONT #24). Com contador, o item
+ * Itens do síndico que mostram quantos itens esperam por ele (FRONT #24): contador neutro de fila de
+ * trabalho (`CountBadge`, FRONT #58), que cai logo depois de responder, aprovar ou recusar. Com contador, o item
  * abre a lista exatamente desses itens (query, FRONT #30); as reservas já abrem em "Pendentes".
  */
 const SYNDIC_PENDING: Record<string, { key: keyof PendingCounts; noun: [string, string]; query?: string }> = {
     tickets: {
         key: 'occurrences',
-        noun: ['ocorrência aberta sem resposta', 'ocorrências abertas sem resposta'],
+        noun: ['ocorrência aguardando resposta', 'ocorrências aguardando resposta'],
         query: UNANSWERED_INBOX_QUERY,
     },
-    reservations: { key: 'reservations', noun: ['reserva pendente', 'reservas pendentes'] },
+    reservations: { key: 'reservations', noun: ['reserva aguardando sua decisão', 'reservas aguardando sua decisão'] },
 };
 
 export function syndicPending(id: string, counts: PendingCounts | null): NavPending | null {

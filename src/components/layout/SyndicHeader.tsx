@@ -6,6 +6,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { hasAdminAccess } from "../../lib/roles";
 import { Button } from "@/components/ui/Button";
 import { HeaderSearchButton } from "../search/GlobalSearchButton";
+import { NotificationBell } from "../notifications/NotificationBell";
 
 interface SyndicHeaderProps {
   activeItem?: string;
@@ -23,6 +24,7 @@ export function SyndicHeader({ activeItem = "dashboard" }: SyndicHeaderProps) {
         <>
           {/* No celular não há menu lateral nem atalho de teclado: a busca global fica aqui (FRONT #62). */}
           <HeaderSearchButton className="md:hidden" />
+          <NotificationBell />
           {hasAdminAccess(user) && (
             <Button
               variant="secondary"

@@ -31,7 +31,6 @@ import {
 import { PendingAlerts } from "./components/layout/PendingAlerts";
 import { GlobalSearchProvider } from "./components/search/GlobalSearchProvider";
 import { SidebarSearchButton } from "./components/search/GlobalSearchButton";
-import { globalSearchNonce } from "./components/search/GlobalSearchContext";
 import { WhatsAppConnectionProvider } from "./contexts/WhatsAppConnectionProvider";
 import { DashboardSummaryProvider } from "./contexts/DashboardSummaryProvider";
 import {
@@ -56,6 +55,7 @@ import { Spinner } from "./components/ui/Spinner";
 import { Toaster } from "./components/ui/Toaster";
 import { TooltipProvider } from "./components/ui/Tooltip";
 import { destinationForRole, hasAdminAccess } from "./lib/roles";
+import { remountNonce } from "./lib/remountLink";
 
 function ReportsLoadFailed() {
   return (
@@ -131,13 +131,14 @@ function SyndicLayout() {
     : undefined;
   const onWhatsAppPage = activeItem === "whatsapp";
 
-  // A result of the global search opens its page again even when it is the page on screen: the pages
-  // read ?busca= and ?id= once, so they remount (FRONT #62).
-  const searchNonce = globalSearchNonce(location.state);
-  const [seenNonce, setSeenNonce] = useState(searchNonce);
+  // A result of the global search (FRONT #62) or a notification of the bell (FRONT #58) opens its
+  // page again even when it is the page on screen: the pages read ?busca= and ?id= once, so they
+  // remount. Whatever was typed on that page (a reply not sent) is lost, as on any other navigation.
+  const linkNonce = remountNonce(location.state);
+  const [seenNonce, setSeenNonce] = useState(linkNonce);
   const [pageKey, setPageKey] = useState(0);
-  if (searchNonce !== undefined && searchNonce !== seenNonce) {
-    setSeenNonce(searchNonce);
+  if (linkNonce !== undefined && linkNonce !== seenNonce) {
+    setSeenNonce(linkNonce);
     setPageKey((key) => key + 1);
   }
 
@@ -190,7 +191,10 @@ function SyndicLayout() {
           <Route path="common-areas" element={<CommonAreas />} />
           <Route path="tickets" element={<TicketsInbox key={pageKey} />} />
           <Route path="reservations" element={<Reservations key={pageKey} />} />
-          <Route path="announcements" element={<Announcements />} />
+          <Route
+            path="announcements"
+            element={<Announcements key={pageKey} />}
+          />
           <Route path="whatsapp" element={<WhatsApp />} />
           <Route
             path="reports"

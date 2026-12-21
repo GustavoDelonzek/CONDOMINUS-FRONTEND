@@ -118,12 +118,27 @@ export function DashboardSummaryProvider({ children }: { children: ReactNode }) 
     });
   }, [fetchSummary]);
 
+  const invalidate = useCallback(() => {
+    const condominiumId = activeCondoRef.current;
+    if (!condominiumId) return;
+    const running = inFlight.current;
+    // The running request may have read the numbers before the action: ask again after it.
+    if (running?.condominiumId === condominiumId) {
+      void running.promise.then(() => fetchSummary(condominiumId));
+      return;
+    }
+    void fetchSummary(condominiumId);
+  }, [fetchSummary]);
+
   const current = result && result.condominiumId === activeCondoId ? result : null;
   const summary = current?.data ?? null;
   const error = current?.error ?? null;
   const isRefreshing = refreshingFor !== null && refreshingFor === activeCondoId;
 
-  const value = useMemo(() => ({ summary, error, isRefreshing, refresh }), [summary, error, isRefreshing, refresh]);
+  const value = useMemo(
+    () => ({ summary, error, isRefreshing, refresh, invalidate }),
+    [summary, error, isRefreshing, refresh, invalidate]
+  );
 
   return <DashboardSummaryContext.Provider value={value}>{children}</DashboardSummaryContext.Provider>;
 }

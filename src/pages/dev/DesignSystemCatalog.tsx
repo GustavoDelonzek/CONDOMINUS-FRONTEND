@@ -14,6 +14,7 @@ import {
     PageCatalog,
     StatCardCatalog,
     TabsTooltipCatalog,
+    CountPopoverCatalog,
 } from './catalog/CompositionSection';
 import { ChoiceCatalog, FormFieldCatalog, SelectCatalog } from './catalog/FormsSection';
 import { FoundationsSection } from './catalog/FoundationsSection';
@@ -63,6 +64,7 @@ const TOC = [
             ['skeleton', 'Skeleton e Spinner'],
             ['segmented-tabs', 'Abas, filtros e avatar'],
             ['tabs-tooltip', 'Tabs e Tooltip'],
+            ['count-popover', 'CountBadge e Popover'],
         ],
     },
     {
@@ -132,6 +134,7 @@ function Catalog({ actions }: { actions?: ReactNode }) {
                 <LoadingCatalog />
                 <NavigationCatalog />
                 <TabsTooltipCatalog />
+                <CountPopoverCatalog />
             </CatalogPart>
 
             <CatalogPart

@@ -10,6 +10,13 @@ export interface DashboardSummaryContextValue {
   isRefreshing: boolean;
   /** Asks the summary now ("Atualizar" / "Tentar de novo"). */
   refresh: () => void;
+  /**
+   * Asks the summary again, silently, after an action that changes it (reply to an occurrence,
+   * approve or deny a reservation, read a notification): the menu counters and the bell follow at
+   * once, not at the next poll (FRONT #58). A request already running started before the action, so
+   * a new one follows it.
+   */
+  invalidate: () => void;
 }
 
 export const DashboardSummaryContext = createContext<DashboardSummaryContextValue | undefined>(undefined);

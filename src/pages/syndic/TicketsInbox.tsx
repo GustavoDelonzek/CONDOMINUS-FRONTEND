@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
-import { usePendingCounts } from '../../contexts/DashboardSummaryContext';
+import { useDashboardSummary, usePendingCounts } from '../../contexts/DashboardSummaryContext';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { isSplitView } from '../../lib/layout';
 import { toast } from '../../lib/toast';
@@ -280,6 +280,7 @@ export function TicketsInbox() {
     const { activeCondoId } = useCondo();
     const now = useNow();
     const pendingCounts = usePendingCounts();
+    const { invalidate: invalidateSummary } = useDashboardSummary();
 
     // Listing: every filter, the search, the counters and the pagination come from the API.
     // ?aba=all (the global search, FRONT #62): the linked occurrence may be closed, outside "Abertas".
@@ -688,9 +689,12 @@ export function TicketsInbox() {
         setPage(1);
     }
 
+    // After a reply or a status change (and after the send outcome), the menu counter follows at
+    // once instead of at the next poll (FRONT #58).
     function refreshAll() {
         setRefreshToken((t) => t + 1);
         setEventsToken((t) => t + 1);
+        invalidateSummary();
     }
 
     // A reply sent to the resident only counts as answered once WhatsApp takes the message

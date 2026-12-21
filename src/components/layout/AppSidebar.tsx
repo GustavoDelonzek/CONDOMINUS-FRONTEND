@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { MoreHorizontal, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CountBadge } from '@/components/ui/CountBadge';
 import { IconButton } from '@/components/ui/IconButton';
 import { Sheet, SheetBody, SheetContent, SheetHeader } from '@/components/ui/Sheet';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -34,31 +35,8 @@ export interface AppSidebarProps {
     moreAlert?: string | null;
 }
 
-function badgeText(count: number) {
-    return count > 99 ? '99+' : String(count);
-}
-
 function itemHref(item: NavItem, pending: NavPending | null) {
     return pending?.query ? `${item.to}?${pending.query}` : item.to;
-}
-
-/**
- * Contador no canto do ícone; quem lê o número é o nome do link. Vem depois do nome do item no DOM
- * e é posto sobre o ícone pelo `className` (absoluto ao link): o texto visível fica "Reservas 2", na
- * mesma ordem do nome "Reservas, 2 reservas pendentes" (WCAG 2.5.3, FRONT #42).
- */
-function PendingBadge({ count, className }: { count: number; className?: string }) {
-    return (
-        <span
-            aria-hidden="true"
-            className={cn(
-                'absolute h-4 min-w-4 rounded-full bg-destructive px-1 text-center text-caption leading-4 font-semibold text-white tabular-nums',
-                className,
-            )}
-        >
-            {badgeText(count)}
-        </span>
-    );
 }
 
 function BrandLogo({ collapsed }: { collapsed: boolean }) {
@@ -77,11 +55,17 @@ interface SidebarLinkProps {
     pending: NavPending | null;
 }
 
-/** Item do menu lateral. Recolhido: só o ícone, contador sobre ele e o nome na dica. */
+/**
+ * Item do menu lateral. Recolhido: só o ícone, contador sobre ele e o nome na dica. Expandido, a dica
+ * aparece só com contador e diz o que ele conta (FRONT #58). O contador vem depois do nome no DOM: o
+ * texto visível fica "Reservas 2", na mesma ordem do nome "Reservas, 2 reservas aguardando sua
+ * decisão" (WCAG 2.5.3, FRONT #42).
+ */
 function SidebarLink({ item, active, collapsed, pending }: SidebarLinkProps) {
     const Icon = item.icon;
+    const hint = collapsed ? (pending ? `${item.label} · ${pending.description}` : item.label) : pending?.description;
     return (
-        <Tooltip side="right" content={pending ? `${item.label} · ${pending.description}` : item.label} disabled={!collapsed}>
+        <Tooltip side="right" content={hint} disabled={!hint}>
             <Link
                 to={itemHref(item, pending)}
                 aria-label={pending ? `${item.label}, ${pending.description}` : item.label}
@@ -94,14 +78,9 @@ function SidebarLink({ item, active, collapsed, pending }: SidebarLinkProps) {
                 {pending && ' '}
                 {pending &&
                     (collapsed ? (
-                        <PendingBadge count={pending.count} className="top-0 right-0 border-2 border-sidebar" />
+                        <CountBadge count={pending.count} active={active} placement="corner" className="top-0 right-0" />
                     ) : (
-                        <span
-                            aria-hidden="true"
-                            className="h-5 min-w-5 rounded-full bg-destructive px-1 text-center text-caption leading-5 font-semibold text-white tabular-nums"
-                        >
-                            {badgeText(pending.count)}
-                        </span>
+                        <CountBadge count={pending.count} active={active} />
                     ))}
             </Link>
         </Tooltip>
@@ -148,14 +127,7 @@ function MoreSheet({ open, sections, activeItem, getPending, onClose, extra }: M
                                                 <Icon size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
                                                 <span className="flex-1 truncate">{item.label}</span>
                                                 {pending && ' '}
-                                                {pending && (
-                                                    <span
-                                                        aria-hidden="true"
-                                                        className="h-5 min-w-5 rounded-full bg-destructive px-1 text-center text-caption leading-5 font-semibold text-white tabular-nums"
-                                                    >
-                                                        {badgeText(pending.count)}
-                                                    </span>
-                                                )}
+                                                {pending && <CountBadge count={pending.count} active={isActive} />}
                                             </Link>
                                         </li>
                                     );
@@ -291,7 +263,7 @@ export function AppSidebar({
                                 {item.label}
                             </span>
                             {pending && ' '}
-                            {pending && <PendingBadge count={pending.count} className="top-1 left-1/2 ml-1" />}
+                            {pending && <CountBadge count={pending.count} placement="corner" className="top-1 left-1/2 ml-1" />}
                             {isActive && <span aria-hidden="true" className="absolute bottom-0 w-8 h-1 bg-brand rounded-t-full" />}
                         </Link>
                     );

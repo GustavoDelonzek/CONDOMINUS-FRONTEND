@@ -121,6 +121,8 @@ export interface DashboardSummary {
   condominium?: { units: number; blocks: number };
   /** When it was computed: the API caches it for up to 60 s. */
   generated_at: string;
+  /** Unread notifications of the user (the bell, FRONT #58); never cached. Older backends do not send it. */
+  notifications?: { unread: number };
 }
 
 interface DashboardSummaryResponse {

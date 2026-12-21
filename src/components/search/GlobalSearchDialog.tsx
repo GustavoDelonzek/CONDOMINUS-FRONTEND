@@ -39,7 +39,7 @@ import { InitialsAvatar } from '@/components/ui/InitialsAvatar';
 import { Kbd } from '@/components/ui/Kbd';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { Spinner } from '@/components/ui/Spinner';
-import { nextGlobalSearchState } from './GlobalSearchContext';
+import { nextRemountState } from '../../lib/remountLink';
 
 const SCOPES: { value: SearchScope; label: string }[] = [
     { value: 'all', label: 'Tudo' },
@@ -173,7 +173,7 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
 
     function go(to: string) {
         onOpenChange(false);
-        navigate(to, { state: nextGlobalSearchState() });
+        navigate(to, { state: nextRemountState() });
     }
 
     const residents = data?.residents.items ?? [];

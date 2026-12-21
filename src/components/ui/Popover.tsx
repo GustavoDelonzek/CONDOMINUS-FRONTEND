@@ -4,7 +4,8 @@ import { cn } from '@/lib/utils';
 
 /*
  * Popover do design system (docs/design-system.md §8; FRONT #59), sobre o Radix Popover (`popover`
- * do shadcn/ui). Base dos seletores de data, horário e do `Combobox`.
+ * do shadcn/ui). Base dos seletores de data, horário, do `Combobox` e da central de notificações do
+ * sino (#58), que fecha por `PopoverClose` ao escolher uma ação.
  *
  * - Vai num portal em `z-popover` (§7.3): passa por cima do menu, do header e de um `Sheet` aberto.
  * - Card com borda, `rounded-xl` e elevação 2 (`shadow-md`, §7.2); entrada de 200 ms e saída de
@@ -19,6 +20,7 @@ import { cn } from '@/lib/utils';
 export const Popover = PopoverPrimitive.Root;
 export const PopoverTrigger = PopoverPrimitive.Trigger;
 export const PopoverAnchor = PopoverPrimitive.Anchor;
+export const PopoverClose = PopoverPrimitive.Close;
 
 export function PopoverContent({
     className,
