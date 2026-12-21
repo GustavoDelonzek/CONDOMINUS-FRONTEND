@@ -24,10 +24,11 @@ import { ErrorState } from '../../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { borderToneClasses, softToneClasses } from '@/components/ui/badgeVariants';
 import { Button } from '@/components/ui/Button';
-import { FieldGroup, FormField } from '@/components/ui/FormField';
+import { FormField } from '@/components/ui/FormField';
 import { IconButton } from '@/components/ui/IconButton';
-import { Input } from '@/components/ui/Input';
 import { SearchInput } from '@/components/ui/SearchInput';
+import { DateRangePicker } from '@/components/ui/DateRangePicker';
+import { isInsidePopover } from '@/components/ui/popoverTarget';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -336,7 +337,8 @@ export function Reservations() {
 
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
-            if (filterRef.current && !filterRef.current.contains(event.target as Node)) {
+            // The calendar opened from the panel lives in a portal: a click in it is not "outside".
+            if (filterRef.current && !filterRef.current.contains(event.target as Node) && !isInsidePopover(event.target)) {
                 setFilterPanelOpen(false);
             }
         }
@@ -796,25 +798,22 @@ export function Reservations() {
                                                         </Select>
                                                     </FormField>
 
-                                                    {/* Período: legenda dá o contexto de "De" e "Até"; um campo por linha, para a data caber no painel (FRONT #43). */}
-                                                    <FieldGroup legend="Data da reserva">
-                                                        <FormField label="De">
-                                                            <Input
-                                                                type="date"
-                                                                value={filterDateFrom}
-                                                                max={filterDateTo || undefined}
-                                                                onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
-                                                            />
-                                                        </FormField>
-                                                        <FormField label="Até">
-                                                            <Input
-                                                                type="date"
-                                                                value={filterDateTo}
-                                                                min={filterDateFrom || undefined}
-                                                                onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
-                                                            />
-                                                        </FormField>
-                                                    </FieldGroup>
+                                                    <FormField label="Data da reserva">
+                                                        <DateRangePicker
+                                                            variant="field"
+                                                            clearable
+                                                            value={
+                                                                filterDateFrom || filterDateTo
+                                                                    ? { from: filterDateFrom || filterDateTo, to: filterDateTo || filterDateFrom }
+                                                                    : null
+                                                            }
+                                                            onChange={(range) => {
+                                                                setFilterDateFrom(range?.from ?? '');
+                                                                setFilterDateTo(range?.to ?? '');
+                                                                setPage(1);
+                                                            }}
+                                                        />
+                                                    </FormField>
 
                                                     {hasExtraFilters && (
                                                         <Button variant="ghost" size="sm" className="self-start" onClick={clearFilters}>

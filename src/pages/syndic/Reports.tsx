@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Bar, BarChart, CartesianGrid, LabelList, Tooltip, XAxis, YAxis } from 'recharts';
-import { AlertCircle, BarChart3, CheckCircle2, Clock, Printer, Star, Wrench } from 'lucide-react';
+import { BarChart3, CheckCircle2, Clock, Printer, Star, Wrench } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { formatDateTime, formatDuration } from '../../lib/format';
@@ -12,8 +12,8 @@ import { kpiDelta } from '@/lib/kpiDelta';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
-import { FormField } from '@/components/ui/FormField';
-import { Input } from '@/components/ui/Input';
+import { DateRangePicker } from '@/components/ui/DateRangePicker';
+import { dateRangePresets, todayIso, type DateRange, type DateRangePresetId } from '@/lib/dateInput';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -22,15 +22,6 @@ import { StatCard } from '@/components/ui/StatCard';
 
 /** Status in the order of the occurrence's life, not by count. */
 const STATUS_ORDER: OccurrenceStatus[] = ['open', 'in_progress', 'resolved', 'closed'];
-
-type Preset = '7' | '30' | '90' | 'custom';
-
-const PRESETS: { value: Preset; label: string }[] = [
-    { value: '7', label: '7 dias' },
-    { value: '30', label: '30 dias' },
-    { value: '90', label: '90 dias' },
-    { value: 'custom', label: 'Personalizado' },
-];
 
 interface Period {
     from?: string;
@@ -47,26 +38,10 @@ const CURSOR_COLOR = 'var(--accent)';
 /** Width of the charts on paper: the screen width would overflow an A4 page. */
 const PRINT_CHART_WIDTH = 640;
 
-function localDate(date: Date) {
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-/** The last `days` days, today included; `to` is left to the API (today in the condominium). */
-function presetPeriod(days: number): Period {
-    if (days === 30) return {}; // The API's default period.
-    const first = new Date();
-    first.setDate(first.getDate() - (days - 1));
-    return { from: localDate(first) };
-}
-
 /** "19/12/2026" from "2026-12-19", without going through the browser's time zone. */
 function formatDay(day: string) {
     const [year, month, date] = day.split('-');
     return `${date}/${month}/${year}`;
-}
-
-function daysBetween(from: string, to: string) {
-    return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 }
 
 function plural(count: number, one: string, many: string) {
@@ -325,11 +300,9 @@ export function Reports() {
     const { activeCondoId, activeMembership } = useCondo();
     const printing = usePrinting();
 
-    const [preset, setPreset] = useState<Preset>('30');
+    // What the chip shows (dates of the browser); `period` is what goes to the API.
+    const [range, setRange] = useState<DateRange>(() => dateRangePresets().find((p) => p.id === 'last30')!.range!);
     const [period, setPeriod] = useState<Period>({});
-    const [customFrom, setCustomFrom] = useState('');
-    const [customTo, setCustomTo] = useState('');
-    const [customError, setCustomError] = useState<string | null>(null);
 
     // With the condominium it belongs to: another condominium's report is never shown.
     const [loaded, setLoaded] = useState<{ condoId: string; report: OccurrenceReport } | null>(null);
@@ -363,36 +336,11 @@ export function Reports() {
         };
     }, [activeCondoId, period, requestKey]);
 
-    function choosePreset(value: Preset) {
-        setPreset(value);
-        setCustomError(null);
-        if (value === 'custom') {
-            // Start from the period on screen, so "Aplicar" alone changes nothing.
-            if (report) {
-                setCustomFrom(report.period.from);
-                setCustomTo(report.period.to);
-            }
-            return;
-        }
-        setPeriod(presetPeriod(Number(value)));
-    }
-
-    function applyCustom(event: FormEvent) {
-        event.preventDefault();
-        if (!customFrom || !customTo) {
-            setCustomError('Informe a data inicial e a final.');
-            return;
-        }
-        if (customFrom > customTo) {
-            setCustomError('A data inicial não pode ser depois da final.');
-            return;
-        }
-        if (daysBetween(customFrom, customTo) > REPORT_MAX_DAYS) {
-            setCustomError(`O período pode ter no máximo ${REPORT_MAX_DAYS} dias.`);
-            return;
-        }
-        setCustomError(null);
-        setPeriod({ from: customFrom, to: customTo });
+    function choosePeriod(next: DateRange | null, preset: DateRangePresetId | null) {
+        if (!next) return;
+        setRange(next);
+        // The last 30 days are the API's default period, counted in the condominium's time zone.
+        setPeriod(preset === 'last30' ? {} : next);
     }
 
     return (
@@ -426,58 +374,13 @@ export function Reports() {
             />
 
             <div className="print:hidden flex flex-col gap-3">
-                <div role="group" aria-label="Período" className="flex flex-wrap gap-1 bg-accent/50 rounded-xl p-1 self-start">
-                    {PRESETS.map((option) => (
-                        <button
-                            key={option.value}
-                            type="button"
-                            aria-pressed={preset === option.value}
-                            onClick={() => choosePreset(option.value)}
-                            className={`min-h-11 px-3 cursor-pointer rounded-lg text-body-sm font-semibold transition-colors ${
-                                preset === option.value ? 'bg-card text-brand shadow-xs' : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                        >
-                            {option.label}
-                        </button>
-                    ))}
-                </div>
-
-                {preset === 'custom' && (
-                    <form onSubmit={applyCustom} noValidate className="flex flex-wrap items-end gap-3">
-                        {/* Um erro só para o período: os dois campos ficam inválidos e apontam para ele. */}
-                        <FormField label="De" required>
-                            <Input
-                                type="date"
-                                value={customFrom}
-                                max={customTo || undefined}
-                                onChange={(e) => setCustomFrom(e.target.value)}
-                                invalid={!!customError}
-                                aria-describedby={customError ? 'report-period-error' : undefined}
-                            />
-                        </FormField>
-                        <FormField label="Até" required>
-                            <Input
-                                type="date"
-                                value={customTo}
-                                min={customFrom || undefined}
-                                onChange={(e) => setCustomTo(e.target.value)}
-                                invalid={!!customError}
-                                aria-describedby={customError ? 'report-period-error' : undefined}
-                            />
-                        </FormField>
-                        <Button type="submit">Aplicar</Button>
-                        {customError && (
-                            <p
-                                id="report-period-error"
-                                role="alert"
-                                className="flex w-full items-start gap-1 text-caption text-danger"
-                            >
-                                <AlertCircle aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
-                                {customError}
-                            </p>
-                        )}
-                    </form>
-                )}
+                <DateRangePicker
+                    className="self-start"
+                    value={range}
+                    onChange={choosePeriod}
+                    max={todayIso()}
+                    maxDays={REPORT_MAX_DAYS}
+                />
             </div>
 
             {loadError && (

@@ -15,7 +15,7 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { reservationFormSchema, type ReservationFormInput, type ReservationFormOutput } from '../../lib/schemas';
 import { Button } from '@/components/ui/Button';
 import { FieldGroup, Form, FormField } from '@/components/ui/FormField';
-import { SearchInput } from '@/components/ui/SearchInput';
+import { Combobox, type ComboboxOption } from '@/components/ui/Combobox';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
@@ -73,6 +73,11 @@ function formatSlotHours(slot: AvailabilitySlot, timeZone: string) {
     const fmt = (iso: string) =>
         new Date(iso).toLocaleTimeString('pt-BR', { timeZone, hour: '2-digit', minute: '2-digit' });
     return `${fmt(slot.start_time)}–${fmt(slot.end_time)}`;
+}
+
+/** The resident as an option of the combobox: name, and the unit beside it. */
+function residentOption(resident: BackendResident): ComboboxOption {
+    return { value: resident.id, label: resident.full_name, description: residentUnitLabel(resident) };
 }
 
 function residentUnitLabel(resident: BackendResident) {
@@ -144,7 +149,6 @@ export function ReservationFormDrawer({ open = true, condominiumId, initial, onC
     }, [condominiumId, setValue, initialDay]);
 
     useEffect(() => {
-        if (resident) return;
         let cancelled = false;
         const key = `${condominiumId}|${search}`;
         residentService
@@ -165,7 +169,7 @@ export function ReservationFormDrawer({ open = true, condominiumId, initial, onC
         return () => {
             cancelled = true;
         };
-    }, [condominiumId, search, resident]);
+    }, [condominiumId, search]);
 
     const availabilityKey = `${areaId}|${availabilityToken}`;
 
@@ -275,81 +279,32 @@ export function ReservationFormDrawer({ open = true, condominiumId, initial, onC
                         />
 
                         <SheetBody className="flex flex-col gap-6">
-                            <FieldGroup legend="Morador">
-                                {resident ? (
-                                    <div className="flex items-center justify-between gap-3 p-3 bg-accent/40 border border-border rounded-lg">
-                                        <div className="min-w-0">
-                                            <p className="text-body-sm font-semibold text-foreground truncate">{resident.full_name}</p>
-                                            <p className="text-caption text-muted-foreground">{residentUnitLabel(resident)}</p>
-                                        </div>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() => {
-                                                setResident(null);
-                                                setSubmitError(null);
-                                                // The search replaces this button: the focus goes to it.
-                                                requestAnimationFrame(() =>
-                                                    document.getElementById('reservation-resident-search')?.focus(),
-                                                );
-                                            }}
-                                            disabled={submitting}
-                                        >
-                                            Trocar morador
-                                        </Button>
-                                    </div>
-                                ) : (
-                                    <>
-                                        <SearchInput
-                                            id="reservation-resident-search"
-                                            aria-label="Buscar morador por nome, unidade ou bloco"
-                                            value={searchText}
-                                            onChange={(e) => setSearchText(e.target.value)}
-                                            maxLength={100}
-                                            data-autofocus
-                                            autoComplete="off"
-                                            placeholder="Nome, unidade ou bloco"
-                                        />
-                                        <div className="border border-border rounded-lg divide-y divide-border max-h-56 overflow-y-auto">
-                                            {!currentResults ? (
-                                                <p className="px-3 py-2 text-caption text-muted-foreground">Buscando...</p>
-                                            ) : currentResults.failed ? (
-                                                <p className="px-3 py-2 text-caption text-danger">
-                                                    Não foi possível buscar os moradores.
-                                                </p>
-                                            ) : currentResults.items.length === 0 ? (
-                                                <p className="px-3 py-2 text-caption text-muted-foreground">
-                                                    {search
-                                                        ? 'Nenhum morador ativo com unidade encontrado.'
-                                                        : 'Nenhum morador ativo com unidade. Cadastre em Moradores.'}
-                                                </p>
-                                            ) : (
-                                                <>
-                                                    {currentResults.items.map((r) => (
-                                                        <button
-                                                            key={r.id}
-                                                            type="button"
-                                                            onClick={() => {
-                                                                setResident(r);
-                                                                setSubmitError(null);
-                                                            }}
-                                                            className="w-full min-h-11 text-left px-3 py-2 hover:bg-accent transition-colors cursor-pointer"
-                                                        >
-                                                            <p className="text-body-sm font-medium text-foreground truncate">{r.full_name}</p>
-                                                            <p className="text-caption text-muted-foreground">{residentUnitLabel(r)}</p>
-                                                        </button>
-                                                    ))}
-                                                    {currentResults.hasMore && (
-                                                        <p className="px-3 py-2 text-caption text-muted-foreground">
-                                                            Refine a busca para ver mais.
-                                                        </p>
-                                                    )}
-                                                </>
-                                            )}
-                                        </div>
-                                    </>
-                                )}
-                            </FieldGroup>
+                            <FormField label="Morador" required>
+                                <Combobox
+                                    value={resident?.id ?? ''}
+                                    onChange={(id) => {
+                                        const picked = currentResults?.items.find((r) => r.id === id);
+                                        if (picked) setResident(picked);
+                                        setSubmitError(null);
+                                    }}
+                                    selectedOption={resident ? residentOption(resident) : null}
+                                    options={(currentResults?.items ?? []).map(residentOption)}
+                                    onSearchChange={setSearchText}
+                                    loading={!currentResults}
+                                    disabled={submitting}
+                                    placeholder="Selecione o morador"
+                                    searchPlaceholder="Nome, unidade ou bloco"
+                                    emptyText={
+                                        currentResults?.failed
+                                            ? 'Não foi possível buscar os moradores.'
+                                            : search
+                                              ? 'Nenhum morador ativo com unidade encontrado.'
+                                              : 'Nenhum morador ativo com unidade. Cadastre em Moradores.'
+                                    }
+                                    footer={currentResults?.hasMore ? 'Refine a busca para ver mais.' : undefined}
+                                    data-autofocus
+                                />
+                            </FormField>
 
                             <FormField
                                 label="Área"

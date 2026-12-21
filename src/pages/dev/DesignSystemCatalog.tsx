@@ -17,6 +17,7 @@ import {
 } from './catalog/CompositionSection';
 import { ChoiceCatalog, FormFieldCatalog, SelectCatalog } from './catalog/FormsSection';
 import { FoundationsSection } from './catalog/FoundationsSection';
+import { ComboboxCatalog, DateRangePickerCatalog } from './catalog/PickersSection';
 import { OverlayCatalog, ToastCatalog } from './catalog/OverlaysSection';
 
 /*
@@ -52,6 +53,8 @@ const TOC = [
             ['badge', 'Badge'],
             ['form-field', 'Campos'],
             ['select', 'Select e busca'],
+            ['date-pickers', 'Datas'],
+            ['combobox', 'Combobox e horário'],
             ['checkbox-switch', 'Checkbox e Switch'],
             ['card', 'Card'],
             ['stat-card', 'StatCard'],
@@ -118,6 +121,8 @@ function Catalog({ actions }: { actions?: ReactNode }) {
                 <BadgeCatalog />
                 <FormFieldCatalog />
                 <SelectCatalog />
+                <DateRangePickerCatalog />
+                <ComboboxCatalog />
                 <ChoiceCatalog />
                 <CardCatalog />
                 <StatCardCatalog />

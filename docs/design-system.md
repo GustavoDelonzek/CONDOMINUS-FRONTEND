@@ -296,7 +296,7 @@ Fora da escala: `rounded` (sem sufixo), `rounded-2xl` e `rounded-3xl`.
 | `z-dropdown` | 30 | Menu fora de modal (menu do usuário, troca de condomínio) |
 | `z-overlay` | 40 | Fundo escurecido |
 | `z-modal` | 50 | Modal e drawer |
-| `z-popover` | 60 | Popover e select dentro de modal; `Tooltip` (vai num portal e tem de passar por cima do menu, do header e de um modal aberto) |
+| `z-popover` | 60 | `Popover` (calendário, lista de horários e `Combobox`, também dentro de um `Sheet`); `Tooltip` (vai num portal e tem de passar por cima do menu, do header e de um modal aberto) |
 | `z-toast` | 70 | Toasts, o aviso flutuante de pendências (`PendingAlerts`) e o link "Pular para o conteúdo" quando focado |
 
 Não use `z-10`…`z-50` numéricos. O header fica em `z-header` e cria o próprio contexto de
@@ -342,7 +342,7 @@ catálogo (§8.6).
 | `Card`, `CardHeader`, `StatCard`, `Sparkline` | `padding: none \| sm \| md \| lg`, `flat`, `as`; `label`, `value`, `icon`, `tone`, `detail`, `delta` (`kpiDelta`), `sparkline`, `loading`, `size: sm \| md`, `to` | 3 receitas, `MetricCard` | #40, #51 |
 | `DataList` | `columns` (`header`, `cell`, `mobile`, `align`), `items`, `getKey`, `label`, `loading`, `empty`, `breakpoint: md \| lg \| xl` | tabelas com scroll horizontal | #40 |
 | `Skeleton`, `SkeletonList`, `Spinner` | `className`; `rows`, `avatar`, `label`; `size`, `label` | 20 "Carregando..." | #40 |
-| `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (de 2 a 4; `count` `null` enquanto carrega; sem `count`, só o rótulo; `disabled` e `title` por opção), `layout: inline \| stacked`. Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. **Nunca rola na horizontal** (#63): `inline` (padrão) dá "Abertas (2)" em colunas iguais; `stacked` põe o contador embaixo do rótulo e dá a cada opção a largura de que precisa, para 4 opções com contador numa coluna estreita (lista de Ocorrências: 272 px em 1024). Mais que 4 opções não entra: o resto vai para o filtro (§9.5). A alternância "Lista \| Calendário" das Reservas (#53) e "Responder \| Nota interna" da ocorrência (#63, "Responder" desabilitado quando encerrada) usam o mesmo componente, sem contador. Os toggles avulsos (período do Relatório, dia e horário da reserva) usam o mesmo `aria-pressed`. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo** | `SegmentedTabs` misto | #42, #53, #63 |
+| `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (de 2 a 4; `count` `null` enquanto carrega; sem `count`, só o rótulo; `disabled` e `title` por opção), `layout: inline \| stacked`. Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. **Nunca rola na horizontal** (#63): `inline` (padrão) dá "Abertas (2)" em colunas iguais; `stacked` põe o contador embaixo do rótulo e dá a cada opção a largura de que precisa, para 4 opções com contador numa coluna estreita (lista de Ocorrências: 272 px em 1024). Mais que 4 opções não entra: o resto vai para o filtro (§9.5). A alternância "Lista \| Calendário" das Reservas (#53) e "Responder \| Nota interna" da ocorrência (#63, "Responder" desabilitado quando encerrada) usam o mesmo componente, sem contador. Os toggles avulsos (dia e horário da reserva) usam o mesmo `aria-pressed`. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo** | `SegmentedTabs` misto | #42, #53, #63 |
 | `FilterChip` | Liga/desliga: `pressed`, `onClick`, `icon`. Aplicado: `onRemove`, `removeLabel` ("Remover filtro Categoria: Limpeza"), com X no fim. Pílula `caption` 500, 32 px no desktop e 44 px abaixo de `md`; ligado ou aplicado em `primary-soft` com borda e texto da marca, desligado com borda `--input` (§9.5) | botão "Sem resposta" à mão e ponto no funil | #63 |
 | `InfoDisclosure` | `children` (gatilho visível, ex.: `Badge`), `info` (explicação curta) | `title` como única explicação | #42 |
 | `Toaster` / `toast` (sonner) | `toast.success(título, { description, long })`, `toast.warning`, `toast.error(título, { description, onRetry })` de `@/lib/toast`; `Toaster` montado uma vez no `App` | avisos de sucesso ad hoc (Comunicados, Moradores, admin) e ações sem retorno | #48 |
@@ -350,6 +350,12 @@ catálogo (§8.6).
 | `Alert` | `tone: info \| success \| warning \| danger`, `title`, `icon` (lucide ou `false`), `action`, `variant: inline \| banner`, `live: alert \| status \| none` (§9.6) | caixas de aviso com `bg-destructive/10`, `bg-amber-50` e `-mt-4` | #49 |
 | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | Radix Tabs: `value`, `onValueChange`; `TabsList` com `aria-label`. Abas WAI-ARIA (`tablist`/`tab`/`tabpanel`, setas) para trocar o **conteúdo** da página; sublinhado na `--primary`, 44 px no celular e 40 px no desktop. Filtro de lista continua `SegmentedTabs`. Hoje: "Unidades \| Blocos" | Blocos e Unidades em duas páginas | #60 |
 | `Tooltip`, `TooltipProvider` | Radix Tooltip: `content`, `side`, `disabled`; um gatilho focável com `ref`. Abre no hover e no foco, fecha com Esc; `z-popover`, fundo `foreground`, texto `caption` 500. **Não é o nome** do controle: o gatilho mantém `aria-label` ou texto. `TooltipProvider` uma vez no `App` | dica à mão com `group-hover` no menu lateral | #60 |
+| `Popover` | Radix Popover: `Popover`, `PopoverTrigger`, `PopoverAnchor`, `PopoverContent` (`align`, `sideOffset`). Portal em `z-popover`, card `rounded-xl` com `shadow-md`, nunca passa da tela (rola por dentro); `data-slot="popover-content"` e `isInsidePopover` (`popoverTarget.ts`) para painéis que fecham com clique fora. Base dos seletores abaixo | — | #59 |
+| `Calendar` | `react-day-picker` v9 em pt-BR (`mode: single \| range`, `numberOfMonths`, `disabled`, `startMonth`/`endMonth`). Dia de 44 px no celular e 40 px no desktop; escolhido e pontas do intervalo em `--primary`, meio em `primary-soft`; hoje em 600 sublinhado | `input type="date"` | #59 |
+| `DateRangePicker` | `value` (`{ from, to }` em `YYYY-MM-DD` ou `null`), `onChange(valor, atalho)`, `variant: chip \| field`, `label`, `placeholder`, `min`, `max`, `maxDays`, `clearable`. Atalhos, dois meses a partir de `md`, De/Até digitáveis, duração, Cancelar/Aplicar (§8.3) | dois `type="date"` e o toggle de período do Relatório | #59 |
+| `DatePicker` | `value` (`YYYY-MM-DD` ou `''`), `onChange`, `min`, `max`, `invalid`, `size`. Campo `dd/mm/aaaa` com máscara e botão que abre um mês | `input type="date"` | #59 |
+| `TimePicker` | `value` (`HH:mm` ou `''`), `onChange`, `step` (padrão 30), `invalid`, `size`. Combobox do WAI-ARIA: digitável, lista de 30 em 30 min; duração com `formatTimeSpan` (`lib/dateInput.ts`) | `input type="time"` | #59 |
+| `Combobox` | `options` (`value`, `label`, `description`, `group`, `keywords`, `disabled`), `value`, `onChange`, `placeholder`, `searchPlaceholder`, `emptyText`, `loading`, `onSearchChange` (busca na API), `selectedOption`, `footer`. `cmdk` + `Popover`; busca sem acento nem maiúscula; grupos; setas, Enter e Esc | `Select` de unidade e a lista de busca de morador da reserva | #59 |
 | `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; `ErrorState` é um `Alert` `danger` com "Tentar de novo" | — | #40, #43, #49 |
 
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
@@ -453,18 +459,58 @@ abaixo do campo, além da borda. Props: `label`, `hint`, `error`, `required` (s�
   do shadcn) e passe `name` ao `FormField`; o erro sai do `formState` do campo. Os campos usam
   `{...register('campo')}` normalmente.
 - **Sem react-hook-form:** passe `error` direto.
-- **Um erro para vários campos** (login, período do relatório): `invalid` em cada campo e
+- **Um erro para vários campos** (login; o `DateRangePicker` faz o mesmo com De e Até): `invalid` em cada campo e
   `aria-describedby` apontando para a mensagem única.
 - **Campo sem rótulo visível** (busca, edição inline em lista, filtros de toolbar): `aria-label`.
   `SearchInput` exige `aria-label` no tipo.
 - **Escolha feita com botões ou lista** (dias, horários, morador): `FieldGroup` (`<fieldset>` +
   `<legend>`).
 
-**Select nativo.** O `Select` é o `<select>` do navegador estilizado, não o Radix Select: no celular
-abre o seletor do sistema, funciona com `register` sem `Controller`, não precisa de portal nem
-z-index dentro de `Sheet`/`Dialog` e já vem com teclado e leitor de tela. As opções do projeto são
-texto curto, sem ícone nem busca. Se um dia precisar de opção rica ou busca, criar um `Combobox`.
-`className` do `Select` e do `SearchInput` vai no contêiner (largura); o controle ocupa 100% dele.
+**Select nativo: só para lista curta e fixa** (decisão D11, #59). O `Select` é o `<select>` do
+navegador estilizado, não o Radix Select: no celular abre o seletor do sistema, funciona com
+`register` sem `Controller`, não precisa de portal nem z-index dentro de `Sheet`/`Dialog` e já vem
+com teclado e leitor de tela. Vale para opções de texto curto que cabem de olho (papel, vínculo,
+status, categoria, prioridade, ordem, área comum, bloco, UF). **Lista longa, que cresce com o
+condomínio ou que pede busca** (unidade, morador) usa o `Combobox`. `className` do `Select` e do
+`SearchInput` vai no contêiner (largura); o controle ocupa 100% dele.
+
+**Datas, horários e Combobox** (#59; protótipos "Seletor de período" e "Combobox e seletor de
+horário"; base shadcn/ui: `popover`, `calendar` sobre `react-day-picker` v9 com `date-fns` em pt-BR e
+`command` sobre `cmdk`). Nenhuma tela usa `input type="date"` ou `type="time"`: a aparência mudava de
+navegador para navegador e não havia atalhos.
+
+- **O contrato com a API não muda.** Os seletores recebem e devolvem `YYYY-MM-DD` e `HH:mm`, como os
+  campos nativos; só a exibição e a digitação usam `dd/mm/aaaa` (§1 regra 12). As contas são na data
+  local (`src/lib/dateInput.ts`), sem passar por UTC.
+- **`DateRangePicker`:** gatilho `chip` ("Período: últimos 30 dias", a pílula do `FilterChip`, ligada
+  quando há período) acima do conteúdo, como no Relatório; ou `field` (altura de campo, "Qualquer
+  data" sem período) dentro de formulário e do painel de filtros (Ocorrências, Reservas). O popover
+  tem os atalhos à esquerda (Hoje, Ontem, Últimos 7 dias, Últimos 30 dias, Este mês, Mês passado,
+  Últimos 3 meses, Personalizado; o atalho em uso tem o visto e `aria-pressed`), dois meses lado a
+  lado a partir de `md` e um no celular (atalhos em duas colunas em cima, o popover rola por dentro),
+  De e Até digitáveis com a duração ("30 dias") e Cancelar / Aplicar. Nada muda antes do "Aplicar";
+  Esc e clique fora cancelam. O erro (data inválida, início depois do fim, fora de `min`/`max`, mais
+  que `maxDays`) aparece embaixo dos campos, que ficam inválidos, e desabilita o "Aplicar". Clicar
+  num dia com o intervalo completo começa outro. `clearable` põe "Limpar período" nos filtros. No
+  Relatório, "Últimos 30 dias" continua indo sem datas (o padrão da API, no fuso do condomínio).
+- **`DatePicker`:** campo digitável com máscara (as barras entram sozinhas) e botão de calendário de
+  um mês (Alt + seta para baixo também abre). Texto que não é data volta ao valor anterior ao sair.
+- **`TimePicker`:** combobox do WAI-ARIA (foco no campo, `aria-activedescendant`): clique ou seta para
+  baixo abrem a lista de 30 em 30 min na opção mais perto; Enter escolhe, Esc fecha. Digitar "9",
+  "930", "9h30" ou "18:15" vale e vira `HH:mm` ao sair. A duração vem da tela com `formatTimeSpan`
+  ("Duração: 7 h 30 min (termina no dia seguinte)" nos períodos de reserva; "Aberta por 14 h").
+- **`Combobox`:** gatilho com a cara do `Select` (`role="combobox"`), que mostra "Bloco A · 302" e o
+  morador ao lado. Abre com a busca focada e a opção escolhida ativa; setas, Enter, Esc. Opções
+  agrupadas (`group`, rótulo `overline`), com descrição em `muted-foreground` e a escolhida em
+  `primary-soft` com o visto; a ativa pelo teclado em `--muted`. Filtra sozinho pelo rótulo,
+  descrição, grupo e `keywords`, sem acento nem maiúscula; com `onSearchChange`, a busca vai para a
+  API (morador da reserva) e a lista vem pronta, com `loading` e `footer` ("Refine a busca para ver
+  mais."). Hoje: unidade do morador (por bloco, com os moradores ativos, busca por número, bloco e
+  nome) e morador da nova reserva.
+- **Com react-hook-form:** ligue por `useController` (não `<Controller>`), para o seletor ser o filho
+  direto do `FormField` e receber o `id` e os `aria-*`.
+- **Dentro de `Sheet` e do painel de filtros:** o popover vai num portal em `z-popover`; o painel de
+  filtros feito à mão ignora o clique dentro dele (`isInsidePopover`). Esc fecha só o popover.
 
 **Checkbox e Switch.** Radix, controlados por `checked` e `onCheckedChange`. Com `label`, o texto é
 clicável e a linha tem 44 px no celular; `description` vira texto de apoio ligado por
@@ -728,8 +774,8 @@ abas mostram skeleton enquanto carregam, nunca "(0)" provisório.
 - **Painel do funil cabe na tela:** a altura máxima é medida ao abrir (e no `resize`) até 16 px acima
   do fim da coluna da lista (acima da barra inferior no celular); passando disso, o painel rola por
   dentro (`overflow-y-auto`, `overscroll-contain`). Sem texto de ajuda nos campos do painel, para ele
-  ficar curto: "Encerradas aparecem em Todas" se vê ao escolher o status. De e Até ficam um por linha
-  (o `input type="date"` precisa de 244 px).
+  ficar curto: "Encerradas aparecem em Todas" se vê ao escolher o status. O período é um
+  `DateRangePicker variant="field"` (#59), que vira um chip só ("Abertura: últimos 7 dias").
 
 ### 9.6 Retorno ao usuário
 
@@ -900,6 +946,7 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
 | D8 | Ocorrência só conta como respondida quando a resposta chega ao morador (CONDOMINUS#95, §9.8) | O prazo, o "Sem resposta", os contadores e o tempo de resposta do Relatório medem o atendimento ao morador, e uma mensagem que falhou não o atendeu. Sem canal possível (sem telefone) ou com o aviso desligado não há o que esperar: conta na hora |
 | D9 | Status e prioridade no mesmo padrão de `Badge` (`soft`, `sm`), status com ponto e prioridade com ícone de barras (#63, §3.4) | Dois formatos lado a lado (`soft` com ponto e `outline`) pareciam dois componentes. Um formato só, com a marca da esquerda diferente, mantém a leitura de "são duas coisas" sem trocar de estilo, e o ícone de barras é a convenção de intensidade (Linear, Jira) |
 | D10 | Menu lateral em seções, recolhível, com o WhatsApp no rodapé (#60, §9.1) | Dez itens sem hierarquia misturavam o dia a dia com cadastro; seções (Operação, Condomínio, Análise) põem o que é usado toda hora em cima. O banner vermelho fixo tirava uma faixa de todas as telas e competia com o conteúdo; o rodapé do menu continua visível em toda tela sem empurrar a página. O modo recolhido (referência: Linear) dá largura às listas em notebook; fica salvo porque é preferência da pessoa, e a tecla `[` é a mesma do Linear |
+| D11 | `Select` nativo só para lista curta e fixa; lista longa ou com busca no `Combobox`; datas e horários nos seletores próprios, nunca `type="date"`/`type="time"` (#59, §8.3) | O `<select>` nativo continua o melhor no celular e com `register`, mas não busca: escolher a unidade entre dezenas rolando era lento e não achava pelo nome do morador. Os campos nativos de data e hora mudavam de aparência e de formato por navegador e não tinham atalhos de período. Os seletores mantêm o formato que a API já recebia |
 
 ---
 
@@ -1071,6 +1118,13 @@ Fontes consultadas em 2026-12-20.
   `md:text-sm`. Aqui viram `text-body md:text-body-sm` (§8.3).
 
 ## 13. Histórico
+
+- **2026-12-21 (#59):** `Popover`, `Calendar`, `DateRangePicker` (atalhos, dois meses, De/Até
+  digitáveis, Cancelar/Aplicar), `DatePicker`, `TimePicker` (30 em 30 min, digitável, com duração) e
+  `Combobox` (busca, grupos, teclado) no catálogo. Nenhum `type="date"`/`type="time"` nas telas do
+  síndico: período do Relatório no chip, período nos filtros de Ocorrências e Reservas, horários de
+  Áreas comuns. Unidade do morador e morador da reserva no `Combobox`. D11 (`Select` nativo só para
+  lista curta e fixa).
 
 - **2026-12-21 (#60):** menu lateral em seções (Operação, Condomínio, Análise), com o condomínio no
   topo, o status do WhatsApp, Configurações e o usuário no rodapé (sai o banner fixo do topo) e modo

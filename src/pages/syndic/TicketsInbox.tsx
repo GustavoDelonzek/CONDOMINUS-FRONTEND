@@ -58,9 +58,8 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { FilterChip } from '@/components/ui/FilterChip';
-import { FieldGroup, FormField } from '@/components/ui/FormField';
+import { FormField } from '@/components/ui/FormField';
 import { IconButton } from '@/components/ui/IconButton';
-import { Input } from '@/components/ui/Input';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
@@ -69,6 +68,9 @@ import { Card } from '@/components/ui/Card';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonList } from '@/components/ui/Skeleton';
+import { DateRangePicker } from '@/components/ui/DateRangePicker';
+import { isInsidePopover } from '@/components/ui/popoverTarget';
+import { formatDateRange, todayIso, type DateRange } from '@/lib/dateInput';
 
 const PER_PAGE = 20;
 /** How long after a save with a WhatsApp notice to look for its outcome (CONDOMINUS#95). */
@@ -93,12 +95,6 @@ const TAB_DEFAULT_SORT: Record<InboxTab, OccurrenceSort> = {
     resolved: 'newest',
     all: 'newest',
 };
-
-/** "2026-12-01" (campo de data) → "01/12/2026", sem passar por `Date` (que leria em UTC). */
-function formatDayInput(day: string) {
-    const [year, month, date] = day.split('-');
-    return `${date}/${month}/${year}`;
-}
 
 function unitLabel(occ: BackendOccurrence) {
     // No unit: registered by the porter (CONDOMINUS#90).
@@ -399,7 +395,8 @@ export function TicketsInbox() {
 
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
-            if (filterRef.current && !filterRef.current.contains(event.target as Node)) {
+            // The calendar opened from the panel lives in a portal: a click in it is not "outside".
+            if (filterRef.current && !filterRef.current.contains(event.target as Node) && !isInsidePopover(event.target)) {
                 setFilterPanelOpen(false);
             }
         }
@@ -454,6 +451,10 @@ export function TicketsInbox() {
         [activeTab, filterStatus, filterPriority, filterCategory, filterDateFrom, filterDateTo, search, sort, page],
     );
     const unansweredOnly = activeTab === 'open' && onlyUnanswered;
+    const filterPeriod =
+        filterDateFrom || filterDateTo
+            ? { from: filterDateFrom || filterDateTo, to: filterDateTo || filterDateFrom }
+            : null;
     // Filtros do funil já aplicados: viram chips removíveis acima da lista e o número no funil (FRONT #63).
     const appliedFilters: { key: string; label: string; remove: () => void }[] = [
         ...(filterStatus
@@ -465,11 +466,8 @@ export function TicketsInbox() {
         ...(filterPriority
             ? [{ key: 'priority', label: `Prioridade: ${OCCURRENCE_PRIORITY[filterPriority].label}`, remove: () => changeFilter(setFilterPriority)('') }]
             : []),
-        ...(filterDateFrom
-            ? [{ key: 'from', label: `Desde ${formatDayInput(filterDateFrom)}`, remove: () => changeFilter(setFilterDateFrom)('') }]
-            : []),
-        ...(filterDateTo
-            ? [{ key: 'to', label: `Até ${formatDayInput(filterDateTo)}`, remove: () => changeFilter(setFilterDateTo)('') }]
+        ...(filterPeriod
+            ? [{ key: 'period', label: `Abertura: ${formatDateRange(filterPeriod)}`, remove: () => changePeriodFilter(null) }]
             : []),
     ];
     const hasExtraFilters = appliedFilters.length > 0;
@@ -620,6 +618,12 @@ export function TicketsInbox() {
         if (!isPlainKey(event) || event.key !== 'r' || !composerRef.current) return;
         event.preventDefault();
         composerRef.current.focus();
+    }
+
+    function changePeriodFilter(range: DateRange | null) {
+        setFilterDateFrom(range?.from ?? '');
+        setFilterDateTo(range?.to ?? '');
+        setPage(1);
     }
 
     function changeFilter<T>(setter: (value: T) => void) {
@@ -923,25 +927,15 @@ export function TicketsInbox() {
                                             </Select>
                                         </FormField>
 
-                                        {/* Período: legenda dá o contexto de "De" e "Até"; um campo por linha, para a data caber no painel (FRONT #43). */}
-                                        <FieldGroup legend="Data de abertura">
-                                            <FormField label="De">
-                                                <Input
-                                                    type="date"
-                                                    value={filterDateFrom}
-                                                    max={filterDateTo || undefined}
-                                                    onChange={(e) => changeFilter(setFilterDateFrom)(e.target.value)}
-                                                />
-                                            </FormField>
-                                            <FormField label="Até">
-                                                <Input
-                                                    type="date"
-                                                    value={filterDateTo}
-                                                    min={filterDateFrom || undefined}
-                                                    onChange={(e) => changeFilter(setFilterDateTo)(e.target.value)}
-                                                />
-                                            </FormField>
-                                        </FieldGroup>
+                                        <FormField label="Data de abertura">
+                                            <DateRangePicker
+                                                variant="field"
+                                                clearable
+                                                value={filterPeriod}
+                                                onChange={changePeriodFilter}
+                                                max={todayIso()}
+                                            />
+                                        </FormField>
 
                                         <FormField label="Ordenar">
                                             <Select

@@ -51,11 +51,29 @@ function unitLabel(resident: BackendResident) {
     };
 }
 
-/** Every unit of the condominium for the form's select (the API pages by 100). */
+/** Active residents' names by unit, for the unit combobox (search by name). The API pages by 100. */
+async function loadResidentNamesByUnit(condominiumId: string) {
+    const params = { status: 'active' as const, role: 'resident' as const, perPage: 100 };
+    const first = await residentService.listResidents(condominiumId, { ...params, page: 1 });
+    const residents = [...first.items];
+    for (let page = 2; page <= first.meta.last_page; page++) {
+        residents.push(...(await residentService.listResidents(condominiumId, { ...params, page })).items);
+    }
+    const byUnit = new Map<string, string[]>();
+    for (const r of residents) {
+        if (!r.unit_id) continue;
+        byUnit.set(r.unit_id, [...(byUnit.get(r.unit_id) ?? []), r.full_name]);
+    }
+    return byUnit;
+}
+
+/** Every unit of the condominium for the form's combobox (the API pages by 100). */
 async function loadAllUnits(condominiumId: string): Promise<UnitOption[]> {
-    const [blocks, first] = await Promise.all([
+    const [blocks, first, residentsByUnit] = await Promise.all([
         blockService.listBlocks(condominiumId, 100),
         unitService.listUnits(condominiumId, { perPage: 100, page: 1 }),
+        // The names only help the search: without them the units still load.
+        loadResidentNamesByUnit(condominiumId).catch(() => new Map<string, string[]>()),
     ]);
     const units = [...first.items];
     for (let page = 2; page <= first.meta.last_page; page++) {
@@ -65,9 +83,15 @@ async function loadAllUnits(condominiumId: string): Promise<UnitOption[]> {
     return units
         .map((u) => ({
             id: u.id,
-            label: [u.block_id ? blockName.get(u.block_id) : null, u.number].filter(Boolean).join(' · '),
+            number: u.number,
+            block: (u.block_id ? blockName.get(u.block_id) : null) ?? null,
+            residents: residentsByUnit.get(u.id) ?? [],
         }))
-        .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR', { numeric: true }));
+        .sort(
+            (a, b) =>
+                (a.block ?? '').localeCompare(b.block ?? '', 'pt-BR', { numeric: true }) ||
+                a.number.localeCompare(b.number, 'pt-BR', { numeric: true }),
+        );
 }
 
 export function Residents() {
