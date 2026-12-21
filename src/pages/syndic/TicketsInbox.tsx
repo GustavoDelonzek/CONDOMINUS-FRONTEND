@@ -7,7 +7,6 @@ import {
     FileText,
     X,
     Tag,
-    MapPin,
     MessageSquare,
     RefreshCw,
     Lock,
@@ -15,7 +14,6 @@ import {
     Eye,
     EyeOff,
     ChevronLeft,
-    Archive,
     CheckCircle2,
     Hourglass,
     Inbox,
@@ -43,6 +41,7 @@ import type {
 } from '../../services/occurrenceService';
 import { formatAge, formatDate, formatDateTime } from '../../lib/format';
 import { OCCURRENCE_PRIORITY, OCCURRENCE_STATUS } from '../../lib/status';
+import { occurrenceTitle } from '../../lib/occurrenceTitle';
 import { isAwaitingFirstResponse, responseDeadline } from '../../lib/responseDeadline';
 import { initialsFor, colorFor } from '../../lib/avatar';
 import { useDebouncedValue, useNow } from '../../hooks/useDebouncedValue';
@@ -52,11 +51,13 @@ import { Pagination } from '../../components/ui/Pagination';
 import { OccurrenceMediaGallery } from '../../components/tickets/OccurrenceMediaGallery';
 import { OccurrenceConversation } from '../../components/tickets/OccurrenceConversation';
 import { ResponseDeadlineBadge } from '../../components/tickets/ResponseDeadlineBadge';
+import { OccurrencePriorityBadge, OccurrenceStatusBadge } from '../../components/tickets/OccurrenceBadges';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { FilterChip } from '@/components/ui/FilterChip';
 import { FieldGroup, FormField } from '@/components/ui/FormField';
 import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
@@ -68,7 +69,6 @@ import { Card } from '@/components/ui/Card';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonList } from '@/components/ui/Skeleton';
-import { StatCard } from '@/components/ui/StatCard';
 
 const PER_PAGE = 20;
 /** How long after a save with a WhatsApp notice to look for its outcome (CONDOMINUS#95). */
@@ -78,7 +78,12 @@ const STATUS_OPTIONS: OccurrenceStatus[] = ['open', 'in_progress', 'resolved', '
 const PRIORITY_OPTIONS: OccurrencePriority[] = ['low', 'medium', 'high'];
 const CATEGORY_OPTIONS = Object.keys(CATEGORY_LABELS) as OccurrenceCategory[];
 
-type InboxTab = 'open' | 'in_progress' | 'resolved' | 'closed' | 'all';
+/**
+ * Abertas · Andamento · Resolvidas · Todas (FRONT #63): quatro cabem na coluna da lista sem rolagem
+ * lateral. "Encerrada" é escolhida no filtro de status e aparece em "Todas".
+ */
+type InboxTab = 'open' | 'in_progress' | 'resolved' | 'all';
+const TAB_STATUSES: OccurrenceStatus[] = ['open', 'in_progress', 'resolved'];
 type ComposerMode = 'public_reply' | 'internal_note';
 
 const TAB_DEFAULT_SORT: Record<InboxTab, OccurrenceSort> = {
@@ -86,27 +91,13 @@ const TAB_DEFAULT_SORT: Record<InboxTab, OccurrenceSort> = {
     open: 'oldest',
     in_progress: 'oldest',
     resolved: 'newest',
-    closed: 'newest',
     all: 'newest',
 };
 
-function StatusBadge({ status }: { status: OccurrenceStatus }) {
-    const info = OCCURRENCE_STATUS[status];
-    return (
-        <Badge tone={info.tone} dot>
-            {info.label}
-        </Badge>
-    );
-}
-
-function PriorityBadge({ priority }: { priority: OccurrencePriority }) {
-    const info = OCCURRENCE_PRIORITY[priority];
-    return (
-        <Badge tone={info.tone} variant="outline">
-            <span className="sr-only">Prioridade </span>
-            {info.label}
-        </Badge>
-    );
+/** "2026-12-01" (campo de data) → "01/12/2026", sem passar por `Date` (que leria em UTC). */
+function formatDayInput(day: string) {
+    const [year, month, date] = day.split('-');
+    return `${date}/${month}/${year}`;
 }
 
 function unitLabel(occ: BackendOccurrence) {
@@ -118,7 +109,43 @@ function unitLabel(occ: BackendOccurrence) {
 }
 
 function occurrenceHeading(occ: BackendOccurrence) {
-    return occ.title ?? occ.category_label;
+    return occurrenceTitle(occ.title, occ.category_label);
+}
+
+/**
+ * Datas do atendimento (FRONT #63): fato no passado ("Respondida em") e prazo no futuro ("Responder
+ * até") não se misturam. Sem resposta e ainda no prazo, mostra até quando responder.
+ */
+function ServiceDates({ occ, dueAt }: { occ: BackendOccurrence; dueAt: Date | null }) {
+    return (
+        <dl className="text-caption space-y-1">
+            {occ.first_response_at ? (
+                <div className="flex flex-wrap gap-x-1">
+                    <dt className="text-muted-foreground">Respondida em</dt>
+                    <dd className="font-medium text-foreground">{formatDateTime(occ.first_response_at)}</dd>
+                </div>
+            ) : (
+                dueAt && (
+                    <div className="flex flex-wrap gap-x-1">
+                        <dt className="text-muted-foreground">Responder até</dt>
+                        <dd className="font-medium text-foreground">{formatDateTime(dueAt.toISOString())}</dd>
+                    </div>
+                )
+            )}
+            {occ.resolved_at && (
+                <div className="flex flex-wrap gap-x-1">
+                    <dt className="text-muted-foreground">Resolvida em</dt>
+                    <dd className="font-medium text-foreground">{formatDate(occ.resolved_at)}</dd>
+                </div>
+            )}
+            {occ.closed_at && (
+                <div className="flex flex-wrap gap-x-1">
+                    <dt className="text-muted-foreground">Encerrada em</dt>
+                    <dd className="font-medium text-foreground">{formatDate(occ.closed_at)}</dd>
+                </div>
+            )}
+        </dl>
+    );
 }
 
 /** The full number, fetched only when the syndic asks for it (FRONT #28). */
@@ -228,17 +255,13 @@ function InboxEmptyState({
             />
         );
     }
-    if (tab === 'resolved' || tab === 'closed') {
+    if (tab === 'resolved') {
         return (
             <EmptyState
                 size="sm"
-                icon={tab === 'resolved' ? CheckCircle2 : Archive}
-                title={tab === 'resolved' ? 'Nenhuma ocorrência resolvida' : 'Nenhuma ocorrência encerrada'}
-                description={
-                    tab === 'resolved'
-                        ? 'As ocorrências que você marcar como resolvidas ficam aqui.'
-                        : 'As ocorrências encerradas, com o motivo do encerramento, ficam aqui.'
-                }
+                icon={CheckCircle2}
+                title="Nenhuma ocorrência resolvida"
+                description="As ocorrências que você marcar como resolvidas ficam aqui."
             />
         );
     }
@@ -405,8 +428,25 @@ export function TicketsInbox() {
         [activeTab, filterStatus, filterPriority, filterCategory, filterDateFrom, filterDateTo, search, sort, page],
     );
     const unansweredOnly = activeTab === 'open' && onlyUnanswered;
-    const hasExtraFilters =
-        !!filterStatus || !!filterPriority || !!filterCategory || !!filterDateFrom || !!filterDateTo;
+    // Filtros do funil já aplicados: viram chips removíveis acima da lista e o número no funil (FRONT #63).
+    const appliedFilters: { key: string; label: string; remove: () => void }[] = [
+        ...(filterStatus
+            ? [{ key: 'status', label: `Status: ${OCCURRENCE_STATUS[filterStatus].label}`, remove: () => changeFilter(setFilterStatus)('') }]
+            : []),
+        ...(filterCategory
+            ? [{ key: 'category', label: `Categoria: ${CATEGORY_LABELS[filterCategory]}`, remove: () => changeFilter(setFilterCategory)('') }]
+            : []),
+        ...(filterPriority
+            ? [{ key: 'priority', label: `Prioridade: ${OCCURRENCE_PRIORITY[filterPriority].label}`, remove: () => changeFilter(setFilterPriority)('') }]
+            : []),
+        ...(filterDateFrom
+            ? [{ key: 'from', label: `Desde ${formatDayInput(filterDateFrom)}`, remove: () => changeFilter(setFilterDateFrom)('') }]
+            : []),
+        ...(filterDateTo
+            ? [{ key: 'to', label: `Até ${formatDayInput(filterDateTo)}`, remove: () => changeFilter(setFilterDateTo)('') }]
+            : []),
+    ];
+    const hasExtraFilters = appliedFilters.length > 0;
     const listKey = `${activeCondoId}|${refreshToken}|${unansweredOnly}|${JSON.stringify(params)}`;
 
     useEffect(() => {
@@ -559,6 +599,24 @@ export function TicketsInbox() {
         setOnlyUnanswered(false);
         setSort(TAB_DEFAULT_SORT[tab]);
         setFilterStatus('');
+        setPage(1);
+    }
+
+    /**
+     * O status do funil e as abas são o mesmo filtro: Aberta, Em andamento e Resolvida levam à aba;
+     * Encerrada (sem aba) e "Todos os status" ficam em "Todas" (FRONT #63).
+     */
+    function changeStatusFilter(status: OccurrenceStatus | '') {
+        if (status && (TAB_STATUSES as string[]).includes(status)) {
+            handleTabChange(status as InboxTab);
+            return;
+        }
+        if (activeTab !== 'all') {
+            setActiveTab('all');
+            setOnlyUnanswered(false);
+            setSort(TAB_DEFAULT_SORT.all);
+        }
+        setFilterStatus(status);
         setPage(1);
     }
 
@@ -727,7 +785,7 @@ export function TicketsInbox() {
         <PageContainer fill className="relative lg:flex-row">
             <div
                 className={`
-        w-full lg:w-80 xl:w-96 flex flex-col bg-card border-r border-border shrink-0 z-sticky
+        w-full lg:w-80 xl:w-96 flex flex-col flex-1 lg:flex-none min-h-0 bg-card border-r border-border lg:shrink-0 z-sticky
         ${selectedId ? 'hidden lg:flex' : 'flex'}
       `}
             >
@@ -738,20 +796,27 @@ export function TicketsInbox() {
                         actions={
                             <div className="relative" ref={filterRef}>
                                 <IconButton
-                                    className="relative"
                                     onClick={() => setFilterPanelOpen((v) => !v)}
                                     title="Filtrar"
-                                    aria-label="Filtrar"
-                                    aria-expanded={filterPanelOpen}
-                                    icon={
-                                        <>
-                                            <Filter className="size-5" strokeWidth={1.75} />
-                                            {hasExtraFilters && (
-                                                <span className="absolute top-2 right-2 size-2 rounded-full bg-brand" />
-                                            )}
-                                        </>
+                                    aria-label={
+                                        appliedFilters.length > 0
+                                            ? `Filtrar (${appliedFilters.length} ${appliedFilters.length === 1 ? 'filtro ativo' : 'filtros ativos'})`
+                                            : 'Filtrar'
                                     }
+                                    aria-expanded={filterPanelOpen}
+                                    icon={<Filter className="size-5" strokeWidth={1.75} />}
                                 />
+                                {/* Quantos filtros do funil estão aplicados (o nome acessível do botão já diz). */}
+                                {appliedFilters.length > 0 && (
+                                    <Badge
+                                        tone="brand"
+                                        variant="solid"
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute top-0 right-0 min-w-5 justify-center rounded-full px-1 tabular-nums"
+                                    >
+                                        {appliedFilters.length}
+                                    </Badge>
+                                )}
 
                                 {filterPanelOpen && (
                                     <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-md p-4 z-dropdown flex flex-col gap-4">
@@ -765,21 +830,19 @@ export function TicketsInbox() {
                                             />
                                         </div>
 
-                                        {activeTab === 'all' && (
-                                            <FormField label="Status">
-                                                <Select
-                                                    value={filterStatus}
-                                                    onChange={(e) => changeFilter(setFilterStatus)(e.target.value as OccurrenceStatus | '')}
-                                                >
-                                                    <option value="">Todos os status</option>
-                                                    {STATUS_OPTIONS.map((s) => (
-                                                        <option key={s} value={s}>
-                                                            {OCCURRENCE_STATUS[s].label}
-                                                        </option>
-                                                    ))}
-                                                </Select>
-                                            </FormField>
-                                        )}
+                                        <FormField label="Status" hint="Encerradas aparecem em Todas.">
+                                            <Select
+                                                value={activeTab === 'all' ? filterStatus : activeTab}
+                                                onChange={(e) => changeStatusFilter(e.target.value as OccurrenceStatus | '')}
+                                            >
+                                                <option value="">Todos os status</option>
+                                                {STATUS_OPTIONS.map((s) => (
+                                                    <option key={s} value={s}>
+                                                        {OCCURRENCE_STATUS[s].label}
+                                                    </option>
+                                                ))}
+                                            </Select>
+                                        </FormField>
 
                                         <FormField label="Categoria">
                                             <Select
@@ -853,40 +916,16 @@ export function TicketsInbox() {
                     <div className="mb-4">
                         <SegmentedTabs
                             label="Status"
+                            layout="stacked"
                             value={activeTab}
                             onChange={handleTabChange}
                             options={[
                                 { value: 'open', label: 'Abertas', count: counts ? (counts.open ?? 0) : null },
                                 { value: 'in_progress', label: 'Andamento', count: counts ? (counts.in_progress ?? 0) : null },
                                 { value: 'resolved', label: 'Resolvidas', count: counts ? (counts.resolved ?? 0) : null },
-                                { value: 'closed', label: 'Encerradas', count: counts ? (counts.closed ?? 0) : null },
                                 { value: 'all', label: 'Todas', count: totalCount },
                             ]}
                         />
-                        {activeTab === 'open' && (
-                            <button
-                                type="button"
-                                onClick={toggleUnanswered}
-                                aria-pressed={onlyUnanswered}
-                                title="Abertas que ainda não receberam resposta: o mesmo número do menu"
-                                className={`mt-2 inline-flex items-center gap-2 min-h-11 px-3 rounded-lg border text-caption font-semibold cursor-pointer transition-colors ${
-                                    onlyUnanswered
-                                        ? 'bg-brand/10 border-brand/30 text-brand'
-                                        : 'bg-card border-border text-muted-foreground hover:text-foreground'
-                                }`}
-                            >
-                                <MessageSquare size={14} aria-hidden="true" />
-                                Sem resposta{' '}
-                                {pendingCounts ? (
-                                    `(${pendingCounts.occurrences})`
-                                ) : (
-                                    <>
-                                        <span aria-hidden="true">(–)</span>
-                                        <span className="sr-only">(carregando)</span>
-                                    </>
-                                )}
-                            </button>
-                        )}
                     </div>
 
                     <SearchInput
@@ -896,6 +935,40 @@ export function TicketsInbox() {
                         maxLength={100}
                         placeholder="Buscar por protocolo (OC-42) ou texto..."
                     />
+
+                    {/* Recortes e filtros aplicados, todos como chip (FRONT #63): "Sem resposta" liga e desliga; os do funil saem no X. */}
+                    {(activeTab === 'open' || hasExtraFilters) && (
+                        <div role="group" aria-label="Filtros aplicados" className="flex flex-wrap items-center gap-2 mt-3">
+                            {activeTab === 'open' && (
+                                <FilterChip
+                                    pressed={onlyUnanswered}
+                                    onClick={toggleUnanswered}
+                                    title="Abertas que ainda não receberam resposta: o mesmo número do menu"
+                                    icon={<MessageSquare />}
+                                >
+                                    Sem resposta{' '}
+                                    {pendingCounts ? (
+                                        `(${pendingCounts.occurrences})`
+                                    ) : (
+                                        <>
+                                            <span aria-hidden="true">(–)</span>
+                                            <span className="sr-only">(carregando)</span>
+                                        </>
+                                    )}
+                                </FilterChip>
+                            )}
+                            {appliedFilters.map((filter) => (
+                                <FilterChip key={filter.key} onRemove={filter.remove} removeLabel={`Remover filtro ${filter.label}`}>
+                                    {filter.label}
+                                </FilterChip>
+                            ))}
+                            {hasExtraFilters && (
+                                <Button variant="ghost" size="sm" onClick={clearFilters}>
+                                    Limpar filtros
+                                </Button>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 <div
@@ -941,8 +1014,8 @@ export function TicketsInbox() {
                                     <span className="flex justify-between items-start gap-2 mb-2">
                                         <span className="flex items-center gap-1 flex-wrap">
                                             <span className="text-caption font-semibold text-foreground">{occ.protocol}</span>
-                                            <StatusBadge status={occ.status} />
-                                            <PriorityBadge priority={occ.priority} />
+                                            <OccurrenceStatusBadge status={occ.status} />
+                                            <OccurrencePriorityBadge priority={occ.priority} />
                                         </span>
                                         <span
                                             title={`Registrada em ${formatDateTime(occ.created_at)}`}
@@ -990,7 +1063,7 @@ export function TicketsInbox() {
             <div
                 onKeyDown={handleDetailKeyDown}
                 className={`
-        flex-1 flex flex-col bg-card min-w-0 border-r border-border relative
+        flex-1 flex flex-col bg-card min-w-0 min-h-0 border-r border-border relative
         ${!selectedId ? 'hidden lg:flex' : 'flex'}
       `}
             >
@@ -1017,8 +1090,14 @@ export function TicketsInbox() {
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-3 mb-3 flex-wrap">
                                             <span className="font-semibold text-foreground text-body-sm">{selected.protocol}</span>
-                                            <StatusBadge status={selected.status} />
-                                            <PriorityBadge priority={selected.priority} />
+                                            <OccurrenceStatusBadge status={selected.status} />
+                                            <OccurrencePriorityBadge priority={selected.priority} />
+                                            {/* A categoria fica aqui e no chip da lista; não se repete no título (FRONT #63). */}
+                                            <Badge tone="neutral">
+                                                <Tag aria-hidden="true" />
+                                                <span className="sr-only">Categoria: </span>
+                                                {selected.category_label}
+                                            </Badge>
                                         </div>
                                         <h2 ref={detailFocus.headingRef} tabIndex={-1} className="text-h2 text-foreground mb-2">
                                             {occurrenceHeading(selected)}
@@ -1081,53 +1160,11 @@ export function TicketsInbox() {
                                             </div>
                                         </div>
                                     )}
-                                    <div className="text-caption space-y-1">
-                                        <p className="text-overline text-muted-foreground">Prazos</p>
-                                        <p className="text-muted-foreground">
-                                            Primeira resposta:{' '}
-                                            <span className="font-medium text-foreground">
-                                                {selected.first_response_at ? formatDateTime(selected.first_response_at) : 'pendente'}
-                                            </span>
-                                        </p>
-                                        {selectedDeadline && (
-                                            <p className="text-muted-foreground">
-                                                Responder até:{' '}
-                                                <span className="font-medium text-foreground">
-                                                    {formatDateTime(selectedDeadline.dueAt.toISOString())}
-                                                </span>
-                                            </p>
-                                        )}
-                                        {selected.resolved_at && (
-                                            <p className="text-muted-foreground">
-                                                Resolvida em:{' '}
-                                                <span className="font-medium text-foreground">{formatDate(selected.resolved_at)}</span>
-                                            </p>
-                                        )}
-                                        {selected.closed_at && (
-                                            <p className="text-muted-foreground">
-                                                Encerrada em:{' '}
-                                                <span className="font-medium text-foreground">{formatDate(selected.closed_at)}</span>
-                                            </p>
-                                        )}
+                                    <div className="min-w-0">
+                                        <p className="text-overline text-muted-foreground mb-1">Atendimento</p>
+                                        <ServiceDates occ={selected} dueAt={selectedDeadline?.dueAt ?? null} />
                                     </div>
                                 </section>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-                                    <StatCard
-                                        size="sm"
-                                        flat
-                                        icon={<Tag strokeWidth={1.75} />}
-                                        label="Categoria"
-                                        value={selected.category_label}
-                                    />
-                                    <StatCard
-                                        size="sm"
-                                        flat
-                                        icon={<MapPin strokeWidth={1.75} />}
-                                        label={selected.unit_id ? 'Unidade' : 'Origem'}
-                                        value={unitLabel(selected)}
-                                    />
-                                </div>
 
                                 {/* The requester column is only on wide screens: here the contact stays reachable. */}
                                 <Card as="section" flat className="lg:hidden mb-8 space-y-3">
@@ -1147,6 +1184,10 @@ export function TicketsInbox() {
                                             onHide={() => setPhoneReveal(null)}
                                         />
                                     )}
+                                    <div className="border-t border-border pt-3">
+                                        <p className="text-overline text-muted-foreground mb-1">Atendimento</p>
+                                        <ServiceDates occ={selected} dueAt={selectedDeadline?.dueAt ?? null} />
+                                    </div>
                                 </Card>
 
                                 {selected.occurrence_media.length > 0 && activeCondoId && (
@@ -1187,29 +1228,22 @@ export function TicketsInbox() {
                                     />
 
                                     <section aria-label="Responder" className="mt-6 border-t border-border pt-6">
-                                        <div role="group" aria-label="Tipo de mensagem" className="flex gap-1 mb-4 bg-accent/50 rounded-xl p-1 w-fit">
-                                            <button
-                                                type="button"
-                                                onClick={() => setComposerMode('public_reply')}
-                                                disabled={isClosed}
-                                                aria-pressed={effectiveMode === 'public_reply'}
-                                                title={isClosed ? 'Ocorrência encerrada: não aceita novas respostas' : undefined}
-                                                className={`min-h-11 px-4 py-2 rounded-lg text-caption font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                                                    effectiveMode === 'public_reply' ? 'bg-card text-brand shadow-xs' : 'text-muted-foreground hover:text-foreground'
-                                                }`}
-                                            >
-                                                Responder
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setComposerMode('internal_note')}
-                                                aria-pressed={effectiveMode === 'internal_note'}
-                                                className={`min-h-11 px-4 py-2 rounded-lg text-caption font-semibold transition-colors cursor-pointer ${
-                                                    effectiveMode === 'internal_note' ? 'bg-card text-warning-soft-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
-                                                }`}
-                                            >
-                                                Nota interna
-                                            </button>
+                                        {/* O mesmo SegmentedTabs das abas de status (FRONT #63). */}
+                                        <div className="mb-4 w-full sm:w-72">
+                                            <SegmentedTabs
+                                                label="Tipo de mensagem"
+                                                value={effectiveMode}
+                                                onChange={setComposerMode}
+                                                options={[
+                                                    {
+                                                        value: 'public_reply',
+                                                        label: 'Responder',
+                                                        disabled: isClosed,
+                                                        title: isClosed ? 'Ocorrência encerrada: não aceita novas respostas' : undefined,
+                                                    },
+                                                    { value: 'internal_note', label: 'Nota interna' },
+                                                ]}
+                                            />
                                         </div>
 
                                         <Textarea
@@ -1316,34 +1350,9 @@ export function TicketsInbox() {
                             )}
                         </div>
 
-                        <div className="space-y-2 border-t border-border pt-4 text-caption">
-                            <p className="text-overline text-muted-foreground">Prazos</p>
-                            <p className="text-muted-foreground">
-                                Primeira resposta:{' '}
-                                <span className="font-medium text-foreground">
-                                    {selected.first_response_at ? formatDateTime(selected.first_response_at) : 'pendente'}
-                                </span>
-                            </p>
-                            {selectedDeadline && (
-                                <p className="text-muted-foreground">
-                                    Responder até:{' '}
-                                    <span className="font-medium text-foreground">
-                                        {formatDateTime(selectedDeadline.dueAt.toISOString())}
-                                    </span>
-                                </p>
-                            )}
-                            {selected.resolved_at && (
-                                <p className="text-muted-foreground">
-                                    Resolvida em:{' '}
-                                    <span className="font-medium text-foreground">{formatDate(selected.resolved_at)}</span>
-                                </p>
-                            )}
-                            {selected.closed_at && (
-                                <p className="text-muted-foreground">
-                                    Encerrada em:{' '}
-                                    <span className="font-medium text-foreground">{formatDate(selected.closed_at)}</span>
-                                </p>
-                            )}
+                        <div className="space-y-2 border-t border-border pt-4">
+                            <p className="text-overline text-muted-foreground">Atendimento</p>
+                            <ServiceDates occ={selected} dueAt={selectedDeadline?.dueAt ?? null} />
                         </div>
                     </div>
                 </div>

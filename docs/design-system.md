@@ -147,8 +147,13 @@ os rótulos e os tons dali; nenhuma página guarda mapa próprio. Tabela tom →
 | info | Ocorrência em andamento; comunicado na fila |
 | neutral | Prazo de resposta em dia; ocorrência encerrada; prioridade baixa; reserva cancelada, concluída, expirada ou bloqueada (no calendário, concluída e bloqueio); morador inativo; vínculo (proprietário, inquilino, dependente, porteiro); categoria; área comum inativa; comunicado com pedido de saída |
 
-Na lista, o status vai em `soft` com `dot` e a prioridade em `outline`, para não confundir os dois
-quando aparecem lado a lado.
+**Status e prioridade usam o mesmo padrão de `Badge`** (decisão D9, #63): `soft`, tamanho `sm`, com
+uma marca à esquerda. O status leva o ponto (`dot`); a prioridade, o ícone de barras do lucide
+(`SignalLow`, `SignalMedium`, `SignalHigh`: uma, duas ou três barras). A marca diferente separa os
+dois quando têm o mesmo tom (aberta e média são `warning`), e o texto diz o que é cada um. Os dois
+ficam em `OccurrenceStatusBadge` e `OccurrencePriorityBadge` (`src/components/tickets/OccurrenceBadges.tsx`),
+usados na lista e no detalhe de Ocorrências e nas pendências do Início ("Prioridade alta", com
+`withLabel`). Nenhuma tela monta a badge de status ou de prioridade de ocorrência à mão.
 
 ### 3.5 Gráficos
 
@@ -337,7 +342,8 @@ catálogo (§8.6).
 | `Card`, `CardHeader`, `StatCard`, `Sparkline` | `padding: none \| sm \| md \| lg`, `flat`, `as`; `label`, `value`, `icon`, `tone`, `detail`, `delta` (`kpiDelta`), `sparkline`, `loading`, `size: sm \| md`, `to` | 3 receitas, `MetricCard` | #40, #51 |
 | `DataList` | `columns` (`header`, `cell`, `mobile`, `align`), `items`, `getKey`, `label`, `loading`, `empty`, `breakpoint: md \| lg \| xl` | tabelas com scroll horizontal | #40 |
 | `Skeleton`, `SkeletonList`, `Spinner` | `className`; `rows`, `avatar`, `label`; `size`, `label` | 20 "Carregando..." | #40 |
-| `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (`count` `null` enquanto carrega; sem `count`, só o rótulo). Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. Os toggles avulsos (período do Relatório, "Sem resposta", resposta/nota interna, dia e horário da reserva) usam o mesmo `aria-pressed`. A alternância "Lista \| Calendário" das Reservas (#53) usa o mesmo componente, sem contador: troca a visualização dos mesmos dados, como um botão de alternância. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo** | `SegmentedTabs` misto | #42, #53 |
+| `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (de 2 a 4; `count` `null` enquanto carrega; sem `count`, só o rótulo; `disabled` e `title` por opção), `layout: inline \| stacked`. Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. **Nunca rola na horizontal** (#63): `inline` (padrão) dá "Abertas (2)" em colunas iguais; `stacked` põe o contador embaixo do rótulo e dá a cada opção a largura de que precisa, para 4 opções com contador numa coluna estreita (lista de Ocorrências: 272 px em 1024). Mais que 4 opções não entra: o resto vai para o filtro (§9.5). A alternância "Lista \| Calendário" das Reservas (#53) e "Responder \| Nota interna" da ocorrência (#63, "Responder" desabilitado quando encerrada) usam o mesmo componente, sem contador. Os toggles avulsos (período do Relatório, dia e horário da reserva) usam o mesmo `aria-pressed`. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo** | `SegmentedTabs` misto | #42, #53, #63 |
+| `FilterChip` | Liga/desliga: `pressed`, `onClick`, `icon`. Aplicado: `onRemove`, `removeLabel` ("Remover filtro Categoria: Limpeza"), com X no fim. Pílula `caption` 500, 32 px no desktop e 44 px abaixo de `md`; ligado ou aplicado em `primary-soft` com borda e texto da marca, desligado com borda `--input` (§9.5) | botão "Sem resposta" à mão e ponto no funil | #63 |
 | `InfoDisclosure` | `children` (gatilho visível, ex.: `Badge`), `info` (explicação curta) | `title` como única explicação | #42 |
 | `Toaster` / `toast` (sonner) | `toast.success(título, { description, long })`, `toast.warning`, `toast.error(título, { description, onRetry })` de `@/lib/toast`; `Toaster` montado uma vez no `App` | avisos de sucesso ad hoc (Comunicados, Moradores, admin) e ações sem retorno | #48 |
 | `EmptyState` | `title`, `description`, `variant: first-use \| no-results \| all-clear`, `icon` (componente lucide), `action`, `onClearFilters`, `clearLabel`, `size: sm \| md`; ilustração em SVG com tokens, `aria-hidden` (§9.10) | ícone e frase soltos | #40, #54 |
@@ -630,6 +636,9 @@ PageContainer
   (`sr-only`) que aparece no canto superior esquerdo ao receber o foco e leva o foco à área de
   conteúdo (`#conteudo`), sem passar pelo menu nem pelo header.
 - **Mestre-detalhe** (Ocorrências, Reservas):
+  - **uma área de rolagem por coluna, e a página não rola** (#63): o `PageContainer fill` não rola e
+    cada coluna é `min-h-0` com a sua área `overflow-y-auto` (sem o `min-h-0`, a coluna cresce com o
+    conteúdo e o fim fica cortado no celular);
   - abaixo de `lg`: uma coluna, com "voltar";
   - `lg`: lista de 320 px + detalhe;
   - `xl`: lista de 380 px;
@@ -665,6 +674,19 @@ explícito ("Desativar"). Nunca use "OK" ou "Sim".
 
 Toolbar única: `SearchInput` (debounce de 300 ms) + filtros + abas de status. Contadores nas
 abas mostram skeleton enquanto carregam, nunca "(0)" provisório.
+
+**Um padrão só para filtrar** (#63, lista de Ocorrências):
+
+- **Abas** (`SegmentedTabs`, até 4, sem rolagem lateral): os recortes mais usados. Status que não
+  cabe numa aba (ex.: "Encerrada") é escolhido no **funil** e aparece em "Todas". O status do funil e
+  as abas são o mesmo filtro: escolher um status que tem aba leva à aba.
+- **Funil** (`IconButton` "Filtrar"): abre os filtros raros (status, categoria, prioridade, período,
+  ordem). Com filtro aplicado, mostra o número em uma `Badge` `solid` `brand` no canto do botão, e o
+  nome acessível diz "Filtrar (2 filtros ativos)".
+- **Chips acima da lista** (`FilterChip`, `role="group"` "Filtros aplicados"): o recorte rápido
+  ("Sem resposta (2)", liga e desliga) e cada filtro do funil aplicado ("Categoria: Limpeza ×"),
+  removível no próprio chip. Com algum filtro do funil aplicado, "Limpar filtros" (`Button` `ghost`
+  `sm`) fecha a linha. A ordem não é filtro e não vira chip.
 
 ### 9.6 Retorno ao usuário
 
@@ -705,6 +727,21 @@ Front, Intercom, Help Scout):
 - O lado não é o único sinal: cada balão traz nome e hora, e o leitor de tela ouve o papel
   ("Morador", "Resposta ao morador", "Nota interna"). A lista é um `<ol aria-label="Conversa">`, e o
   campo de resposta fica logo abaixo, no mesmo card.
+
+**Cabeçalho e painel da ocorrência** (#63). O layout (lista + conversa + painel do solicitante) é o
+de sempre; o que não se repete:
+
+- **Título sem a categoria.** A API gerava o título como "Limpeza: Lixo acumulado…"
+  (`Occurrence::titleFor`, CONDOMINUS); desde o #63 gera só o trecho da descrição. Para as antigas,
+  `occurrenceTitle` (`src/lib/occurrenceTitle.ts`) tira o prefixo `category_label + ": "` na exibição
+  (lista, detalhe e Início). A categoria fica na badge da lista e na badge `neutral` com etiqueta no
+  cabeçalho do detalhe, ao lado do status e da prioridade.
+- **Unidade em dois lugares:** na lista e no bloco do solicitante (painel em `2xl`, faixa sob o
+  título de `lg` a `2xl`, card no celular). Os cards "Categoria" e "Unidade" do detalhe saíram.
+- **"Atendimento"** (antes "Prazos") separa fato de prazo: "Respondida em …" quando houve resposta;
+  "Responder até …" quando não houve e ainda conta o prazo; "Resolvida em" e "Encerrada em" quando
+  houver.
+- **Responder | Nota interna** é o `SegmentedTabs`, o mesmo das abas de status.
 
 **Prazo de resposta na lista** (`src/lib/responseDeadline.ts`, `ResponseDeadlineBadge`, #52). A API
 não tem prazo configurável: o padrão fixo é de **48 h** para a primeira resposta, contado do
@@ -796,8 +833,8 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
   aparecer ali e como começar. Nas listas que se enchem pelo WhatsApp (Ocorrências, Reservas,
   histórico do bot) ela explica que os moradores usam o WhatsApp.
 - **Onde está (inventário, #54):** Início (`all-clear`); Ocorrências por aba (aberta e sem
-  resposta: `all-clear`; andamento, resolvidas, encerradas e "Todas": `first-use`; com busca ou
-  filtro: `no-results`); Reservas (pendentes: `all-clear`; "Todos": `first-use` com "Registrar
+  resposta: `all-clear`; andamento, resolvidas e "Todas": `first-use`; com busca ou filtro, inclusive
+  "Encerrada" no funil: `no-results`); Reservas (pendentes: `all-clear`; "Todos": `first-use` com "Registrar
   reserva"; sem área comum: leva ao cadastro; com busca ou filtro: `no-results`) e calendário sem
   área; Moradores (sem cadastro, com "Cadastrar morador" e "Importar CSV"; aba de inativos; busca);
   Unidades (sem bloco, sem unidade, filtros); Blocos; Áreas comuns; Comunicados e destinatários;
@@ -818,6 +855,7 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
 | D6 | Inter self-hosted | Funciona offline e na impressão; sem requisição a terceiros (LGPD) |
 | D7 | Toast (`sonner`) para o retorno das ações; erro de formulário fica no formulário (#48) | O toast não rouba o foco e some sozinho, bom para "deu certo". O erro de um formulário aberto precisa ficar junto dos campos que a pessoa vai corrigir; num toast ele sumiria e ficaria longe do campo. Erro de ação sem formulário (excluir, aprovar) não tem lugar fixo na tela: vai para o toast |
 | D8 | Ocorrência só conta como respondida quando a resposta chega ao morador (CONDOMINUS#95, §9.8) | O prazo, o "Sem resposta", os contadores e o tempo de resposta do Relatório medem o atendimento ao morador, e uma mensagem que falhou não o atendeu. Sem canal possível (sem telefone) ou com o aviso desligado não há o que esperar: conta na hora |
+| D9 | Status e prioridade no mesmo padrão de `Badge` (`soft`, `sm`), status com ponto e prioridade com ícone de barras (#63, §3.4) | Dois formatos lado a lado (`soft` com ponto e `outline`) pareciam dois componentes. Um formato só, com a marca da esquerda diferente, mantém a leitura de "são duas coisas" sem trocar de estilo, e o ícone de barras é a convenção de intensidade (Linear, Jira) |
 
 ---
 
@@ -989,6 +1027,12 @@ Fontes consultadas em 2026-12-20.
   `md:text-sm`. Aqui viram `text-body md:text-body-sm` (§8.3).
 
 ## 13. Histórico
+
+- **2026-12-21 (#63):** Ocorrências sem inconsistências, com o layout mantido: 4 abas sem rolagem
+  lateral (`SegmentedTabs layout="stacked"`; o modo que rolava saiu), "Encerrada" no funil, `FilterChip`
+  no catálogo, contagem no funil e "Limpar filtros", status e prioridade no mesmo padrão (D9), título
+  sem a categoria (API e exibição), unidade sem o card repetido, "Respondida em" / "Responder até",
+  uma rolagem por coluna e "Responder | Nota interna" no `SegmentedTabs`.
 
 - **2026-12-20 (#49):** lint de design em `error`; `Alert` no catálogo; `useOverlayPresence` para a
   saída animada dos overlays; "Pular para o conteúdo" no `AppShell`.

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, CalendarDays, Clock, Layers, Pencil, Plus, Star, Tag, Ticket, Trash2 } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Clock, Layers, MessageSquare, Pencil, Plus, Star, Tag, Ticket, Trash2 } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -7,6 +7,7 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { DataList, type DataListColumn } from '@/components/ui/DataList';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { FilterChip } from '@/components/ui/FilterChip';
 import { IconButton } from '@/components/ui/IconButton';
 import { InfoDisclosure } from '@/components/ui/InfoDisclosure';
 import { InitialsAvatar } from '@/components/ui/InitialsAvatar';
@@ -351,21 +352,24 @@ export function FeedbackCatalog() {
 }
 
 type Filter = 'open' | 'in_progress' | 'resolved';
-type WideFilter = 'all' | 'open' | 'in_progress' | 'resolved' | 'closed';
+type WideFilter = 'open' | 'in_progress' | 'resolved' | 'all';
 
 export function NavigationCatalog() {
     const [filter, setFilter] = useState<Filter>('open');
     const [loadingFilter, setLoadingFilter] = useState<Filter>('open');
-    const [wide, setWide] = useState<WideFilter>('all');
+    const [wide, setWide] = useState<WideFilter>('open');
     const [view, setView] = useState<'list' | 'calendar'>('list');
+    const [mode, setMode] = useState<'reply' | 'note'>('note');
+    const [unanswered, setUnanswered] = useState(false);
+    const [chips, setChips] = useState(['Categoria: Limpeza', 'Prioridade: Alta', 'Status: Encerrada']);
     return (
         <CatalogItem
             id="segmented-tabs"
-            title="SegmentedTabs, InfoDisclosure, StepIndicator e InitialsAvatar"
-            description="Filtro de escolha única com aria-pressed; explicação que abre por clique ou teclado; passos do login; avatar decorativo."
+            title="SegmentedTabs, FilterChip, InfoDisclosure, StepIndicator e InitialsAvatar"
+            description="Filtro de escolha única com aria-pressed; chip de filtro (liga/desliga ou aplicado, removível); explicação que abre por clique ou teclado; passos do login; avatar decorativo."
             doc={{ anchor: '95-filtros-e-busca', section: '§9.5' }}
         >
-            <Example title="SegmentedTabs: com contadores, carregando (–) e com 5 opções (rola na horizontal)" className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+            <Example title="SegmentedTabs: com contadores, carregando (–) e 4 opções empilhadas (layout stacked, coluna da lista de Ocorrências)" className="grid grid-cols-1 gap-4 xl:grid-cols-3">
                 <SegmentedTabs
                     label="Status (exemplo)"
                     value={filter}
@@ -386,20 +390,22 @@ export function NavigationCatalog() {
                         { value: 'resolved', label: 'Resolvidas', count: null },
                     ]}
                 />
-                <SegmentedTabs
-                    label="Status com cinco opções (exemplo)"
-                    value={wide}
-                    onChange={setWide}
-                    options={[
-                        { value: 'all', label: 'Todas', count: 58 },
-                        { value: 'open', label: 'Abertas', count: 12 },
-                        { value: 'in_progress', label: 'Em andamento', count: 3 },
-                        { value: 'resolved', label: 'Resolvidas', count: 40 },
-                        { value: 'closed', label: 'Encerradas', count: 3 },
-                    ]}
-                />
+                <div className="w-full max-w-72">
+                    <SegmentedTabs
+                        label="Status com quatro opções (exemplo)"
+                        layout="stacked"
+                        value={wide}
+                        onChange={setWide}
+                        options={[
+                            { value: 'open', label: 'Abertas', count: 12 },
+                            { value: 'in_progress', label: 'Andamento', count: 3 },
+                            { value: 'resolved', label: 'Resolvidas', count: 140 },
+                            { value: 'all', label: 'Todas', count: 158 },
+                        ]}
+                    />
+                </div>
             </Example>
-            <Example title="SegmentedTabs sem contador: alternância de visualização (Lista | Calendário das Reservas)">
+            <Example title="SegmentedTabs sem contador: alternância de visualização (Lista | Calendário das Reservas) e tipo de mensagem da ocorrência (Responder desabilitado quando encerrada)">
                 <div className="w-full sm:w-72">
                     <SegmentedTabs
                         label="Visualização (exemplo)"
@@ -411,6 +417,36 @@ export function NavigationCatalog() {
                         ]}
                     />
                 </div>
+                <div className="w-full sm:w-72">
+                    <SegmentedTabs
+                        label="Tipo de mensagem (exemplo)"
+                        value={mode}
+                        onChange={setMode}
+                        options={[
+                            { value: 'reply', label: 'Responder', disabled: true, title: 'Ocorrência encerrada: não aceita novas respostas' },
+                            { value: 'note', label: 'Nota interna' },
+                        ]}
+                    />
+                </div>
+            </Example>
+            <Example title="FilterChip: recorte que liga e desliga (aria-pressed) e filtros aplicados, removíveis no X, com Limpar filtros">
+                <FilterChip pressed={unanswered} onClick={() => setUnanswered((v) => !v)} icon={<MessageSquare />}>
+                    Sem resposta (2)
+                </FilterChip>
+                {chips.map((chip) => (
+                    <FilterChip key={chip} onRemove={() => setChips((list) => list.filter((c) => c !== chip))} removeLabel={`Remover filtro ${chip}`}>
+                        {chip}
+                    </FilterChip>
+                ))}
+                {chips.length > 0 ? (
+                    <Button variant="ghost" size="sm" onClick={() => setChips([])}>
+                        Limpar filtros
+                    </Button>
+                ) : (
+                    <Button variant="ghost" size="sm" onClick={() => setChips(['Categoria: Limpeza', 'Prioridade: Alta', 'Status: Encerrada'])}>
+                        Restaurar exemplo
+                    </Button>
+                )}
             </Example>
             <Example title="InfoDisclosure">
                 <InfoDisclosure info="O morador ainda não respondeu à mensagem de boas-vindas do bot.">

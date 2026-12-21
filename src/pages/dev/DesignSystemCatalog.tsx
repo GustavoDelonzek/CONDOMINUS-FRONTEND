@@ -55,7 +55,7 @@ const TOC = [
             ['card', 'Card'],
             ['stat-card', 'StatCard'],
             ['skeleton', 'Skeleton e Spinner'],
-            ['segmented-tabs', 'Abas e avatar'],
+            ['segmented-tabs', 'Abas, filtros e avatar'],
         ],
     },
     {

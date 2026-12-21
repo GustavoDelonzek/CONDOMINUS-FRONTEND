@@ -16,7 +16,8 @@ import { isWhatsAppDropped, useWhatsAppConnection } from '../contexts/WhatsAppCo
 import { useDashboardSummary } from '../contexts/DashboardSummaryContext';
 import { UNANSWERED_INBOX_QUERY } from '../lib/inboxLinks';
 import { formatAge, formatDateTime, formatDuration, toLocalDateString } from '../lib/format';
-import { OCCURRENCE_PRIORITY } from '../lib/status';
+import { occurrenceTitle } from '../lib/occurrenceTitle';
+import { OccurrencePriorityBadge } from '../components/tickets/OccurrenceBadges';
 import { kpiDelta } from '@/lib/kpiDelta';
 import { useNow } from '../hooks/useDebouncedValue';
 import type { DashboardSummary, DashboardWhatsApp, PendingOccurrence, PendingReservation } from '../services/dashboardService';
@@ -110,13 +111,9 @@ function OccurrenceItem({ item, now }: { item: PendingOccurrence; now: number })
             <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-caption font-semibold text-muted-foreground">{item.protocol}</span>
                 <span className="text-body-sm font-medium text-foreground truncate">
-                    {item.title ?? CATEGORY_LABELS[item.category] ?? item.category}
+                    {occurrenceTitle(item.title, CATEGORY_LABELS[item.category] ?? item.category)}
                 </span>
-                {item.priority === 'high' && (
-                    <Badge tone={OCCURRENCE_PRIORITY.high.tone} variant="outline">
-                        Prioridade alta
-                    </Badge>
-                )}
+                {item.priority === 'high' && <OccurrencePriorityBadge priority="high" withLabel />}
             </div>
             <p className="text-caption text-muted-foreground mt-1">Aberta {formatAge(item.created_at, now)}</p>
         </PendingRow>
