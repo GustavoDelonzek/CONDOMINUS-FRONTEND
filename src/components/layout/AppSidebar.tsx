@@ -206,21 +206,21 @@ export function AppSidebar({
                     )}
                 </div>
 
-                {renderSearch?.(collapsed)}
+                {renderSearch && <div className="mb-2">{renderSearch(collapsed)}</div>}
 
                 {/* A margem negativa com o mesmo padding deixa o anel de foco aparecer inteiro dentro da rolagem. */}
-                <nav aria-label="Menu principal" className="-m-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-1">
+                <nav aria-label="Menu principal" className="-m-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-1">
                     {sections.map((section, index) => (
-                        <div key={section.label ?? index} className="flex flex-col gap-1">
+                        <div key={section.label ?? index} className="flex flex-col gap-0.5">
                             {section.label &&
                                 (collapsed ? (
-                                    <hr aria-hidden="true" className="mx-auto my-1 w-6 border-sidebar-border" />
+                                    <hr aria-hidden="true" className="mx-auto mb-1 w-6 border-sidebar-border" />
                                 ) : (
-                                    <p aria-hidden="true" className="px-3 pt-2 text-overline text-muted-foreground">
+                                    <p aria-hidden="true" className="px-3 pb-1 text-overline text-muted-foreground">
                                         {section.label}
                                     </p>
                                 ))}
-                            <ul aria-label={section.label} className="flex flex-col gap-1">
+                            <ul aria-label={section.label} className="flex flex-col gap-0.5">
                                 {section.items.map((item) => (
                                     <li key={item.id}>
                                         <SidebarLink
@@ -236,7 +236,7 @@ export function AppSidebar({
                     ))}
                 </nav>
 
-                <div className="flex flex-col gap-1 border-t border-sidebar-border pt-3">
+                <div className="flex flex-col gap-2 border-t border-sidebar-border pt-3">
                     {renderFooter?.(collapsed)}
                     <UserMenu variant="sidebar" collapsed={collapsed} />
                 </div>
