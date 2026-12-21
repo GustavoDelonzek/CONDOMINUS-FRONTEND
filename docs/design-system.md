@@ -761,6 +761,14 @@ PageContainer
 Sempre `ConfirmDialog` com o nome do item ("Desativar Ana Ribeiro?") e botão `danger` com verbo
 explícito ("Desativar"). Nunca use "OK" ou "Sim".
 
+**Decidir uma reserva** (aprovar com `ConfirmDialog`; recusar com motivo obrigatório; cancelar ou
+remover bloqueio com motivo opcional; concluir) é uma lógica só, `useReservationActions`
+(`src/components/reservations/useReservationActions.tsx`, #61), usada na tela de Reservas e na fila
+do Início. Ela devolve as ações (`approve`, `deny`, `cancel`, `complete`), a reserva em andamento
+(`actioningId`) e os diálogos, que a página renderiza uma vez. Depois de mudar o status: toast com o
+protocolo, o resumo do painel pedido de novo (fila e contador do menu; a API derruba o cache do resumo
+na mudança, CONDOMINUS) e o `onDone` da página. Nenhuma tela monta esses diálogos à mão.
+
 ### 9.5 Filtros e busca
 
 Toolbar única: `SearchInput` (debounce de 300 ms) + filtros + abas de status. Contadores nas
@@ -919,7 +927,7 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
 |---|---|---|---|
 | `first-use` (padrão) | Ainda não existe nada (ou nada nesta aba). Ensina o que aparece ali | Marca, selo "+" (sem `action`, sem selo: o "+" promete uma ação) | A de criar ("Adicionar bloco", "Escrever comunicado", "Registrar reserva"), `primary`. Se falta um pré-requisito, leva a ele ("Cadastre um bloco primeiro" → "Adicionar bloco") |
 | `no-results` | A busca ou o filtro não achou nada, mas existem itens | Neutro, selo lupa | "Limpar filtros" (`secondary`, `onClearFilters`), que limpa busca e filtros; "Limpar busca" quando só há busca |
-| `all-clear` | Nada pendente: nenhuma ocorrência aberta, nenhuma reserva para decidir, "Tudo em dia" no Início | Success, selo de visto | Nenhuma: o tom é positivo, não há o que fazer |
+| `all-clear` | Nada pendente: nenhuma ocorrência aberta, nenhuma reserva para decidir, "Tudo resolvido" no Início (#61) | Success, selo de visto | Nenhuma: o tom é positivo, não há o que fazer |
 
 - **Tamanho:** `md` (padrão) na área de uma lista; `sm` na coluna do mestre-detalhe (Ocorrências,
   Reservas), em painel e em trecho de detalhe (destinatários de um comunicado).
@@ -940,6 +948,41 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
   WhatsApp (histórico); Relatório (período sem ocorrência: `no-results`); admin, Condomínios
   (sem cadastro e busca); seleção de condomínio sem vínculo.
 
+### 9.11 Início (Dashboard)
+
+`src/pages/SyndicDashboard.tsx` (#61; protótipo "Dashboard"; referências: Linear, Stripe). Responde
+"o que precisa de mim agora?" (§2.1) e mostra os números logo acima:
+
+- **Cabeçalho:** saudação pela hora ("Bom dia", "Boa tarde", "Boa noite" + primeiro nome) e, na
+  descrição, o condomínio e quantos itens precisam da pessoa ("3 itens precisam de você"). Nas ações,
+  o período dos KPIs (`DateRangePicker` `chip`, até hoje, no máximo 366 dias) e "Atualizar". Os
+  últimos 30 dias são o resumo do painel (o mesmo do contador do menu); outro período pede o resumo
+  com `from`/`to` (dias do condomínio, inclusivos). A fila não depende do período: é o agora.
+- **KPIs primeiro** (`StatCard`, uma coluna no celular, duas a partir de `sm`, quatro em `xl`):
+  Ocorrências abertas ("2 sem resposta · 1 em andamento"), Mediana até a 1ª resposta (variação e
+  sparkline), Reservas pendentes ("a mais antiga espera há 18 h") e Conversas do bot (variação e
+  sparkline). Abertas e pendentes não têm variação (§8.4).
+- **"Precisa da sua atenção"** (2/3 da largura a partir de `xl`; abaixo, a largura toda, com
+  "Atividade recente" embaixo): uma fila só, ocorrências sem resposta (mais antigas primeiro) e
+  reservas pendentes (evento mais próximo primeiro). Cada linha: ícone num quadrado `soft` do tom,
+  protocolo e título (link para o item), "morador · unidade · há quanto tempo" em `caption`, a marca
+  de urgência e a **ação na própria linha**:
+  - ocorrência: prioridade alta e `ResponseDeadlineBadge`; "Responder" (`Button secondary sm`, link)
+    abre a conversa;
+  - reserva: "Hoje", "Amanhã" (`warning`), "Em 5 dias" (`neutral`) ou "Data já passou" (`warning`);
+    "Recusar" (`secondary`) e "Aprovar" (`success`) abrem os diálogos de `useReservationActions` (§9.4).
+    A reserva decidida sai da fila na hora e o resumo novo atualiza a fila e o contador do menu.
+  O nome acessível das ações leva o protocolo ("Aprovar RS-8"). Abaixo de `lg` a linha quebra:
+  marcas e ações numa segunda linha, alinhada ao texto. Mais itens que os mostrados: "Ver as 7
+  ocorrências sem resposta" (`ghost sm`). Fila vazia: `EmptyState` `all-clear` "Tudo resolvido".
+  WhatsApp não configurado ou conectando: `Alert` no topo da fila; caído, só no rodapé do menu (§9.6).
+- **"Atividade recente"** (1/3): `GET /v1/dashboard/activity` (CONDOMINUS), as 8 últimas coisas que
+  aconteceram: ocorrência aberta (com o canal), respondida, com status alterado; reserva pedida,
+  aprovada, recusada, cancelada, concluída; comunicado "entregue a x de y moradores". A frase é
+  montada no painel ("Você aprovou RS-10", "Ana Ribeiro abriu OC-12: …") com o protocolo como link;
+  ponto do tom do evento (`accentToneClasses`, decorativo) e "há 2 h" em `<time>`. Recarrega junto
+  com o resumo (a cada minuto). Estados: `SkeletonList`, `ErrorState`, `EmptyState` `sm`.
+
 ---
 
 ## 10. Decisões
@@ -957,6 +1000,7 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
 | D9 | Status e prioridade no mesmo padrão de `Badge` (`soft`, `sm`), status com ponto e prioridade com ícone de barras (#63, §3.4) | Dois formatos lado a lado (`soft` com ponto e `outline`) pareciam dois componentes. Um formato só, com a marca da esquerda diferente, mantém a leitura de "são duas coisas" sem trocar de estilo, e o ícone de barras é a convenção de intensidade (Linear, Jira) |
 | D10 | Menu lateral em seções, recolhível, com o WhatsApp no rodapé (#60, §9.1) | Dez itens sem hierarquia misturavam o dia a dia com cadastro; seções (Operação, Condomínio, Análise) põem o que é usado toda hora em cima. O banner vermelho fixo tirava uma faixa de todas as telas e competia com o conteúdo; o rodapé do menu continua visível em toda tela sem empurrar a página. O modo recolhido (referência: Linear) dá largura às listas em notebook; fica salvo porque é preferência da pessoa, e a tecla `[` é a mesma do Linear |
 | D11 | `Select` nativo só para lista curta e fixa; lista longa ou com busca no `Combobox`; datas e horários nos seletores próprios, nunca `type="date"`/`type="time"` (#59, §8.3) | O `<select>` nativo continua o melhor no celular e com `register`, mas não busca: escolher a unidade entre dezenas rolando era lento e não achava pelo nome do morador. Os campos nativos de data e hora mudavam de aparência e de formato por navegador e não tinham atalhos de período. Os seletores mantêm o formato que a API já recebia |
+| D12 | Início com KPIs no topo e fila única com ação na linha; atividade a partir dos registros que já existem (#61, §9.11) | A pesquisa de referências mostrou o padrão "números em cima, pendências com ação embaixo" (Linear, Stripe): a pessoa decide uma reserva sem trocar de tela. As duas listas separadas exigiam abrir outra tela para cada ação. O feed não ganhou tabela própria: eventos de ocorrência, datas da reserva e comunicados já contam a história, e um log novo dobraria a escrita |
 
 ---
 
@@ -1128,6 +1172,13 @@ Fontes consultadas em 2026-12-20.
   `md:text-sm`. Aqui viram `text-body md:text-body-sm` (§8.3).
 
 ## 13. Histórico
+
+- **2026-12-21 (#61):** Início com saudação e contexto, período dos KPIs no `DateRangePicker`, KPIs
+  primeiro com linha de contexto, fila "Precisa da sua atenção" com Responder / Recusar / Aprovar na
+  linha e "Atividade recente" (§9.11, D12). `useReservationActions` reúne a decisão de reserva da tela
+  de Reservas e do Início (§9.4); `lib/reservationPeriod.ts` com o texto do período. Na API
+  (CONDOMINUS): morador e unidade nos pendentes, `oldest_pending_at`, `from`/`to` no resumo, cache do
+  resumo derrubado ao decidir uma reserva ou responder uma ocorrência e `GET /v1/dashboard/activity`.
 
 - **2026-12-21 (#59):** `Popover`, `Calendar`, `DateRangePicker` (atalhos, dois meses, De/Até
   digitáveis, Cancelar/Aplicar), `DatePicker`, `TimePicker` (30 em 30 min, digitável, com duração) e

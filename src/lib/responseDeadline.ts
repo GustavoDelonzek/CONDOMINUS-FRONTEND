@@ -44,12 +44,15 @@ function compactDuration(ms: number) {
  * `first_response_at` quando a resposta chega ao morador (CONDOMINUS#95): resposta que falhou
  * no WhatsApp continua "Sem resposta"; sem canal (sem telefone) ou sem aviso, conta na hora.
  */
-export function isAwaitingFirstResponse(occ: BackendOccurrence) {
+/** O que o prazo lê de uma ocorrência: a da listagem e o item pendente do Início (FRONT #61) servem. */
+export type ResponseDeadlineSource = Pick<BackendOccurrence, 'created_at' | 'first_response_at' | 'status'>;
+
+export function isAwaitingFirstResponse(occ: ResponseDeadlineSource) {
     return !occ.first_response_at && (occ.status === 'open' || occ.status === 'in_progress');
 }
 
 /** O prazo da primeira resposta, ou `null` quando a ocorrência já foi respondida ou terminou. */
-export function responseDeadline(occ: BackendOccurrence, now: number): ResponseDeadline | null {
+export function responseDeadline(occ: ResponseDeadlineSource, now: number): ResponseDeadline | null {
     if (!isAwaitingFirstResponse(occ)) return null;
     const dueAt = new Date(new Date(occ.created_at).getTime() + FIRST_RESPONSE_LIMIT_HOURS * HOUR);
     const left = dueAt.getTime() - now;

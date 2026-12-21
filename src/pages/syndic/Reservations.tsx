@@ -3,7 +3,7 @@ import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
 import { Clock, Calendar as CalendarIcon, Filter, Phone, X, Check, Users, Tag, ShieldCheck, Plus, ChevronLeft, MapPin } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCondo } from '../../contexts/CondoContext';
-import { describeApiError, isRetryable } from '../../lib/apiErrors';
+import { describeApiError } from '../../lib/apiErrors';
 import { toast } from '../../lib/toast';
 import { isSplitView } from '../../lib/layout';
 import { useMasterDetailFocus } from '../../hooks/useMasterDetailFocus';
@@ -14,6 +14,7 @@ import * as blockService from '../../services/blockService';
 import * as unitService from '../../services/unitService';
 import type { BackendCommonArea, BookingRules } from '../../services/commonAreaService';
 import { formatDate, formatDateTime, toLocalDateString } from '../../lib/format';
+import { formatReservationPeriod, formatTimeRange, shiftDay, spansDays } from '../../lib/reservationPeriod';
 import { RESERVATION_AVAILABILITY_TONE, RESERVATION_STATUS } from '../../lib/status';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { lazyModal } from '../../lib/lazyModal';
@@ -30,15 +31,13 @@ import { SearchInput } from '@/components/ui/SearchInput';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { isInsidePopover } from '@/components/ui/popoverTarget';
 import { Select } from '@/components/ui/Select';
-import { Textarea } from '@/components/ui/Textarea';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
 import { Card } from '@/components/ui/Card';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { StatCard } from '@/components/ui/StatCard';
 import { ReservationWeekCalendar } from '../../components/reservations/ReservationWeekCalendar';
+import { isBlockReservation, useReservationActions } from '../../components/reservations/useReservationActions';
 import type { ReservationFormInitial } from '../../components/reservations/ReservationFormDrawer';
 import { startOfWeek } from '../../lib/reservationCalendar';
 
@@ -202,62 +201,9 @@ function StatusBadge({ status }: { status: ReservationStatus }) {
     );
 }
 
-function formatTimeRange(startIso: string, endIso: string) {
-    const start = new Date(startIso);
-    const end = new Date(endIso);
-    const fmt = (d: Date) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    return `${fmt(start)} - ${fmt(end)}`;
-}
-
 const PER_PAGE = 20;
 
-/** YYYY-MM-DD moved by `delta` days. */
-function shiftDay(day: string, delta: number) {
-    const [y, m, d] = day.split('-').map(Number);
-    return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
-}
-
 const STATUS_OPTIONS: ReservationStatus[] = ['pending', 'confirmed', 'denied', 'canceled', 'completed', 'expired', 'blocked'];
-
-type ActionStatus = 'confirmed' | 'denied' | 'canceled' | 'completed';
-
-/** Toast title after a status change. */
-function actionDoneLabel(reservation: BackendReservation, status: ActionStatus) {
-    if (status === 'confirmed') return 'Reserva aprovada';
-    if (status === 'denied') return 'Reserva recusada';
-    if (status === 'completed') return 'Reserva concluída';
-    return isBlockReservation(reservation) ? 'Bloqueio removido' : 'Reserva cancelada';
-}
-
-/** Deny (reason required), cancel or lift a block (reason optional): asked in a dialog. */
-interface ReasonPrompt {
-    reservation: BackendReservation;
-    status: 'denied' | 'canceled';
-}
-
-// A block keeps its identity after being lifted (blocked -> canceled): blocks
-// are the only reservations with neither resident nor unit.
-function isBlockReservation(res: BackendReservation) {
-    return res.status === 'blocked' || (!res.user_id && !res.unit_id);
-}
-
-/** Whether the period ends on a later day than it starts (a block may). */
-function spansDays(startIso: string, endIso: string) {
-    const startDay = toLocalDateString(startIso);
-    const endDay = toLocalDateString(endIso);
-    const end = new Date(endIso);
-    // Ending at midnight still ends on the day before.
-    const endsAtMidnight = end.getHours() === 0 && end.getMinutes() === 0;
-    return !(startDay === endDay || (endsAtMidnight && shiftDay(startDay, 1) === endDay));
-}
-
-/** "10/05/2026 (08:00 - 12:00)", or both ends when it spans days (a block may). */
-function formatPeriod(startIso: string, endIso: string) {
-    if (!spansDays(startIso, endIso)) {
-        return `${formatDate(startIso)} (${formatTimeRange(startIso, endIso)})`;
-    }
-    return `${formatDateTime(startIso)} até ${formatDateTime(endIso)}`;
-}
 
 export function Reservations() {
     const { activeCondoId } = useCondo();
@@ -321,19 +267,30 @@ export function Reservations() {
 
     // Kept apart from the page: stays open when a filter or an action takes it out of the list.
     const [selectedRes, setSelectedRes] = useState<BackendReservation | null>(null);
-    const detailFocus = useMasterDetailFocus();
+    const { headingRef: detailHeadingRef, toDetail: focusDetail, toItem: focusListItem } = useMasterDetailFocus();
     const [dayList, setDayList] = useState<{ key: string; items: BackendReservation[]; failed: boolean } | null>(null);
-    const [actionError, setActionError] = useState<string | null>(null);
-    const [actioningId, setActioningId] = useState<string | null>(null);
-    const [reasonPrompt, setReasonPrompt] = useState<ReasonPrompt | null>(null);
-    // Mantém o diálogo do motivo montado na saída, com o texto da reserva que estava aberta (§7.4).
-    const promptPresence = useOverlayPresence(reasonPrompt, reasonPrompt !== null);
-    const [reasonText, setReasonText] = useState('');
+    // Aprovar, recusar, cancelar e concluir, com os diálogos (o mesmo do Início, FRONT #61).
+    const {
+        actioningId,
+        approve: approveReservation,
+        deny: denyReservation,
+        cancel: cancelReservation,
+        complete: completeReservation,
+        close: closeReservationDialogs,
+        dialogs: reservationDialogs,
+    } = useReservationActions({
+        condominiumId: activeCondoId,
+        onDone: (updated) => {
+            // Only if it is still the one open: another may have been picked meanwhile.
+            setSelectedRes((current) => (current?.id === updated.id ? updated : current));
+            setRefreshToken((t) => t + 1);
+        },
+    });
+
     const [creating, setCreating] = useState(false);
     const creatingPresence = useOverlayPresence(true, creating);
     // Area, day and period picked on the calendar for "Nova reserva".
     const [bookingInitial, setBookingInitial] = useState<ReservationFormInitial | undefined>(undefined);
-    const [approving, setApproving] = useState<BackendReservation | null>(null);
 
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
@@ -352,7 +309,7 @@ export function Reservations() {
         setListedCondoId(activeCondoId);
         setList(null);
         setSelectedRes(null);
-        setReasonPrompt(null);
+        closeReservationDialogs();
         setCreating(false);
         setFilterCommonArea('');
         setCommonAreas(null);
@@ -549,51 +506,11 @@ export function Reservations() {
         setPage(1);
     }
 
-    /**
-     * Changes the status. Feedback in a toast (§9.6); with `inDialog`, an error stays in the reason
-     * dialog, which remains open with the typed reason.
-     */
-    async function handleAction(
-        reservation: BackendReservation,
-        status: ActionStatus,
-        reason?: string,
-        inDialog = false,
-    ): Promise<boolean> {
-        if (!activeCondoId) return false;
-        setActioningId(reservation.id);
-        setActionError(null);
-        try {
-            const updated = await reservationService.updateReservationStatus(activeCondoId, reservation.id, status, reason);
-            toast.success(actionDoneLabel(reservation, status), { description: reservation.protocol });
-            // Only if it is still the one open: another may have been picked meanwhile.
-            setSelectedRes((current) => (current?.id === updated.id ? updated : current));
-            setRefreshToken((t) => t + 1);
-            return true;
-        } catch (err) {
-            const message = describeApiError(err, 'Não foi possível atualizar a reserva.');
-            if (inDialog) setActionError(message);
-            else
-                toast.error(message, {
-                    onRetry: isRetryable(err) ? () => void handleAction(reservation, status, reason) : undefined,
-                });
-            return false;
-        } finally {
-            setActioningId(null);
-        }
-    }
-
-    async function confirmApproval() {
-        if (!approving) return;
-        await handleAction(approving, 'confirmed');
-        setApproving(null);
-    }
-
     // Made by the syndic, it is already confirmed: shown under "Todos", open in the details. Made from
     // the calendar, it stays on the calendar, which loads again and shows it in its period.
     function handleCreated(reservation: BackendReservation) {
         toast.success('Reserva criada', { description: reservation.protocol });
         setCreating(false);
-        setActionError(null);
         if (view === 'calendar') {
             setRefreshToken((t) => t + 1);
             return;
@@ -620,12 +537,11 @@ export function Reservations() {
     }
 
     function openFromCalendar(reservation: BackendReservation) {
-        setActionError(null);
         setSelectedRes(reservation);
         changeView('list');
         setFromCalendar(true);
         // The calendar leaves the page: the focus goes to the detail at every width.
-        detailFocus.toDetail(true);
+        focusDetail(true);
     }
 
     function backToCalendar() {
@@ -639,25 +555,6 @@ export function Reservations() {
         setCreating(true);
     }
 
-    function openReasonPrompt(reservation: BackendReservation, status: ReasonPrompt['status']) {
-        setReasonText('');
-        setActionError(null);
-        setReasonPrompt({ reservation, status });
-    }
-
-    async function submitReasonPrompt() {
-        if (!reasonPrompt) return;
-        if (reasonPrompt.status === 'denied' && !reasonText.trim()) return;
-        const done = await handleAction(reasonPrompt.reservation, reasonPrompt.status, reasonText, true);
-        if (done) setReasonPrompt(null);
-    }
-
-    const shownPrompt = promptPresence.value;
-    const reasonRequired = shownPrompt?.status === 'denied';
-    const promptIsBlock = shownPrompt?.reservation.status === 'blocked';
-    const promptTitle = reasonRequired ? 'Recusar reserva' : promptIsBlock ? 'Remover bloqueio' : 'Cancelar reserva';
-    const promptConfirmLabel = reasonRequired ? 'Recusar' : promptIsBlock ? 'Remover bloqueio' : 'Cancelar reserva';
-    const isActioningPrompt = !!reasonPrompt && actioningId === reasonPrompt.reservation.id;
     const isApproval =
         !!selectedRes &&
         !isBlockReservation(selectedRes) &&
@@ -912,7 +809,7 @@ export function Reservations() {
                                             onClick={() => {
                                                 setSelectedRes(res);
                                                 setFromCalendar(false);
-                                                detailFocus.toDetail();
+                                                focusDetail();
                                             }}
                                             aria-current={selectedId === res.id ? 'true' : undefined}
                                             className={`block w-full text-left p-4 md:p-6 cursor-pointer transition-colors border-b border-border relative focus-visible:-outline-offset-2
@@ -933,8 +830,8 @@ export function Reservations() {
                                             </span>
                                             <span className="text-caption text-muted-foreground mb-4 line-clamp-2">
                                                 {isBlockReservation(res)
-                                                    ? `Área bloqueada: ${formatPeriod(res.start_time, res.end_time)}.`
-                                                    : `Reserva solicitada por ${res.user?.full_name ?? 'morador'} para ${formatPeriod(res.start_time, res.end_time)}.`}
+                                                    ? `Área bloqueada: ${formatReservationPeriod(res.start_time, res.end_time)}.`
+                                                    : `Reserva solicitada por ${res.user?.full_name ?? 'morador'} para ${formatReservationPeriod(res.start_time, res.end_time)}.`}
                                             </span>
                                             <span className="flex items-center justify-between">
                                                 <Badge tone="neutral">
@@ -977,7 +874,7 @@ export function Reservations() {
                                 variant="ghost"
                                 className="lg:hidden absolute top-3 left-4 z-sticky"
                                 onClick={() => {
-                                    detailFocus.toItem(selectedId);
+                                    focusListItem(selectedId);
                                     setSelectedRes(null);
                                 }}
                                 leftIcon={<ChevronLeft aria-hidden="true" />}
@@ -996,7 +893,7 @@ export function Reservations() {
                                     <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row md:items-start justify-between mb-10 gap-6">
                                         <div className="min-w-0">
                                             <span className="block font-semibold text-foreground text-body-sm mb-2">{selectedRes.protocol}</span>
-                                            <h2 ref={detailFocus.headingRef} tabIndex={-1} className="text-h2 text-foreground mb-4">
+                                            <h2 ref={detailHeadingRef} tabIndex={-1} className="text-h2 text-foreground mb-4">
                                                 {selectedRes.common_area?.name ?? 'Área removida'}
                                             </h2>
                                             <StatusBadge status={selectedRes.status} />
@@ -1008,7 +905,7 @@ export function Reservations() {
                                                     <Button
                                                         variant="secondary"
                                                         size="lg"
-                                                        onClick={() => openReasonPrompt(selectedRes, 'denied')}
+                                                        onClick={() => denyReservation(selectedRes)}
                                                         disabled={actioningId === selectedRes.id}
                                                         leftIcon={<X aria-hidden="true" />}
                                                     >
@@ -1017,7 +914,7 @@ export function Reservations() {
                                                     <Button
                                                         variant="success"
                                                         size="lg"
-                                                        onClick={() => setApproving(selectedRes)}
+                                                        onClick={() => approveReservation(selectedRes)}
                                                         disabled={actioningId === selectedRes.id}
                                                         leftIcon={<Check aria-hidden="true" />}
                                                     >
@@ -1030,7 +927,7 @@ export function Reservations() {
                                                     <Button
                                                         variant="secondary"
                                                         size="lg"
-                                                        onClick={() => openReasonPrompt(selectedRes, 'canceled')}
+                                                        onClick={() => cancelReservation(selectedRes)}
                                                         disabled={actioningId === selectedRes.id}
                                                         leftIcon={<X aria-hidden="true" />}
                                                     >
@@ -1039,7 +936,7 @@ export function Reservations() {
                                                     <Button
                                                         variant="success"
                                                         size="lg"
-                                                        onClick={() => handleAction(selectedRes, 'completed')}
+                                                        onClick={() => completeReservation(selectedRes)}
                                                         disabled={actioningId === selectedRes.id}
                                                         leftIcon={<Check aria-hidden="true" />}
                                                     >
@@ -1051,7 +948,7 @@ export function Reservations() {
                                                 <Button
                                                     variant="secondary"
                                                     size="lg"
-                                                    onClick={() => openReasonPrompt(selectedRes, 'canceled')}
+                                                    onClick={() => cancelReservation(selectedRes)}
                                                     disabled={actioningId === selectedRes.id}
                                                     leftIcon={<X aria-hidden="true" />}
                                                 >
@@ -1191,7 +1088,7 @@ export function Reservations() {
                                                 {dayReservations.map((res) => (
                                                     <div
                                                         key={res.id}
-                                                        title={`${res.unit ? `${unitLabel(res.unit, unitBlocks)} · ` : ''}${formatPeriod(res.start_time, res.end_time)} · ${RESERVATION_STATUS[res.status].label}`}
+                                                        title={`${res.unit ? `${unitLabel(res.unit, unitBlocks)} · ` : ''}${formatReservationPeriod(res.start_time, res.end_time)} · ${RESERVATION_STATUS[res.status].label}`}
                                                         style={timelineBlockStyle(res, day, timelineRange)}
                                                         className={`absolute top-0.5 bottom-0.5 rounded-md border flex items-center justify-center px-1 transition-all
                                                             ${res.id === selectedRes.id ? `${SELECTED_BAR_COLORS} z-sticky` : availabilityBarClasses(res.status)}
@@ -1251,7 +1148,7 @@ export function Reservations() {
                                                         <div>
                                                             <h4 className="text-h3 text-foreground mb-1">
                                                                 {spansDays(other.start_time, other.end_time)
-                                                                    ? formatPeriod(other.start_time, other.end_time)
+                                                                    ? formatReservationPeriod(other.start_time, other.end_time)
                                                                     : formatTimeRange(other.start_time, other.end_time)}
                                                             </h4>
                                                             <p className="text-body-sm text-muted-foreground font-medium">
@@ -1333,79 +1230,7 @@ export function Reservations() {
                     </Suspense>
                 )}
 
-                {promptPresence.mounted && shownPrompt && (
-                    <Dialog
-                        open={promptPresence.open}
-                        onOpenChange={(open) => {
-                            if (!open && !isActioningPrompt) setReasonPrompt(null);
-                        }}
-                    >
-                        <DialogContent size="md">
-                            <form
-                                onSubmit={(e) => {
-                                    e.preventDefault();
-                                    void submitReasonPrompt();
-                                }}
-                                className="flex min-h-0 flex-auto flex-col"
-                            >
-                                <DialogHeader
-                                    title={promptTitle}
-                                    description={`${shownPrompt.reservation.protocol} · ${
-                                        shownPrompt.reservation.common_area?.name ?? 'Área removida'
-                                    }`}
-                                    closeDisabled={isActioningPrompt}
-                                />
-                                <DialogBody className="flex flex-col gap-4">
-                                    <FormField
-                                        label="Motivo"
-                                        required={reasonRequired}
-                                        optional={!reasonRequired}
-                                        hint={promptIsBlock ? undefined : 'O morador recebe o motivo pelo WhatsApp.'}
-                                    >
-                                        <Textarea
-                                            value={reasonText}
-                                            onChange={(e) => setReasonText(e.target.value)}
-                                            maxLength={1000}
-                                            data-autofocus
-                                            placeholder={
-                                                reasonRequired ? 'Ex.: O salão está em manutenção nessa data.' : 'Ex.: Pedido do morador.'
-                                            }
-                                            className="h-28 resize-none"
-                                        />
-                                    </FormField>
-                                    {actionError && <p className="text-caption text-danger">{actionError}</p>}
-                                </DialogBody>
-                                <DialogFooter>
-                                    <Button variant="secondary" onClick={() => setReasonPrompt(null)} disabled={isActioningPrompt}>
-                                        Voltar
-                                    </Button>
-                                    <Button
-                                        type="submit"
-                                        variant="danger"
-                                        disabled={reasonRequired && !reasonText.trim()}
-                                        loading={isActioningPrompt}
-                                    >
-                                        {isActioningPrompt ? 'Aguarde...' : promptConfirmLabel}
-                                    </Button>
-                                </DialogFooter>
-                            </form>
-                        </DialogContent>
-                    </Dialog>
-                )}
-
-                <ConfirmDialog
-                    open={approving !== null}
-                    title={`Aprovar a reserva ${approving?.protocol ?? ''}?`}
-                    message={
-                        approving
-                            ? `${approving.common_area?.name ?? 'Área removida'}, ${formatPeriod(approving.start_time, approving.end_time)}. O morador é avisado pelo WhatsApp.`
-                            : ''
-                    }
-                    confirmLabel="Aprovar"
-                    loading={approving !== null && actioningId === approving.id}
-                    onConfirm={confirmApproval}
-                    onCancel={() => setApproving(null)}
-                />
+                {reservationDialogs}
             </PageContainer>
         </>
     );
