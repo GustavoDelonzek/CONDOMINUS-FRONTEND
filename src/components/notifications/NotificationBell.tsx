@@ -9,6 +9,18 @@ import { useDashboardSummary } from '../../contexts/DashboardSummaryContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { NotificationCenter, type NotificationCenterProps } from './NotificationCenter';
 
+/**
+ * Ao abrir, o foco vai para a aba ativa do filtro, não para o primeiro botão ("Marcar todas como
+ * lidas"): um Enter a mais depois de abrir pelo teclado não pode marcar tudo como lido.
+ */
+function focusActiveTab(event: Event) {
+    const container = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    const tab = container?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!tab) return;
+    event.preventDefault();
+    tab.focus();
+}
+
 function bellLabel(unread: number) {
     if (unread === 0) return 'Notificações';
     return `Notificações, ${unread} ${unread === 1 ? 'não lida' : 'não lidas'}`;
@@ -74,6 +86,7 @@ export function NotificationBell() {
                         align="end"
                         sideOffset={8}
                         collisionPadding={16}
+                        onOpenAutoFocus={focusActiveTab}
                         className="flex h-160 w-100 flex-col overflow-hidden"
                     >
                         {center()}
@@ -82,7 +95,7 @@ export function NotificationBell() {
             ) : (
                 <Sheet open={open} onOpenChange={setOpen}>
                     <SheetTrigger asChild>{trigger}</SheetTrigger>
-                    <SheetContent side="right" aria-describedby={undefined}>
+                    <SheetContent side="right" aria-describedby={undefined} onOpenAutoFocus={focusActiveTab}>
                         {center(
                             (title) => <SheetTitle asChild>{title}</SheetTitle>,
                             <SheetClose asChild>

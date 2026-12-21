@@ -268,6 +268,7 @@ export function AppSidebar({
                                 {item.label}
                             </span>
                             {pending && ' '}
+                            {/* Sem `active`: o item ativo da barra não tem fundo próprio, o branco sumiria (§8, CountBadge). */}
                             {pending && <CountBadge count={pending.count} placement="corner" className="top-1 left-1/2 ml-1 ring-sidebar" />}
                             {isActive && <span aria-hidden="true" className="absolute bottom-0 w-8 h-1 bg-brand rounded-t-full" />}
                         </Link>

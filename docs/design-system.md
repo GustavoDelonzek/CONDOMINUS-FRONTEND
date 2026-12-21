@@ -358,7 +358,7 @@ catálogo (§8.6).
 | `Combobox` | `options` (`value`, `label`, `description`, `group`, `keywords`, `disabled`), `value`, `onChange`, `placeholder`, `searchPlaceholder`, `emptyText`, `loading`, `onSearchChange` (busca na API), `selectedOption`, `footer`. `cmdk` + `Popover`; busca sem acento nem maiúscula; grupos; setas, Enter e Esc | `Select` de unidade e a lista de busca de morador da reserva | #59 |
 | `CommandDialog`, `CommandInput`, `CommandList`, `CommandGroup`, `CommandItem`, `CommandItemIcon`, `CommandFooter` | `open`, `onOpenChange`, `title` (só leitor de tela), `description`, e as props do `cmdk` (`shouldFilter`, `value`, `onValueChange`, `loop`); `CommandInput` `trailing`; `CommandItem` `value`, `icon`, `title`, `description`, `meta`, `onSelect`. Paleta de comandos: Radix Dialog + `cmdk`, tela cheia no celular, no alto da tela a partir de `sm` (§8.7) | — | #62 |
 | `Kbd` | `children` (tecla ou atalho: "⌘K", "↑↓", "Esc"); `caption` 500, borda `--border`, `rounded-sm` | `<kbd>` à mão | #62 |
-| `CountBadge` | `count`, `tone: neutral \| brand`, `active`, `placement: inline \| corner`; acima de 99, "99+"; `aria-hidden` (o nome do controle diz o que conta). `neutral`: fila de trabalho do menu, cinza (`border` + `neutral-soft-foreground`, 8,6:1), branco sobre o item ativo (`card` + `primary-soft-foreground`, 7,8:1). `brand`: não lidas do sino (marca sólida, 5,6:1). No canto, o anel tem a cor da superfície de baixo (`ring-card` por padrão; `ring-sidebar` no menu, `ring-sidebar-active-bg` no item ativo). Nunca tom de perigo (§9.13) | contador vermelho do menu (`bg-destructive`) | #58 |
+| `CountBadge` | `count`, `tone: neutral \| brand`, `active`, `placement: inline \| corner`; acima de 99, "99+"; `aria-hidden` (o nome do controle diz o que conta). `neutral`: fila de trabalho do menu, cinza (`border` + `neutral-soft-foreground`, 8,6:1), branco sobre o item ativo (`card` + `primary-soft-foreground`, 7,8:1); na barra inferior do celular fica cinza também no item ativo, que ali não tem fundo próprio (é marcado pela cor do ícone e pelo indicador), e o branco sumiria sobre `sidebar`. `brand`: não lidas do sino (marca sólida, 5,6:1). No canto, o anel tem a cor da superfície de baixo (`ring-card` por padrão; `ring-sidebar` no menu, `ring-sidebar-active-bg` no item ativo). Nunca tom de perigo (§9.13) | contador vermelho do menu (`bg-destructive`) | #58 |
 | `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; `ErrorState` é um `Alert` `danger` com "Tentar de novo" | — | #40, #43, #49 |
 
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
@@ -1076,14 +1076,16 @@ receberam."). Vão para cada síndico e administradora ativos do condomínio, me
 um com o próprio estado de lida, e só aparecem no condomínio ativo. API: `GET /notifications`
 (paginado, `?unread=1`, com o total de não lidas), `GET /notifications/unread-count`,
 `PATCH /notifications/{id}/read` e `POST /notifications/read-all`. O resumo do painel traz
-`notifications.unread`, então o sino não faz polling próprio.
+`notifications.unread`, então o sino não faz polling próprio. A lista vem da mais nova para a mais antiga; o id
+é UUID v7 (ordenado no tempo), que desempata as do mesmo segundo na ordem em que aconteceram.
 
 **Sino** (`NotificationBell`, `src/components/notifications`, no header do síndico):
 
 - `IconButton` `secondary` com o `CountBadge` `brand` no canto; nome "Notificações, 3 não lidas".
 - A partir de `md`, `Popover` de 400 × 640 px (a altura encolhe com a tela) alinhado à direita do sino;
-  abaixo de `md`, `Sheet` da largura e da altura da tela, com "Fechar". Os dois fecham com Esc e
-  devolvem o foco ao sino.
+  abaixo de `md`, `Sheet` da largura e da altura da tela, com "Fechar". Ao abrir, o foco vai para a
+  aba ativa do filtro (não para "Marcar todas como lidas": um Enter a mais depois de abrir não pode
+  marcar tudo como lido). Os dois fecham com Esc e devolvem o foco ao sino.
 - **Central** (`NotificationCenter`): título "Notificações" e "Marcar todas como lidas" (`Button`
   `ghost` `sm`, desabilitado sem não lidas; quem o aciona pelo teclado recebe o foco na aba ativa,
   para não ficar num controle desabilitado); filtro "Todas | Não lidas (n)" (`SegmentedTabs`: é filtro
