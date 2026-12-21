@@ -25,7 +25,8 @@ export function UnitsAndBlocks() {
     const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
 
     function changeTab(next: string) {
-        setSearchParams(next === 'blocks' ? { tab: 'blocks' } : { tab: 'units' });
+        // Trocar de aba não empilha histórico: o Voltar do navegador sai da página, não volta de aba.
+        setSearchParams(next === 'blocks' ? { tab: 'blocks' } : { tab: 'units' }, { replace: true });
     }
 
     return (
