@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
 import { Pencil, Plus, QrCode, Upload, UserCheck, UserX, Users } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
@@ -97,8 +98,16 @@ async function loadAllUnits(condominiumId: string): Promise<UnitOption[]> {
 export function Residents() {
     const { activeCondoId, activeMembership } = useCondo();
 
-    const [activeTab, setActiveTab] = useState<Tab>('active');
-    const [searchText, setSearchText] = useState('');
+    // ?busca=Ana Ribeiro&id=<membership> (a resident picked in the global search, FRONT #62) opens
+    // "Todos" searching for the name and, once the list has the resident, the resident's form. Read
+    // once and then taken off the URL, as in Ocorrências and Reservas.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const [linkedId, setLinkedId] = useState(() => searchParams.get('id'));
+    const [activeTab, setActiveTab] = useState<Tab>(() => (searchParams.has('busca') ? 'all' : 'active'));
+    const [searchText, setSearchText] = useState(() => searchParams.get('busca') ?? '');
+    useEffect(() => {
+        if (searchParams.has('busca') || searchParams.has('id')) setSearchParams({}, { replace: true });
+    }, [searchParams, setSearchParams]);
     const search = useDebouncedValue(searchText.trim());
     const [page, setPage] = useState(1);
     const [refreshToken, setRefreshToken] = useState(0);
@@ -203,6 +212,12 @@ export function Residents() {
     }, [activeCondoId, params, refreshToken]);
 
     const isFetching = !!list && list.key !== listKey && !loadError;
+    // The resident of the link: open the form once the list that has them arrives.
+    if (linkedId && list && list.key === listKey) {
+        setLinkedId(null);
+        const linked = list.items.find((item) => item.id === linkedId);
+        if (linked) setFormTarget(linked);
+    }
     const emptyView = list?.view ?? { tab: activeTab, search };
     const items = list?.items ?? [];
     const meta = list?.meta;

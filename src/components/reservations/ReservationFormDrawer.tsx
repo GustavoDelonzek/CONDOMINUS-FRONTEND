@@ -21,12 +21,17 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 
-/** A free period picked on the week calendar (#53): area, day and period come filled in. */
+/**
+ * What comes filled in: a free period picked on the week calendar (#53: area, day and period) or the
+ * resident picked in the global search ("Nova reserva para Ana Ribeiro", FRONT #62).
+ */
 export interface ReservationFormInitial {
-    areaId: string;
+    areaId?: string;
     /** YYYY-MM-DD in the condominium's time zone, as the availability returns it. */
-    day: string;
-    slot: AvailabilitySlot;
+    day?: string;
+    slot?: AvailabilitySlot;
+    /** Id of the resident (membership). */
+    residentId?: string;
 }
 
 interface ReservationFormDrawerProps {
@@ -129,6 +134,24 @@ export function ReservationFormDrawer({ open = true, condominiumId, initial, onC
     const [submitError, setSubmitError] = useState<string | null>(null);
 
     const resultsKey = `${condominiumId}|${search}`;
+
+    // The resident of "Nova reserva para …": only an active resident with a unit can book.
+    const initialResidentId = initial?.residentId;
+    useEffect(() => {
+        if (!initialResidentId) return;
+        let cancelled = false;
+        residentService
+            .getResident(condominiumId, initialResidentId)
+            .then((found) => {
+                if (!cancelled && found.status === 'active' && found.unit_id) setResident((current) => current ?? found);
+            })
+            .catch(() => {
+                // Not found or offline: the field stays empty for the syndic to pick.
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [condominiumId, initialResidentId]);
 
     useEffect(() => {
         let cancelled = false;

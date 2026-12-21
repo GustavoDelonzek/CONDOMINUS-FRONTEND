@@ -1,42 +1,61 @@
-import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { AppShell } from './components/layout/AppShell';
-import { AppHeader } from './components/layout/AppHeader';
-import { ADMIN_NAV, ADMIN_PAGE_TITLES, SYNDIC_MOBILE_BAR, SYNDIC_NAV, syndicPending } from './components/layout/navigation';
-import { DashboardAdminCompany } from './pages/DashboardAdminCompany';
-import { Condominiums } from './pages/admin/Condominiums';
-import { CondominiumDetail } from './pages/admin/CondominiumDetail';
-import { SyndicHeader } from './components/layout/SyndicHeader';
-import { SyndicDashboard } from './pages/SyndicDashboard';
-import { Residents } from './pages/syndic/Residents';
-import { CommonAreas } from './pages/syndic/CommonAreas';
-import { UnitsAndBlocks } from './pages/syndic/UnitsAndBlocks';
-import { TicketsInbox } from './pages/syndic/TicketsInbox';
-import { Reservations } from './pages/syndic/Reservations';
-import { Announcements } from './pages/syndic/Announcements';
-import { WhatsApp } from './pages/syndic/WhatsApp';
-import { SyndicSidebarFooter } from './components/layout/SyndicSidebarFooter';
-import { SidebarWhatsAppStatus } from './components/layout/SidebarWhatsAppStatus';
-import { CondoSwitcher } from './components/layout/CondoSwitcher';
-import { isWhatsAppDropped, useWhatsAppConnection } from './contexts/WhatsAppConnectionContext';
-import { PendingAlerts } from './components/layout/PendingAlerts';
-import { WhatsAppConnectionProvider } from './contexts/WhatsAppConnectionProvider';
-import { DashboardSummaryProvider } from './contexts/DashboardSummaryProvider';
-import { useDashboardSummary, usePendingCounts } from './contexts/DashboardSummaryContext';
-import { Login } from './pages/auth/Login';
-import { SelectCondominium } from './pages/auth/SelectCondominium';
-import { RequireAuth, RequireAdminAccess, RequireSyndicAccess } from './routes/guards';
-import { useAuth } from './contexts/AuthContext';
-import { useCondo } from './contexts/CondoContext';
-import { FullScreenLoading } from './components/app/FullScreenLoading';
-import { NotFoundPage } from './components/app/NotFoundPage';
-import { ErrorState } from './components/ui/ErrorState';
-import { PageContainer } from './components/ui/PageContainer';
-import { PageHeader } from './components/ui/PageHeader';
-import { Spinner } from './components/ui/Spinner';
-import { Toaster } from './components/ui/Toaster';
-import { TooltipProvider } from './components/ui/Tooltip';
-import { destinationForRole, hasAdminAccess } from './lib/roles';
+import { lazy, Suspense, useState } from "react";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { AppShell } from "./components/layout/AppShell";
+import { AppHeader } from "./components/layout/AppHeader";
+import {
+  ADMIN_NAV,
+  ADMIN_PAGE_TITLES,
+  SYNDIC_MOBILE_BAR,
+  SYNDIC_NAV,
+  syndicPending,
+} from "./components/layout/navigation";
+import { DashboardAdminCompany } from "./pages/DashboardAdminCompany";
+import { Condominiums } from "./pages/admin/Condominiums";
+import { CondominiumDetail } from "./pages/admin/CondominiumDetail";
+import { SyndicHeader } from "./components/layout/SyndicHeader";
+import { SyndicDashboard } from "./pages/SyndicDashboard";
+import { Residents } from "./pages/syndic/Residents";
+import { CommonAreas } from "./pages/syndic/CommonAreas";
+import { UnitsAndBlocks } from "./pages/syndic/UnitsAndBlocks";
+import { TicketsInbox } from "./pages/syndic/TicketsInbox";
+import { Reservations } from "./pages/syndic/Reservations";
+import { Announcements } from "./pages/syndic/Announcements";
+import { WhatsApp } from "./pages/syndic/WhatsApp";
+import { SyndicSidebarFooter } from "./components/layout/SyndicSidebarFooter";
+import { SidebarWhatsAppStatus } from "./components/layout/SidebarWhatsAppStatus";
+import { CondoSwitcher } from "./components/layout/CondoSwitcher";
+import {
+  isWhatsAppDropped,
+  useWhatsAppConnection,
+} from "./contexts/WhatsAppConnectionContext";
+import { PendingAlerts } from "./components/layout/PendingAlerts";
+import { GlobalSearchProvider } from "./components/search/GlobalSearchProvider";
+import { SidebarSearchButton } from "./components/search/GlobalSearchButton";
+import { globalSearchNonce } from "./components/search/GlobalSearchContext";
+import { WhatsAppConnectionProvider } from "./contexts/WhatsAppConnectionProvider";
+import { DashboardSummaryProvider } from "./contexts/DashboardSummaryProvider";
+import {
+  useDashboardSummary,
+  usePendingCounts,
+} from "./contexts/DashboardSummaryContext";
+import { Login } from "./pages/auth/Login";
+import { SelectCondominium } from "./pages/auth/SelectCondominium";
+import {
+  RequireAuth,
+  RequireAdminAccess,
+  RequireSyndicAccess,
+} from "./routes/guards";
+import { useAuth } from "./contexts/AuthContext";
+import { useCondo } from "./contexts/CondoContext";
+import { FullScreenLoading } from "./components/app/FullScreenLoading";
+import { NotFoundPage } from "./components/app/NotFoundPage";
+import { ErrorState } from "./components/ui/ErrorState";
+import { PageContainer } from "./components/ui/PageContainer";
+import { PageHeader } from "./components/ui/PageHeader";
+import { Spinner } from "./components/ui/Spinner";
+import { Toaster } from "./components/ui/Toaster";
+import { TooltipProvider } from "./components/ui/Tooltip";
+import { destinationForRole, hasAdminAccess } from "./lib/roles";
 
 function ReportsLoadFailed() {
   return (
@@ -52,33 +71,44 @@ function ReportsLoadFailed() {
 
 // Loaded on open: it brings Recharts, kept out of the main bundle (FRONT #11).
 const Reports = lazy(() =>
-  import('./pages/syndic/Reports')
+  import("./pages/syndic/Reports")
     .then((m) => ({ default: m.Reports }))
-    .catch(() => ({ default: ReportsLoadFailed }))
+    .catch(() => ({ default: ReportsLoadFailed })),
 );
 
 // Catálogo do design system (#50): só em desenvolvimento. No build de produção `import.meta.env.DEV`
 // vira `false`, o Rollup descarta o import e nem a rota nem o chunk existem (cai no "não encontrada").
 const DesignSystemCatalog = import.meta.env.DEV
-  ? lazy(() => import('./pages/dev/DesignSystemCatalog').then((m) => ({ default: m.DesignSystemCatalog })))
+  ? lazy(() =>
+      import("./pages/dev/DesignSystemCatalog").then((m) => ({
+        default: m.DesignSystemCatalog,
+      })),
+    )
   : null;
 
 function AdminLayout() {
   const location = useLocation();
-  const activeItem = location.pathname.split('/')[2] || 'dashboard';
+  const activeItem = location.pathname.split("/")[2] || "dashboard";
 
   return (
     <AppShell
       sections={ADMIN_NAV}
       activeItem={activeItem}
-      header={<AppHeader title={ADMIN_PAGE_TITLES[activeItem] ?? 'Página não encontrada'} />}
+      header={
+        <AppHeader
+          title={ADMIN_PAGE_TITLES[activeItem] ?? "Página não encontrada"}
+        />
+      }
     >
       <Routes>
         <Route path="dashboard" element={<DashboardAdminCompany />} />
         <Route path="condos" element={<Condominiums />} />
         <Route path="condos/:id" element={<CondominiumDetail />} />
         <Route index element={<Navigate to="/admin/dashboard" replace />} />
-        <Route path="*" element={<NotFoundPage homePath="/admin/dashboard" />} />
+        <Route
+          path="*"
+          element={<NotFoundPage homePath="/admin/dashboard" />}
+        />
       </Routes>
     </AppShell>
   );
@@ -91,59 +121,101 @@ function plural(count: number, one: string, many: string) {
 function SyndicLayout() {
   const location = useLocation();
   // The page is the segment after /syndic (/syndic/units-blocks?tab=blocks → units-blocks).
-  const activeItem = location.pathname.split('/')[2] || 'dashboard';
+  const activeItem = location.pathname.split("/")[2] || "dashboard";
   const pendingCounts = usePendingCounts();
   const { summary } = useDashboardSummary();
   const { whatsapp } = useWhatsAppConnection();
   const size = summary?.condominium;
-  const condoDetail = size ? `${plural(size.units, 'unidade', 'unidades')} · ${plural(size.blocks, 'bloco', 'blocos')}` : undefined;
-  const onWhatsAppPage = activeItem === 'whatsapp';
+  const condoDetail = size
+    ? `${plural(size.units, "unidade", "unidades")} · ${plural(size.blocks, "bloco", "blocos")}`
+    : undefined;
+  const onWhatsAppPage = activeItem === "whatsapp";
+
+  // A result of the global search opens its page again even when it is the page on screen: the pages
+  // read ?busca= and ?id= once, so they remount (FRONT #62).
+  const searchNonce = globalSearchNonce(location.state);
+  const [seenNonce, setSeenNonce] = useState(searchNonce);
+  const [pageKey, setPageKey] = useState(0);
+  if (searchNonce !== undefined && searchNonce !== seenNonce) {
+    setSeenNonce(searchNonce);
+    setPageKey((key) => key + 1);
+  }
 
   return (
-    <AppShell
-      sections={SYNDIC_NAV}
-      mobileBarIds={SYNDIC_MOBILE_BAR}
-      activeItem={activeItem}
-      getPending={(id) => syndicPending(id, pendingCounts)}
-      renderTop={(collapsed) => <CondoSwitcher variant="sidebar" collapsed={collapsed} detail={condoDetail} />}
-      renderFooter={(collapsed) => <SyndicSidebarFooter collapsed={collapsed} onWhatsAppPage={onWhatsAppPage} />}
-      renderMoreExtra={(close) => <SidebarWhatsAppStatus active={onWhatsAppPage} onNavigate={close} />}
-      moreAlert={isWhatsAppDropped(whatsapp) ? 'WhatsApp desconectado' : null}
-      header={<SyndicHeader activeItem={activeItem} />}
-      overlay={<PendingAlerts />}
-    >
-      <Routes>
-        <Route path="dashboard" element={<SyndicDashboard />} />
-        <Route path="residents" element={<Residents />} />
-        <Route path="units-blocks" element={<UnitsAndBlocks />} />
-        {/* Old addresses (bookmarks, links): the tab of the merged page (FRONT #60). */}
-        <Route path="blocks" element={<Navigate to="/syndic/units-blocks?tab=blocks" replace />} />
-        <Route path="units" element={<Navigate to="/syndic/units-blocks?tab=units" replace />} />
-        <Route path="common-areas" element={<CommonAreas />} />
-        <Route path="tickets" element={<TicketsInbox />} />
-        <Route path="reservations" element={<Reservations />} />
-        <Route path="announcements" element={<Announcements />} />
-        <Route path="whatsapp" element={<WhatsApp />} />
-        <Route
-          path="reports"
-          element={
-            <Suspense
-              fallback={
-                <PageContainer width="reading">
-                  <div className="flex justify-center py-16">
-                    <Spinner size="lg" label="Carregando relatório..." />
-                  </div>
-                </PageContainer>
-              }
-            >
-              <Reports />
-            </Suspense>
-          }
-        />
-        <Route index element={<Navigate to="/syndic/dashboard" replace />} />
-        <Route path="*" element={<NotFoundPage homePath="/syndic/dashboard" />} />
-      </Routes>
-    </AppShell>
+    <GlobalSearchProvider>
+      <AppShell
+        sections={SYNDIC_NAV}
+        mobileBarIds={SYNDIC_MOBILE_BAR}
+        activeItem={activeItem}
+        getPending={(id) => syndicPending(id, pendingCounts)}
+        renderTop={(collapsed) => (
+          <CondoSwitcher
+            variant="sidebar"
+            collapsed={collapsed}
+            detail={condoDetail}
+          />
+        )}
+        renderSearch={(collapsed) => (
+          <SidebarSearchButton collapsed={collapsed} />
+        )}
+        renderFooter={(collapsed) => (
+          <SyndicSidebarFooter
+            collapsed={collapsed}
+            onWhatsAppPage={onWhatsAppPage}
+          />
+        )}
+        renderMoreExtra={(close) => (
+          <SidebarWhatsAppStatus active={onWhatsAppPage} onNavigate={close} />
+        )}
+        moreAlert={isWhatsAppDropped(whatsapp) ? "WhatsApp desconectado" : null}
+        header={<SyndicHeader activeItem={activeItem} />}
+        overlay={<PendingAlerts />}
+      >
+        <Routes>
+          <Route path="dashboard" element={<SyndicDashboard />} />
+          <Route path="residents" element={<Residents key={pageKey} />} />
+          <Route
+            path="units-blocks"
+            element={<UnitsAndBlocks key={pageKey} />}
+          />
+          {/* Old addresses (bookmarks, links): the tab of the merged page (FRONT #60). */}
+          <Route
+            path="blocks"
+            element={<Navigate to="/syndic/units-blocks?tab=blocks" replace />}
+          />
+          <Route
+            path="units"
+            element={<Navigate to="/syndic/units-blocks?tab=units" replace />}
+          />
+          <Route path="common-areas" element={<CommonAreas />} />
+          <Route path="tickets" element={<TicketsInbox key={pageKey} />} />
+          <Route path="reservations" element={<Reservations key={pageKey} />} />
+          <Route path="announcements" element={<Announcements />} />
+          <Route path="whatsapp" element={<WhatsApp />} />
+          <Route
+            path="reports"
+            element={
+              <Suspense
+                fallback={
+                  <PageContainer width="reading">
+                    <div className="flex justify-center py-16">
+                      <Spinner size="lg" label="Carregando relatório..." />
+                    </div>
+                  </PageContainer>
+                }
+              >
+                <Reports />
+              </Suspense>
+            }
+          />
+          <Route index element={<Navigate to="/syndic/dashboard" replace />} />
+          <Route
+            path="*"
+            element={<NotFoundPage homePath="/syndic/dashboard" />}
+          />
+        </Routes>
+      </AppShell>
+    </GlobalSearchProvider>
   );
 }
 
@@ -158,7 +230,7 @@ function RootRedirect() {
     return <Navigate to="/login" replace />;
   }
 
-  const hasSyndicMembership = memberships.some((m) => m.role === 'syndic');
+  const hasSyndicMembership = memberships.some((m) => m.role === "syndic");
   if (hasAdminAccess(user) && !hasSyndicMembership) {
     return <Navigate to="/admin/dashboard" replace />;
   }
@@ -166,7 +238,16 @@ function RootRedirect() {
   if (!activeCondoId) {
     return <Navigate to="/select-condominium" replace />;
   }
-  return <Navigate to={activeMembership ? destinationForRole(activeMembership.role) : '/select-condominium'} replace />;
+  return (
+    <Navigate
+      to={
+        activeMembership
+          ? destinationForRole(activeMembership.role)
+          : "/select-condominium"
+      }
+      replace
+    />
+  );
 }
 
 function App() {

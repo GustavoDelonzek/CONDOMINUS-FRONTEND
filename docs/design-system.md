@@ -324,7 +324,7 @@ projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (deci
 
 `src/components/ui` guarda **só os primitivos do catálogo**. Drawers, modais e peças de uma tela
 ficam em `src/components/<domínio>` (`blocks`, `units`, `common-areas`, `residents`,
-`reservations`, `announcements`, `tickets`, `whatsapp`, `admin`), e as telas de estado do app
+`reservations`, `announcements`, `tickets`, `whatsapp`, `admin`, `search`), e as telas de estado do app
 (carregando, página não encontrada, falha de sessão ou de chunk) em `src/components/app`. Todos são
 montados com os primitivos daqui. Todo componente de `src/components/ui` aparece na página de
 catálogo (§8.6).
@@ -356,6 +356,8 @@ catálogo (§8.6).
 | `DatePicker` | `value` (`YYYY-MM-DD` ou `''`), `onChange`, `min`, `max`, `invalid`, `size`. Campo `dd/mm/aaaa` com máscara e botão que abre um mês | `input type="date"` | #59 |
 | `TimePicker` | `value` (`HH:mm` ou `''`), `onChange`, `step` (padrão 30), `invalid`, `size`. Combobox do WAI-ARIA: digitável, lista de 30 em 30 min; duração com `formatTimeSpan` (`lib/dateInput.ts`) | `input type="time"` | #59 |
 | `Combobox` | `options` (`value`, `label`, `description`, `group`, `keywords`, `disabled`), `value`, `onChange`, `placeholder`, `searchPlaceholder`, `emptyText`, `loading`, `onSearchChange` (busca na API), `selectedOption`, `footer`. `cmdk` + `Popover`; busca sem acento nem maiúscula; grupos; setas, Enter e Esc | `Select` de unidade e a lista de busca de morador da reserva | #59 |
+| `CommandDialog`, `CommandInput`, `CommandList`, `CommandGroup`, `CommandItem`, `CommandItemIcon`, `CommandFooter` | `open`, `onOpenChange`, `title` (só leitor de tela), `description`, e as props do `cmdk` (`shouldFilter`, `value`, `onValueChange`, `loop`); `CommandInput` `trailing`; `CommandItem` `value`, `icon`, `title`, `description`, `meta`, `onSelect`. Paleta de comandos: Radix Dialog + `cmdk`, tela cheia no celular, no alto da tela a partir de `sm` (§8.7) | — | #62 |
+| `Kbd` | `children` (tecla ou atalho: "⌘K", "↑↓", "Esc"); `caption` 500, borda `--border`, `rounded-sm` | `<kbd>` à mão | #62 |
 | `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; `ErrorState` é um `Alert` `danger` com "Tentar de novo" | — | #40, #43, #49 |
 
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
@@ -668,6 +670,30 @@ mostram o toast).
 
 Componente novo ou variante nova no catálogo entra também nesta página, no mesmo PR.
 
+### 8.7 CommandDialog e Kbd
+
+`src/components/ui/CommandDialog.tsx` e `Kbd.tsx` (#62; `command` + `dialog` do shadcn/ui, sobre o
+`cmdk` e o Radix Dialog). Base da busca global (§9.12); o rótulo do atalho ("⌘K" no Mac, "Ctrl K" nos
+outros) vem de `searchShortcutLabel` (`src/lib/platform.ts`).
+
+- **Posição:** abaixo de `sm` ocupa a tela toda (celular, sem margem nem raio); a partir de `sm` fica
+  64 px abaixo do topo, com até 672 px (`max-w-2xl`), `rounded-xl`, `shadow-xl`, e cresce com o
+  conteúdo até 64 px do fim da tela, a lista rolando por dentro (uma rolagem só). Fundo em
+  `z-overlay`, conteúdo em `z-modal`, entrada e saída do `Dialog` (§7.4).
+- **Teclado e leitor de tela:** o Radix prende o foco, fecha com Esc e clique fora e esconde o fundo;
+  `useOverlayFocus` devolve o foco ao que estava focado ao abrir. O `cmdk` liga o campo
+  (`role="combobox"`, `aria-activedescendant`) à lista (`listbox`/`option`): o foco fica no campo e
+  ↑↓ andam pelas opções (com `loop`, do fim volta ao começo), Enter escolhe. O diálogo tem nome
+  (`title`, em `sr-only`) e a `description` diz o que a paleta alcança e as teclas.
+- **Peças:** `CommandInput` com a lupa, 56 px de altura e texto `body` (16 px: sem zoom no iOS), e
+  `trailing` para spinner, "Esc" ou o "Fechar" do celular; `CommandGroup` com rótulo `overline`;
+  `CommandItem` de 44 px no mínimo, ativa em `--accent`, com `icon` (avatar de 32 px ou
+  `CommandItemIcon`, quadrado `rounded-md` de 32 px com o `soft` do tom e ícone de 16 px), título
+  `body-sm` 500, descrição `caption` `muted-foreground` (as duas cortadas numa linha) e `meta` à direita
+  (ex.: `Badge` de status); `CommandFooter` em `--muted` com as teclas, escondido abaixo de `sm`.
+- **`Kbd`:** só mostra a tecla. O atalho de verdade vai em `aria-keyshortcuts` do controle, e o `Kbd`
+  leva `aria-hidden` quando o texto ao lado já diz tudo.
+
 ---
 
 ## 9. Padrões
@@ -689,8 +715,9 @@ PageContainer
 - **Menu lateral (`AppSidebar`, #60)**, a partir de `md`:
   - **topo:** o condomínio ativo (`CondoSwitcher variant="sidebar"`: iniciais num quadrado da marca,
     nome e "48 unidades · 2 blocos", do `condominium` do resumo do painel); troca de condomínio quando
-    há mais de um. O admin mostra o logo. Ao lado, o botão de recolher. Logo abaixo fica o espaço da
-    busca global (⌘K, #62), vazio até ela existir;
+    há mais de um. O admin mostra o logo. Ao lado, o botão de recolher. Logo abaixo, o botão "Buscar… ⌘K" da
+    busca global (#62, §9.12): cara de campo (`--muted`, borda, 36 px em `lg+`, 44 px abaixo), mas é um
+    botão que abre a paleta; recolhido, a lupa com a dica "Buscar (⌘K)", como os itens;
   - **seções com rótulo** (`overline`): sem rótulo, Início; **Operação** (Ocorrências, Reservas,
     Comunicados); **Condomínio** (Moradores, Unidades e blocos, Áreas comuns); **Análise**
     (Relatório). Item de 36 px em `lg+` e 44 px abaixo (tablet de toque, onde o menu está sempre
@@ -988,6 +1015,49 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
   ponto do tom do evento (`accentToneClasses`, decorativo) e "há 2 h" em `<time>`. Recarrega junto
   com o resumo (a cada minuto). Estados: `SkeletonList`, `ErrorState`, `EmptyState` `sm`.
 
+### 9.12 Busca global (⌘K)
+
+`src/components/search` (#62; protótipo "Busca global ⌘K"; referências: Linear, Raycast) e `GET
+/v1/search` (CONDOMINUS). Achar um morador, uma unidade, uma ocorrência ou uma reserva sem saber em
+que tela ela está.
+
+- **Abrir:** Ctrl+K (⌘K no Mac) de qualquer tela do síndico, também com o foco num campo, e de novo
+  fecha; o botão "Buscar…" do menu lateral (§9.1); no celular, a lupa do header (sem menu lateral nem
+  teclado). O atalho não abre por cima de outro modal aberto. A paleta é carregada (`lazy`) na
+  primeira abertura e cada abertura começa limpa. Esc, clique fora ou o "Fechar" do celular fecham e
+  devolvem o foco ao botão ou ao campo de onde se abriu.
+- **Escopo:** `FilterChip` ligado/desligado (`role="group"` "Buscar em"): Tudo, Moradores, Unidades,
+  Ocorrências, Reservas. Escolha única; quebram linha no celular (44 px), sem rolagem lateral.
+- **Busca na API**, 300 ms depois da última tecla, só no condomínio ativo, 5 por grupo (10 com um
+  escopo só) e `has_more`: moradores por nome (sem acento, palavras em qualquer ordem) ou pelos
+  dígitos do telefone; unidades por bloco e número como se digita ("B 402", "Bloco B - 402", "b402"; "B"
+  não acha "Bloco A"); ocorrências por protocolo ("OC-12", "12") ou palavras do título e da descrição;
+  reservas por protocolo ("RS-4"), área, observação ou morador. O telefone volta sempre mascarado.
+- **Resultados agrupados** na ordem Moradores, Unidades, Ocorrências, Reservas, Ações. Cada linha
+  (`CommandItem`): morador com avatar, "Proprietário · Bloco A - 101 · +55 11 9****-0101" e "Inativo"
+  quando for; unidade com os moradores ativos; ocorrência "OC-12 · título" (sem a categoria,
+  `occurrenceTitle`), "Aberta por Ana Ribeiro · Bloco A - 101 · há 2 h" e o status (`Badge` com ponto,
+  tom de `status.ts`, também no quadrado do ícone); reserva "RS-4 · Churrasqueira · qui., 24/12 ·
+  17:00 - 22:00", morador e unidade, status. Com `has_more`, a última linha do grupo é "Ver todos …"
+  na página com a busca.
+- **Abrir um resultado** leva à página com o item: ocorrência e reserva em `?busca=<protocolo>&id=`
+  na aba onde o status aparece (`aba`); morador em Moradores, aba Todos, buscando o nome e com o
+  cadastro aberto; unidade em Unidades com bloco e número no filtro. O link leva um estado
+  (`nextGlobalSearchState`) que remonta a página quando ela já está na tela, porque as páginas leem
+  esses parâmetros uma vez e os tiram da URL.
+- **Ações** (só em Tudo): "Nova reserva para Ana Ribeiro" para o morador em destaque (o que está sob
+  as setas ou o mouse; sem nenhum, o primeiro achado; só morador ativo com unidade), que abre o
+  formulário de reserva com o morador e a unidade (`?nova=1&morador=`), e "Ir para …" com as páginas
+  cujo nome combina com o texto. Com o campo vazio, a paleta mostra só "Ir para" com todas as páginas.
+  "Nova ocorrência para …" ficou de fora: o síndico não abre ocorrência pelo painel (só o morador,
+  pelo WhatsApp), então não há formulário para abrir.
+- **Estados:** `SkeletonList` enquanto a primeira resposta não chega (depois, a lista anterior fica e
+  um spinner aparece no campo); `EmptyState` `no-results` `sm` com a dica do que buscar (e "Buscar em
+  tudo" num escopo); `ErrorState` com "Tentar de novo". Um `role="status"` escondido diz quantos
+  resultados chegaram, sem tirar o foco do campo.
+- **Teclado:** ↑↓ andam (dando a volta), Enter abre, Esc fecha; Tab passa do campo para os escopos.
+  Rodapé com as teclas a partir de `sm`.
+
 ---
 
 ## 10. Decisões
@@ -1006,6 +1076,7 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
 | D10 | Menu lateral em seções, recolhível, com o WhatsApp no rodapé (#60, §9.1) | Dez itens sem hierarquia misturavam o dia a dia com cadastro; seções (Operação, Condomínio, Análise) põem o que é usado toda hora em cima. O banner vermelho fixo tirava uma faixa de todas as telas e competia com o conteúdo; o rodapé do menu continua visível em toda tela sem empurrar a página. O modo recolhido (referência: Linear) dá largura às listas em notebook; fica salvo porque é preferência da pessoa, e a tecla `[` é a mesma do Linear |
 | D11 | `Select` nativo só para lista curta e fixa; lista longa ou com busca no `Combobox`; datas e horários nos seletores próprios, nunca `type="date"`/`type="time"` (#59, §8.3) | O `<select>` nativo continua o melhor no celular e com `register`, mas não busca: escolher a unidade entre dezenas rolando era lento e não achava pelo nome do morador. Os campos nativos de data e hora mudavam de aparência e de formato por navegador e não tinham atalhos de período. Os seletores mantêm o formato que a API já recebia |
 | D12 | Início com KPIs no topo e fila única com ação na linha; atividade a partir dos registros que já existem (#61, §9.11) | A pesquisa de referências mostrou o padrão "números em cima, pendências com ação embaixo" (Linear, Stripe): a pessoa decide uma reserva sem trocar de tela. As duas listas separadas exigiam abrir outra tela para cada ação. O feed não ganhou tabela própria: eventos de ocorrência, datas da reserva e comunicados já contam a história, e um log novo dobraria a escrita |
+| D13 | Busca global numa paleta ⌘K (`CommandDialog`), com a API buscando no condomínio ativo, poucos por grupo, e o resultado abrindo a página do item (#62, §9.12) | Achar alguém exigia saber a tela e usar a busca dela. A paleta (Linear, Raycast, GitHub) é o padrão conhecido para isso e não ocupa espaço nas telas; o atalho e o botão do menu a deixam a um gesto. A busca é no servidor para não baixar o condomínio inteiro e para a regra de cada tipo (protocolo, "B 402", telefone) ficar num lugar só; poucos por grupo mantêm a lista curta, e a página do item continua sendo onde se trabalha com ele |
 
 ---
 
@@ -1177,6 +1248,12 @@ Fontes consultadas em 2026-12-20.
   `md:text-sm`. Aqui viram `text-body md:text-body-sm` (§8.3).
 
 ## 13. Histórico
+
+- **2026-12-21 (#62):** busca global (⌘K): `CommandDialog` e `Kbd` no catálogo (§8.7), botão
+  "Buscar… ⌘K" no menu lateral (lupa recolhido, no header do celular), escopos, resultados agrupados,
+  ações "Nova reserva para …" e "Ir para …", estados de carregando, vazio e erro (§9.12, D13).
+  Moradores, Unidades, Ocorrências e Reservas abrem no item vindo da busca. Na API (CONDOMINUS):
+  `GET /v1/search`.
 
 - **2026-12-21 (#61):** Início com saudação e contexto, período dos KPIs no `DateRangePicker`, KPIs
   primeiro com linha de contexto, fila "Precisa da sua atenção" com Responder / Recusar / Aprovar na

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
 import { Alert } from '@/components/ui/Alert';
@@ -64,8 +65,19 @@ export function Units({ actionsSlot }: UnitsProps) {
     const [refreshToken, setRefreshToken] = useState(0);
     const [blocksRetry, setBlocksRetry] = useState(0);
 
-    const [filterBlockId, setFilterBlockId] = useState('');
-    const [filterNumber, setFilterNumber] = useState('');
+    // ?bloco=<id>&numero=402 (a unit picked in the global search, FRONT #62) opens the list filtered
+    // to it. Read once and then taken off the URL (the tab stays), as the other pages do.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const [filterBlockId, setFilterBlockId] = useState(() => searchParams.get('bloco') ?? '');
+    const [filterNumber, setFilterNumber] = useState(() => searchParams.get('numero') ?? '');
+    useEffect(() => {
+        if (searchParams.has('bloco') || searchParams.has('numero')) {
+            const rest = new URLSearchParams(searchParams);
+            rest.delete('bloco');
+            rest.delete('numero');
+            setSearchParams(rest, { replace: true });
+        }
+    }, [searchParams, setSearchParams]);
     const [filterFloor, setFilterFloor] = useState('');
     const number = useDebouncedValue(filterNumber.trim());
     const floor = useDebouncedValue(filterFloor.trim());

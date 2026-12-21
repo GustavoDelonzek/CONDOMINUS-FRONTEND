@@ -24,11 +24,8 @@ export interface AppSidebarProps {
     getPending?: (id: string) => NavPending | null;
     /** Topo do menu (ex.: o condomínio ativo). Sem ele, o logo do Condominus. */
     renderTop?: (collapsed: boolean) => ReactNode;
-    /**
-     * Espaço logo abaixo do topo para a busca global (⌘K, FRONT #62). Vazio até a busca existir: o
-     * menu não mostra um campo que não faz nada.
-     */
-    search?: ReactNode;
+    /** Logo abaixo do topo: o botão da busca global ("Buscar… ⌘K", FRONT #62); recolhido, só a lupa. */
+    renderSearch?: (collapsed: boolean) => ReactNode;
     /** Rodapé antes do usuário (ex.: status do WhatsApp e Configurações). */
     renderFooter?: (collapsed: boolean) => ReactNode;
     /** Fim da folha "Mais" do celular (ex.: status do WhatsApp); recebe quem fecha a folha. */
@@ -186,7 +183,7 @@ export function AppSidebar({
     mobileBarIds,
     getPending,
     renderTop,
-    search,
+    renderSearch,
     renderFooter,
     renderMoreExtra,
     moreAlert,
@@ -232,7 +229,7 @@ export function AppSidebar({
                     )}
                 </div>
 
-                {search}
+                {renderSearch?.(collapsed)}
 
                 {/* A margem negativa com o mesmo padding deixa o anel de foco aparecer inteiro dentro da rolagem. */}
                 <nav aria-label="Menu principal" className="-m-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-1">

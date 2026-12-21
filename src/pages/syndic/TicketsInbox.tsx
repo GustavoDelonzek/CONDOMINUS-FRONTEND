@@ -282,7 +282,12 @@ export function TicketsInbox() {
     const pendingCounts = usePendingCounts();
 
     // Listing: every filter, the search, the counters and the pagination come from the API.
-    const [activeTab, setActiveTab] = useState<InboxTab>('open');
+    // ?aba=all (the global search, FRONT #62): the linked occurrence may be closed, outside "Abertas".
+    const [linkParams] = useSearchParams();
+    const [activeTab, setActiveTab] = useState<InboxTab>(() => {
+        const tab = linkParams.get('aba');
+        return tab && tab in TAB_DEFAULT_SORT ? (tab as InboxTab) : 'open';
+    });
     // "Sem resposta" inside "Abertas": the open ones the menu badge counts (FRONT #30).
     const [onlyUnanswered, setOnlyUnanswered] = useState(false);
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
@@ -291,7 +296,7 @@ export function TicketsInbox() {
     const [filterCategory, setFilterCategory] = useState<OccurrenceCategory | ''>('');
     const [filterDateFrom, setFilterDateFrom] = useState('');
     const [filterDateTo, setFilterDateTo] = useState('');
-    const [sort, setSort] = useState<OccurrenceSort>(TAB_DEFAULT_SORT.open);
+    const [sort, setSort] = useState<OccurrenceSort>(() => TAB_DEFAULT_SORT[activeTab]);
     // ?busca=OC-42&id=<uuid> (a link from the home) opens the screen searching
     // for it; the first load then selects that occurrence (or, on wide screens, the first found).
     // The params are read once and then removed from the URL, so clearing the
@@ -300,7 +305,7 @@ export function TicketsInbox() {
     const [searchText, setSearchText] = useState(() => searchParams.get('busca') ?? '');
     const [linkedId] = useState(() => searchParams.get('id'));
     useEffect(() => {
-        if (searchParams.has('busca') || searchParams.has('id') || searchParams.has(UNANSWERED_FILTER_PARAM)) {
+        if (searchParams.has('busca') || searchParams.has('id') || searchParams.has('aba') || searchParams.has(UNANSWERED_FILTER_PARAM)) {
             setSearchParams({}, { replace: true });
         }
     }, [searchParams, setSearchParams]);

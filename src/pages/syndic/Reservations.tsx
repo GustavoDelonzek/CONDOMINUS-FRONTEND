@@ -209,7 +209,9 @@ export function Reservations() {
     const { activeCondoId } = useCondo();
 
     // Listing: every filter, the search, the counters and the pagination come from the API.
-    const [activeTab, setActiveTab] = useState<'pending' | 'all'>('pending');
+    // ?aba=all (the global search, FRONT #62): the linked reservation may be out of "Pendentes".
+    const [linkParams] = useSearchParams();
+    const [activeTab, setActiveTab] = useState<'pending' | 'all'>(() => (linkParams.get('aba') === 'all' ? 'all' : 'pending'));
     const [filterPanelOpen, setFilterPanelOpen] = useState(false);
     const [filterStatus, setFilterStatus] = useState<ReservationStatus | ''>('');
     const [filterCommonArea, setFilterCommonArea] = useState('');
@@ -222,11 +224,17 @@ export function Reservations() {
     const [searchParams, setSearchParams] = useSearchParams();
     const [searchText, setSearchText] = useState(() => searchParams.get('busca') ?? '');
     const [linkedId] = useState(() => searchParams.get('id'));
+    // ?nova=1&morador=<membership> ("Nova reserva para Ana Ribeiro" in the global search, FRONT #62)
+    // opens the form with the resident filled in; read once, like the search.
+    const [linkedNewFor] = useState(() => (searchParams.get('nova') === '1' ? (searchParams.get('morador') ?? '') : null));
     useEffect(() => {
-        if (searchParams.has('busca') || searchParams.has('id')) {
+        if (['busca', 'id', 'aba', 'nova', 'morador'].some((param) => searchParams.has(param))) {
             const rest = new URLSearchParams(searchParams);
+            rest.delete('aba');
             rest.delete('busca');
             rest.delete('id');
+            rest.delete('nova');
+            rest.delete('morador');
             setSearchParams(rest, { replace: true });
         }
     }, [searchParams, setSearchParams]);
@@ -287,10 +295,12 @@ export function Reservations() {
         },
     });
 
-    const [creating, setCreating] = useState(false);
+    const [creating, setCreating] = useState(linkedNewFor !== null);
     const creatingPresence = useOverlayPresence(true, creating);
-    // Area, day and period picked on the calendar for "Nova reserva".
-    const [bookingInitial, setBookingInitial] = useState<ReservationFormInitial | undefined>(undefined);
+    // Area, day and period picked on the calendar for "Nova reserva", or the resident of the global search.
+    const [bookingInitial, setBookingInitial] = useState<ReservationFormInitial | undefined>(() =>
+        linkedNewFor ? { residentId: linkedNewFor } : undefined,
+    );
 
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
