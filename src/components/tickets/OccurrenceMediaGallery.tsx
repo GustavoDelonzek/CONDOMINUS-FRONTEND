@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
 import { AlertTriangle, Download, FileText, Image as ImageIcon, Music, RefreshCw, Video, X } from 'lucide-react';
 import { ApiError } from '../../services/apiClient';
 import * as occurrenceService from '../../services/occurrenceService';
@@ -27,6 +28,7 @@ interface Viewing {
  */
 export function OccurrenceMediaGallery({ condominiumId, occurrenceId, protocol, media }: OccurrenceMediaGalleryProps) {
     const [viewing, setViewing] = useState<Viewing | null>(null);
+    const lightbox = useOverlayPresence(viewing, viewing !== null);
 
     return (
         <>
@@ -44,7 +46,9 @@ export function OccurrenceMediaGallery({ condominiumId, occurrenceId, protocol, 
                     />
                 ))}
             </div>
-            {viewing && <MediaLightbox viewing={viewing} onClose={() => setViewing(null)} />}
+            {lightbox.mounted && lightbox.value && (
+                <MediaLightbox open={lightbox.open} viewing={lightbox.value} onClose={() => setViewing(null)} />
+            )}
         </>
     );
 }
@@ -127,7 +131,7 @@ function MediaThumb({
     if (state.status === 'error') {
         return (
             <div className={`${box} bg-accent flex flex-col items-center justify-center gap-2 px-3 text-center`}>
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="flex items-center gap-2 text-caption text-muted-foreground">
                     <AlertTriangle size={14} /> {state.message}
                 </span>
                 <Button
@@ -169,7 +173,7 @@ function MediaThumb({
             className={`${box} bg-accent flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-foreground transition-colors`}
         >
             <MediaIcon type={item.media_type} />
-            <span className="flex items-center gap-1 text-xs font-semibold">
+            <span className="flex items-center gap-1 text-caption font-semibold">
                 <Download size={12} /> Baixar anexo
             </span>
         </a>
@@ -193,7 +197,7 @@ function ImageThumb({
 
     if (broken) {
         return (
-            <div className={`${className} bg-accent flex items-center justify-center gap-1.5 px-3 text-xs text-muted-foreground`}>
+            <div className={`${className} bg-accent flex items-center justify-center gap-2 px-3 text-caption text-muted-foreground`}>
                 <AlertTriangle size={14} /> Imagem inválida.
             </div>
         );
@@ -211,11 +215,11 @@ function ImageThumb({
     );
 }
 
-function MediaLightbox({ viewing, onClose }: { viewing: Viewing; onClose: () => void }) {
+function MediaLightbox({ open, viewing, onClose }: { open: boolean; viewing: Viewing; onClose: () => void }) {
     // Radix Dialog: focus on "Fechar", Tab stays inside, Esc closes, the page behind does not scroll
     // and the focus goes back to the thumbnail.
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
             <DialogContent
                 aria-describedby={undefined}
                 overlayClassName="bg-foreground/80"

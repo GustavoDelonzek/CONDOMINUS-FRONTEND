@@ -1,10 +1,12 @@
 import { Suspense, useEffect, useState } from 'react';
-import { ChevronRight, Megaphone, Plus, RefreshCw, X } from 'lucide-react';
+import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
+import { ChevronRight, Megaphone, Plus, RefreshCw, Users } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import * as announcementService from '../../services/announcementService';
 import type { AnnouncementListMeta, AnnouncementRecipient, BackendAnnouncement } from '../../services/announcementService';
 import { describeApiError } from '../../lib/apiErrors';
 import { formatDateTime } from '../../lib/format';
+import { toast } from '../../lib/toast';
 import { lazyModal } from '../../lib/lazyModal';
 import { ANNOUNCEMENT_RECIPIENT_STATUS } from '../../lib/status';
 import {
@@ -16,7 +18,7 @@ import {
 import { Pagination } from '../../components/ui/Pagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
-import { WhatsAppPreview } from '../../components/ui/WhatsAppPreview';
+import { WhatsAppPreview } from '../../components/whatsapp/WhatsAppPreview';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
@@ -29,7 +31,7 @@ import { SkeletonList } from '@/components/ui/Skeleton';
 
 // Loaded on open: it brings react-hook-form and zod, kept out of the main bundle.
 const AnnouncementFormDrawer = lazyModal(() =>
-    import('../../components/ui/AnnouncementFormDrawer').then((m) => m.AnnouncementFormDrawer),
+    import('../../components/announcements/AnnouncementFormDrawer').then((m) => m.AnnouncementFormDrawer),
 );
 
 const PER_PAGE = 15;
@@ -38,11 +40,11 @@ function plural(count: number, one: string, many: string) {
     return `${count} ${count === 1 ? one : many}`;
 }
 
-/** Notice after a creation: how many will receive it (the API tells only then). */
+/** Toast description after a creation: how many will receive it (the API tells only then). */
 function createdNotice(announcement: BackendAnnouncement) {
     const { total, opted_out: optedOut } = announcement.counts;
     const receiving = total - optedOut;
-    const parts = [`Comunicado criado: ${plural(receiving, 'pessoa vai receber', 'pessoas vão receber')}.`];
+    const parts = [`${plural(receiving, 'pessoa vai receber', 'pessoas vão receber')}.`];
     if (optedOut > 0) {
         parts.push(`${plural(optedOut, 'pessoa pediu', 'pessoas pediram')} para não receber comunicados.`);
     }
@@ -77,7 +79,8 @@ export function Announcements() {
 
     const [formOpen, setFormOpen] = useState(false);
     const [detailId, setDetailId] = useState<string | null>(null);
-    const [notice, setNotice] = useState<string | null>(null);
+    const formPresence = useOverlayPresence(true, formOpen);
+    const detailPresence = useOverlayPresence(detailId, detailId !== null);
 
     // Another condominium: nothing of the previous one stays on screen.
     const [listedCondoId, setListedCondoId] = useState(activeCondoId);
@@ -86,7 +89,6 @@ export function Announcements() {
         setList(null);
         setFormOpen(false);
         setDetailId(null);
-        setNotice(null);
         setPage(1);
     }
 
@@ -191,13 +193,6 @@ export function Announcements() {
                 }
             />
 
-            {notice && (
-                <div role="status" className="flex items-start gap-3 bg-success-soft border border-success-accent/40 text-success-soft-foreground text-sm rounded-lg px-4 py-3">
-                    <p className="flex-1">{notice}</p>
-                    <IconButton onClick={() => setNotice(null)} title="Fechar aviso" aria-label="Fechar aviso" icon={<X />} />
-                </div>
-            )}
-
             {loadError && <ErrorState message={loadError} onRetry={refresh} />}
 
             {!(!list && loadError) && (
@@ -210,8 +205,14 @@ export function Announcements() {
                         breakpoint="lg"
                         empty={
                             <EmptyState
-                                icon={<Megaphone size={24} />}
-                                message="Nenhum comunicado enviado ainda. Use “Novo comunicado” para avisar os moradores pelo WhatsApp."
+                                icon={Megaphone}
+                                title="Nenhum comunicado enviado"
+                                description="Avise todos os moradores, ou só os de um bloco, de uma vez pelo WhatsApp: obras, assembleias, falta de água."
+                                action={
+                                    <Button onClick={() => setFormOpen(true)} leftIcon={<Plus aria-hidden="true" />}>
+                                        Escrever comunicado
+                                    </Button>
+                                }
                             />
                         }
                     />
@@ -221,13 +222,14 @@ export function Announcements() {
             )}
 
             <Suspense fallback={null}>
-                {activeCondoId && formOpen && (
+                {activeCondoId && formPresence.mounted && (
                     <AnnouncementFormDrawer
+                        open={formPresence.open}
                         condominiumId={activeCondoId}
                         onClose={() => setFormOpen(false)}
                         onCreated={(created) => {
                             setFormOpen(false);
-                            setNotice(createdNotice(created));
+                            toast.success('Comunicado criado', { description: createdNotice(created), long: true });
                             setPage(1);
                             refresh();
                         }}
@@ -236,11 +238,12 @@ export function Announcements() {
                 )}
             </Suspense>
 
-            {activeCondoId && detailId && (
+            {activeCondoId && detailPresence.mounted && detailPresence.value && (
                 <AnnouncementDetailDrawer
-                    key={detailId}
+                    key={detailPresence.value}
+                    open={detailPresence.open}
                     condominiumId={activeCondoId}
-                    announcementId={detailId}
+                    announcementId={detailPresence.value}
                     onClose={() => setDetailId(null)}
                 />
             )}
@@ -249,6 +252,8 @@ export function Announcements() {
 }
 
 interface AnnouncementDetailDrawerProps {
+    /** Aberto; `false` durante a animação de saída (`useOverlayPresence`). Padrão: `true`. */
+    open?: boolean;
     condominiumId: string;
     announcementId: string;
     onClose: () => void;
@@ -297,7 +302,7 @@ const recipientColumns: DataListColumn<AnnouncementRecipient>[] = [
 ];
 
 /** The announcement and where it stands for each person (the phone always masked). */
-function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: AnnouncementDetailDrawerProps) {
+function AnnouncementDetailDrawer({ open = true, condominiumId, announcementId, onClose }: AnnouncementDetailDrawerProps) {
     const [refreshToken, setRefreshToken] = useState(0);
     const [detail, setDetail] = useState<{ token: number; data: BackendAnnouncement } | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -328,7 +333,7 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
     }
 
     return (
-        <Sheet open onOpenChange={(open) => !open && onClose()}>
+        <Sheet open={open} onOpenChange={(open) => !open && onClose()}>
             <SheetContent size="lg">
                 <SheetHeader
                     title={announcement?.title ?? 'Comunicado'}
@@ -378,20 +383,25 @@ function AnnouncementDetailDrawer({ condominiumId, announcementId, onClose }: An
                             </dl>
 
                             {announcement.counts.pending > 0 && (
-                                <p className="text-xs text-muted-foreground">{GRADUAL_SENDING_NOTICE}</p>
+                                <p className="text-caption text-muted-foreground">{GRADUAL_SENDING_NOTICE}</p>
                             )}
 
                             <details className="group">
-                                <summary className="text-xs font-medium text-foreground cursor-pointer min-h-11 flex items-center">
+                                <summary className="text-caption font-medium text-foreground cursor-pointer min-h-11 flex items-center">
                                     Mensagem enviada
                                 </summary>
                                 <WhatsAppPreview text={announcementMessage(announcement.title, announcement.body, false)} />
                             </details>
 
                             <div className="flex flex-col gap-2">
-                                <h3 className="text-sm font-semibold text-foreground">Destinatários</h3>
+                                <h3 className="text-body-sm font-semibold text-foreground">Destinatários</h3>
                                 {recipients.length === 0 ? (
-                                    <EmptyState className="py-8" message="Nenhum destinatário." />
+                                    <EmptyState
+                                        size="sm"
+                                        icon={Users}
+                                        title="Nenhum destinatário"
+                                        description="Nenhum morador do público escolhido podia receber este comunicado pelo WhatsApp."
+                                    />
                                 ) : (
                                     <Card
                                         flat

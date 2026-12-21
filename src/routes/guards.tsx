@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useCondo } from '../contexts/CondoContext';
-import { FullScreenLoading } from '../components/ui/FullScreenLoading';
+import { FullScreenLoading } from '../components/app/FullScreenLoading';
 import { hasAdminAccess } from '../lib/roles';
 
 export function RequireAuth({ children }: { children: ReactNode }) {

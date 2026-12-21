@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, DoorOpen } from 'lucide-react';
+import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
+import { Alert } from '@/components/ui/Alert';
+import { Link } from 'react-router-dom';
+import { Plus, Pencil, Trash2, DoorOpen, Layers } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
 import * as unitService from '../../services/unitService';
@@ -12,9 +15,10 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { naturalCompare } from '../../lib/sort';
+import { toast } from '../../lib/toast';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
-import { UnitFormDrawer } from '@/components/ui/UnitFormDrawer';
+import { UnitFormDrawer } from '@/components/units/UnitFormDrawer';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -39,13 +43,18 @@ function residentsLabel(names: string[]) {
 export function Units() {
     const { activeCondoId } = useCondo();
     const [blocks, setBlocks] = useState<BackendBlock[]>([]);
+    /** Blocks answered for this condominium: null while loading, false when the request failed. */
+    const [blocksLoaded, setBlocksLoaded] = useState<{ condoId: string; ok: boolean } | null>(null);
     const [units, setUnits] = useState<BackendUnit[]>([]);
+    /** Whether `units` was fetched with any filter: decides the empty-state variant of the list on screen. */
+    const [unitsFiltered, setUnitsFiltered] = useState(false);
     /** Active residents' names per unit; null while loading or on error. */
     const [residentsByUnit, setResidentsByUnit] = useState<Map<string, string[]> | null>(null);
     const [residentsError, setResidentsError] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [refreshToken, setRefreshToken] = useState(0);
+    const [blocksRetry, setBlocksRetry] = useState(0);
 
     const [filterBlockId, setFilterBlockId] = useState('');
     const [filterNumber, setFilterNumber] = useState('');
@@ -53,13 +62,26 @@ export function Units() {
     const number = useDebouncedValue(filterNumber.trim());
     const floor = useDebouncedValue(filterFloor.trim());
     const [page, setPage] = useState(1);
+    const blocksState = blocksLoaded?.condoId === activeCondoId ? blocksLoaded : null;
+    // Only says "cadastre um bloco primeiro" when the API answered that there is none.
+    const noBlocks = !!blocksState?.ok && blocks.length === 0;
+    // Follows the filters the displayed list was fetched with, not the inputs: right after
+    // "Limpar filtros" the old (empty) list stays until the new one arrives (DS-19 review).
+    const hasFilters = unitsFiltered;
+
+    function clearFilters() {
+        setFilterBlockId('');
+        setFilterNumber('');
+        setFilterFloor('');
+        setPage(1);
+    }
 
     /** undefined: fechado; null: nova unidade. */
     const [formTarget, setFormTarget] = useState<BackendUnit | null | undefined>(undefined);
+    const form = useOverlayPresence(formTarget, formTarget !== undefined);
 
     const [deleteTarget, setDeleteTarget] = useState<BackendUnit | null>(null);
     const [deleting, setDeleting] = useState(false);
-    const [deleteError, setDeleteError] = useState<string | null>(null);
 
     useEffect(() => {
         if (!activeCondoId) return;
@@ -67,15 +89,19 @@ export function Units() {
         blockService
             .listBlocks(activeCondoId, 100)
             .then((result) => {
-                if (!cancelled) setBlocks([...result.items].sort((a, b) => naturalCompare(a.name, b.name)));
+                if (cancelled) return;
+                setBlocks([...result.items].sort((a, b) => naturalCompare(a.name, b.name)));
+                setBlocksLoaded({ condoId: activeCondoId, ok: true });
             })
             .catch(() => {
-                if (!cancelled) setBlocks([]);
+                if (cancelled) return;
+                setBlocks([]);
+                setBlocksLoaded({ condoId: activeCondoId, ok: false });
             });
         return () => {
             cancelled = true;
         };
-    }, [activeCondoId]);
+    }, [activeCondoId, blocksRetry]);
 
     useEffect(() => {
         if (!activeCondoId) return;
@@ -91,6 +117,7 @@ export function Units() {
             .then((result) => {
                 if (cancelled) return;
                 setUnits(result);
+                setUnitsFiltered(!!filterBlockId || !!number || !!floor);
                 setLoadError(null);
             })
             .catch((err) => {
@@ -153,14 +180,14 @@ export function Units() {
     async function handleDelete() {
         if (!activeCondoId || !deleteTarget) return;
         setDeleting(true);
-        setDeleteError(null);
         try {
             await unitService.deleteUnit(activeCondoId, deleteTarget.id);
+            toast.success(`Unidade ${deleteTarget.number} excluída`);
             setDeleteTarget(null);
             setRefreshToken((t) => t + 1);
         } catch (err) {
             setDeleteTarget(null);
-            setDeleteError(err instanceof ApiError ? err.message : 'Não foi possível excluir a unidade.');
+            toast.error(err instanceof ApiError ? err.message : 'Não foi possível excluir a unidade.');
         } finally {
             setDeleting(false);
         }
@@ -220,37 +247,50 @@ export function Units() {
                 </FormField>
             </div>
 
-            {deleteError && (
-                <p role="alert" className="text-caption text-danger">
-                    {deleteError}
-                </p>
-            )}
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
             {residentsError && (
-                <p className="text-xs text-muted-foreground -mt-4">
-                    Não foi possível carregar os moradores de cada unidade.
-                </p>
+                <Alert tone="warning">
+                    <p>Não foi possível carregar os moradores de cada unidade.</p>
+                </Alert>
             )}
 
             <Card padding="none">
-                {isLoading ? (
+                {isLoading || !blocksState ? (
                     <SkeletonList label="Carregando unidades..." />
                 ) : items.length === 0 ? (
-                    <EmptyState
-                        icon={<DoorOpen size={24} />}
-                        message={
-                            filterBlockId || number || floor
-                                ? 'Nenhuma unidade encontrada com esses filtros.'
-                                : 'Nenhuma unidade cadastrada ainda.'
-                        }
-                        action={
-                            !filterBlockId && !number && !floor && blocks.length > 0 ? (
+                    hasFilters ? (
+                        <EmptyState
+                            variant="no-results"
+                            title="Nenhuma unidade encontrada"
+                            description="Nenhuma unidade combina com os filtros de bloco, número e andar escolhidos."
+                            onClearFilters={clearFilters}
+                        />
+                    ) : noBlocks ? (
+                        <EmptyState
+                            icon={Layers}
+                            title="Cadastre um bloco primeiro"
+                            description="Toda unidade pertence a um bloco. Crie os blocos do condomínio e volte para cadastrar as unidades."
+                            action={
+                                <Button asChild>
+                                    <Link to="/syndic/blocks">
+                                        <Plus aria-hidden="true" />
+                                        Adicionar bloco
+                                    </Link>
+                                </Button>
+                            }
+                        />
+                    ) : (
+                        <EmptyState
+                            icon={DoorOpen}
+                            title="Nenhuma unidade cadastrada"
+                            description="Cadastre os apartamentos ou casas de cada bloco. Depois, vincule os moradores a eles."
+                            action={
                                 <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
                                     Adicionar unidade
                                 </Button>
-                            ) : undefined
-                        }
-                    />
+                            }
+                        />
+                    )
                 ) : (
                     <div className="divide-y divide-border">
                         {items.map((unit) => {
@@ -258,11 +298,11 @@ export function Units() {
                             return (
                                 <div key={unit.id} className="flex items-center gap-3 px-4 py-4 sm:px-6">
                                     <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-semibold text-foreground truncate">
+                                        <p className="text-body-sm font-semibold text-foreground truncate">
                                             {label}
                                             {unit.floor ? ` · ${unit.floor}º andar` : ''}
                                         </p>
-                                        <p className="text-xs text-muted-foreground truncate">
+                                        <p className="text-caption text-muted-foreground truncate">
                                             {blockName(unit.block_id)}
                                             {residentsByUnit && ` · ${residentsLabel(residentsByUnit.get(unit.id) ?? [])}`}
                                         </p>
@@ -275,10 +315,7 @@ export function Units() {
                                     />
                                     <IconButton
                                         variant="danger"
-                                        onClick={() => {
-                                            setDeleteError(null);
-                                            setDeleteTarget(unit);
-                                        }}
+                                        onClick={() => setDeleteTarget(unit)}
                                         title="Excluir"
                                         aria-label={`Excluir ${label} (${blockName(unit.block_id)})`}
                                         icon={<Trash2 />}
@@ -292,12 +329,18 @@ export function Units() {
                 <Pagination page={currentPage} lastPage={lastPage} total={sorted.length} onChange={setPage} />
             </Card>
 
-            {activeCondoId && formTarget !== undefined && (
+            {activeCondoId && form.mounted && (
                 <UnitFormDrawer
-                    key={formTarget?.id ?? 'new'}
+                    key={form.value?.id ?? 'new'}
+                    open={form.open}
                     condominiumId={activeCondoId}
-                    unit={formTarget}
+                    unit={form.value ?? null}
                     blocks={blocks}
+                    blocksStatus={!blocksState ? 'loading' : blocksState.ok ? 'ready' : 'error'}
+                    onRetryBlocks={() => {
+                        setBlocksLoaded(null);
+                        setBlocksRetry((t) => t + 1);
+                    }}
                     onClose={() => setFormTarget(undefined)}
                     onSaved={() => {
                         setFormTarget(undefined);

@@ -29,6 +29,15 @@ export function describeApiError(err: unknown, fallback: string): string {
 }
 
 /**
+ * Whether trying the same request again can work: no connection, rate limit
+ * or a server failure. A refusal (403, 404, 422) would only fail again, so
+ * the error toast offers "Tentar de novo" only for these (design-system §9.6).
+ */
+export function isRetryable(err: unknown): boolean {
+    return err instanceof ApiError && (err.status === 0 || err.status === 429 || err.status >= 500);
+}
+
+/**
  * The first message of each field of a 422. The residents endpoints answer
  * these in Portuguese (#15), ready for the panel.
  */

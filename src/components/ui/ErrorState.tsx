@@ -1,3 +1,4 @@
+import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 
 interface ErrorStateProps {
@@ -7,19 +8,21 @@ interface ErrorStateProps {
   className?: string;
 }
 
-/** Standard load error with "Tentar de novo" (FRONT #10). */
-export function ErrorState({ message, onRetry, className = '' }: ErrorStateProps) {
+/** Standard load error with "Tentar de novo" (FRONT #10): an `Alert` danger (§8, §9.6). */
+export function ErrorState({ message, onRetry, className }: ErrorStateProps) {
   return (
-    <div
-      role="alert"
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-2 ${className}`}
+    <Alert
+      tone="danger"
+      className={className}
+      action={
+        onRetry && (
+          <Button variant="secondary" size="sm" onClick={onRetry}>
+            Tentar de novo
+          </Button>
+        )
+      }
     >
-      <p className="flex-1 min-w-0 py-1">{message}</p>
-      {onRetry && (
-        <Button variant="secondary" size="sm" onClick={onRetry}>
-          Tentar de novo
-        </Button>
-      )}
-    </div>
+      <p>{message}</p>
+    </Alert>
   );
 }

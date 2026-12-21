@@ -8,6 +8,7 @@ import { formatDateTime, formatDuration } from '../../lib/format';
 import { getOccurrenceReport, REPORT_MAX_DAYS, type OccurrenceReport, type ReportTime } from '../../services/reportService';
 import { CATEGORY_LABELS, type OccurrenceCategory, type OccurrenceStatus } from '../../services/occurrenceService';
 import { OCCURRENCE_STATUS } from '../../lib/status';
+import { kpiDelta } from '@/lib/kpiDelta';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
@@ -200,7 +201,8 @@ function BarsCard({
 }
 
 function ReportBody({ report, printing }: { report: OccurrenceReport; printing: boolean }) {
-    const { opened, first_response, resolution, rating } = report;
+    const { opened, first_response, resolution, rating, previous, series } = report;
+    const days = report.period.days;
 
     const byCategory: BarDatum[] = (Object.entries(opened.by_category) as [OccurrenceCategory, number][])
         .map(([category, value]) => ({ label: CATEGORY_LABELS[category] ?? category, value }))
@@ -231,6 +233,8 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
                     icon={<Wrench strokeWidth={1.75} />}
                     label="Ocorrências registradas"
                     value={String(opened.total)}
+                    delta={kpiDelta({ current: opened.total, previous: previous?.opened.total, days, better: 'none' })}
+                    sparkline={series?.map((day) => day.opened)}
                     detail={`Criadas entre ${formatDay(report.period.from)} e ${formatDay(report.period.to)}`}
                 />
                 <StatCard
@@ -238,6 +242,14 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
                     icon={<Clock strokeWidth={1.75} />}
                     label="Até a 1ª resposta"
                     value={firstResponse.value}
+                    delta={kpiDelta({
+                        current: first_response.median_seconds,
+                        previous: previous?.first_response.median_seconds,
+                        days,
+                        better: 'down',
+                        kind: 'duration',
+                    })}
+                    sparkline={series?.map((day) => day.first_response_median_seconds)}
                     detail={firstResponse.detail}
                 />
                 <StatCard
@@ -245,6 +257,14 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
                     icon={<CheckCircle2 strokeWidth={1.75} />}
                     label="Até a resolução"
                     value={resolved.value}
+                    delta={kpiDelta({
+                        current: resolution.median_seconds,
+                        previous: previous?.resolution.median_seconds,
+                        days,
+                        better: 'down',
+                        kind: 'duration',
+                    })}
+                    sparkline={series?.map((day) => day.resolution_median_seconds)}
                     detail={resolved.detail}
                 />
                 <StatCard
@@ -252,13 +272,25 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
                     icon={<Star strokeWidth={1.75} />}
                     label="Avaliação do atendimento"
                     value={ratingValue}
+                    delta={kpiDelta({
+                        current: rating.count > 0 ? rating.average : null,
+                        previous: previous && previous.rating.count > 0 ? previous.rating.average : null,
+                        days,
+                        better: 'up',
+                        kind: 'score',
+                    })}
                     detail={ratingDetail}
                 />
             </div>
 
             {opened.total === 0 ? (
                 <Card padding="none">
-                    <EmptyState icon={<BarChart3 size={24} />} message="Nenhuma ocorrência registrada no período." />
+                    <EmptyState
+                        variant="no-results"
+                        icon={BarChart3}
+                        title="Nenhuma ocorrência no período"
+                        description="Os gráficos por categoria, status e prioridade aparecem quando há ocorrências registradas. Escolha um período maior acima."
+                    />
                 </Card>
             ) : (
                 <div className="grid grid-cols-1 gap-4">
@@ -277,7 +309,7 @@ function ReportBody({ report, printing }: { report: OccurrenceReport; printing: 
                 </div>
             )}
 
-            <section className="text-xs text-muted-foreground flex flex-col gap-1 break-inside-avoid">
+            <section className="text-caption text-muted-foreground flex flex-col gap-1 break-inside-avoid">
                 <h2 className="text-caption font-semibold text-foreground">Como os números são calculados</h2>
                 <p>Ocorrências registradas: criadas no período, com o status de hoje.</p>
                 <p>1ª resposta: tempo entre a abertura e a primeira resposta ao morador, das ocorrências respondidas pela primeira vez no período.</p>
@@ -401,8 +433,8 @@ export function Reports() {
                             type="button"
                             aria-pressed={preset === option.value}
                             onClick={() => choosePreset(option.value)}
-                            className={`min-h-11 px-3 cursor-pointer rounded-lg text-sm font-semibold transition-colors ${
-                                preset === option.value ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                            className={`min-h-11 px-3 cursor-pointer rounded-lg text-body-sm font-semibold transition-colors ${
+                                preset === option.value ? 'bg-card text-brand shadow-xs' : 'text-muted-foreground hover:text-foreground'
                             }`}
                         >
                             {option.label}

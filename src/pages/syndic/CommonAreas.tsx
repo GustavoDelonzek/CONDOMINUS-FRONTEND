@@ -1,19 +1,21 @@
 import { useEffect, useState } from 'react';
+import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
 import { Plus, Pencil, Trash2, MapPin, Users, Clock } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
 import * as commonAreaService from '../../services/commonAreaService';
 import type { BackendCommonArea, BookingRules } from '../../services/commonAreaService';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { EditCommonAreaDrawer } from '../../components/ui/EditCommonAreaDrawer';
+import { EditCommonAreaDrawer } from '../../components/common-areas/EditCommonAreaDrawer';
 import { formatDate } from '../../lib/format';
+import { toast } from '../../lib/toast';
 import { COMMON_AREA_STATUS } from '../../lib/status';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
-import { AddCommonAreaDrawer } from '@/components/ui/AddCommonAreaDrawer';
+import { AddCommonAreaDrawer } from '@/components/common-areas/AddCommonAreaDrawer';
 import { Card } from '@/components/ui/Card';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -44,11 +46,11 @@ export function CommonAreas() {
     const [refreshToken, setRefreshToken] = useState(0);
 
     const [createOpen, setCreateOpen] = useState(false);
+    const createPresence = useOverlayPresence(true, createOpen);
     const [editTarget, setEditTarget] = useState<BackendCommonArea | null>(null);
 
     const [deleteTarget, setDeleteTarget] = useState<BackendCommonArea | null>(null);
     const [deleting, setDeleting] = useState(false);
-    const [deleteError, setDeleteError] = useState<string | null>(null);
 
     useEffect(() => {
         if (!activeCondoId) return;
@@ -75,6 +77,7 @@ export function CommonAreas() {
     async function handleSaveEdit(payload: { name: string; capacity: number | null; booking_rules: BookingRules }) {
         if (!activeCondoId || !editTarget) return;
         await commonAreaService.updateCommonArea(activeCondoId, editTarget.id, payload);
+        toast.success(`Área comum ${payload.name} salva`);
         setEditTarget(null);
         setRefreshToken((t) => t + 1);
     }
@@ -82,14 +85,14 @@ export function CommonAreas() {
     async function handleDelete() {
         if (!activeCondoId || !deleteTarget) return;
         setDeleting(true);
-        setDeleteError(null);
         try {
             await commonAreaService.deleteCommonArea(activeCondoId, deleteTarget.id);
+            toast.success(`Área comum ${deleteTarget.name} excluída`);
             setDeleteTarget(null);
             setRefreshToken((t) => t + 1);
         } catch (err) {
             setDeleteTarget(null);
-            setDeleteError(err instanceof ApiError ? err.message : 'Não foi possível excluir a área comum.');
+            toast.error(err instanceof ApiError ? err.message : 'Não foi possível excluir a área comum.');
         } finally {
             setDeleting(false);
         }
@@ -107,11 +110,6 @@ export function CommonAreas() {
                 }
             />
 
-            {deleteError && (
-                <p role="alert" className="text-caption text-danger">
-                    {deleteError}
-                </p>
-            )}
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
 
             <Card padding="none">
@@ -119,8 +117,9 @@ export function CommonAreas() {
                     <SkeletonList label="Carregando áreas comuns..." />
                 ) : items.length === 0 ? (
                     <EmptyState
-                        icon={<MapPin size={24} />}
-                        message="Nenhuma área comum cadastrada ainda."
+                        icon={MapPin}
+                        title="Nenhuma área comum cadastrada"
+                        description="Cadastre salão de festas, churrasqueira e outros espaços para os moradores reservarem pelo WhatsApp."
                         action={
                             <Button onClick={() => setCreateOpen(true)} leftIcon={<Plus aria-hidden="true" />}>
                                 Adicionar área comum
@@ -135,8 +134,9 @@ export function CommonAreas() {
                                 <div key={area.id} className="relative flex items-center gap-3 px-4 sm:px-6 py-4">
                                     <div className="flex-1 min-w-0">
                                         {/* On the phone the buttons sit at the top right and the rules take the whole width (FRONT #43). */}
+                                        {/* eslint-disable-next-line design/spacing-scale -- pr-24 reserva o lugar dos dois IconButton absolutos (2 × 44 px + 8 px) no celular. */}
                                         <div className="flex items-center gap-2 flex-wrap min-h-11 sm:min-h-0 pr-24 sm:pr-0">
-                                            <p className="text-sm font-semibold text-foreground truncate">{area.name}</p>
+                                            <p className="text-body-sm font-semibold text-foreground truncate">{area.name}</p>
                                             {area.capacity !== null && (
                                                 <Badge tone="neutral" title="Capacidade">
                                                     <Users aria-hidden="true" />
@@ -162,9 +162,9 @@ export function CommonAreas() {
                                                 </ul>
                                             </div>
                                         ) : (
-                                            <p className="text-xs text-muted-foreground mt-1">Sem regras de reserva configuradas.</p>
+                                            <p className="text-caption text-muted-foreground mt-1">Sem regras de reserva configuradas.</p>
                                         )}
-                                        <p className="text-xs text-muted-foreground">Criado em {formatDate(area.created_at)}</p>
+                                        <p className="text-caption text-muted-foreground">Criado em {formatDate(area.created_at)}</p>
                                     </div>
                                     <div className="absolute top-4 right-2 sm:static flex sm:gap-3 shrink-0">
                                         <IconButton
@@ -175,10 +175,7 @@ export function CommonAreas() {
                                         />
                                         <IconButton
                                             variant="danger"
-                                            onClick={() => {
-                                                setDeleteError(null);
-                                                setDeleteTarget(area);
-                                            }}
+                                            onClick={() => setDeleteTarget(area)}
                                             title="Excluir"
                                             aria-label={`Excluir ${area.name}`}
                                             icon={<Trash2 />}
@@ -193,8 +190,9 @@ export function CommonAreas() {
 
             <EditCommonAreaDrawer area={editTarget} onClose={() => setEditTarget(null)} onSubmit={handleSaveEdit} />
 
-            {activeCondoId && createOpen && (
+            {activeCondoId && createPresence.mounted && (
                 <AddCommonAreaDrawer
+                    open={createPresence.open}
                     condominiumId={activeCondoId}
                     onClose={() => setCreateOpen(false)}
                     onCreated={(area) => {

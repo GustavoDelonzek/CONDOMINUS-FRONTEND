@@ -22,7 +22,8 @@ regras.
 1. **Só tokens.** Cor, espaçamento, raio, sombra, tamanho de fonte e z-index vêm dos tokens
    (§3–§7). Não use hex em `className`, valores arbitrários (`text-[11px]`, `w-[372px]`,
    `shadow-[...]`, `z-[60]`) nem famílias cruas do Tailwind para estado (`bg-red-50`,
-   `text-amber-600`). Exceções estão listadas no §3.6.
+   `text-amber-600`). Exceções estão listadas no §3.6. O `npm run lint` acusa a violação como
+   erro (lint de design, §11, Fase 4).
 2. **Só componentes do catálogo.** Botão, campo, badge, card, modal, drawer, tabs, tabela e
    cabeçalho de página vêm de `src/components/ui` (§8). Se falta um, crie-o no catálogo; não
    resolva com `className` dentro da página.
@@ -139,12 +140,12 @@ os rótulos e os tons dali; nenhuma página guarda mapa próprio. Tabela tom →
 
 | Tom | Onde aparece hoje |
 |---|---|
-| brand | Reserva selecionada na barra de disponibilidade (`solid`); unidade do solicitante; contadores; eventos comuns da linha do tempo |
+| brand | Reserva selecionada na barra de disponibilidade (`solid`); reserva confirmada no calendário semanal (`RESERVATION_CALENDAR_TONE`, §9.9); unidade do solicitante; contadores; resposta ao morador na conversa da ocorrência (`primary-soft`); ponto de ocorrência sem resposta na lista |
 | danger | Ocorrência de prioridade alta; reserva recusada; horário ocupado na barra (confirmada ou bloqueada); WhatsApp desconectado; comunicado que falhou; falha ao notificar o morador; prazo de resposta estourado |
-| warning | Ocorrência aberta; prioridade média; reserva aguardando aprovação; horário que pode entrar em conflito na barra; WhatsApp conectando ou não confirmado; morador que contestou a unidade; nota interna |
+| warning | Prazo de resposta nas últimas 12 h; ocorrência aberta; prioridade média; reserva aguardando aprovação (também no calendário); horário que pode entrar em conflito na barra; WhatsApp conectando ou não confirmado; morador que contestou a unidade; nota interna |
 | success | Ocorrência resolvida; reserva confirmada; WhatsApp conectado; morador ativo; comunicado enviado; morador notificado |
-| info | Ocorrência em andamento; comunicado na fila; informação pedida ao morador |
-| neutral | Ocorrência encerrada; prioridade baixa; reserva cancelada, concluída, expirada ou bloqueada; morador inativo; vínculo (proprietário, inquilino, dependente, porteiro); categoria; área comum inativa; comunicado com pedido de saída |
+| info | Ocorrência em andamento; comunicado na fila |
+| neutral | Prazo de resposta em dia; ocorrência encerrada; prioridade baixa; reserva cancelada, concluída, expirada ou bloqueada (no calendário, concluída e bloqueio); morador inativo; vínculo (proprietário, inquilino, dependente, porteiro); categoria; área comum inativa; comunicado com pedido de saída |
 
 Na lista, o status vai em `soft` com `dot` e a prioridade em `outline`, para não confundir os dois
 quando aparecem lado a lado.
@@ -162,7 +163,8 @@ tokens via `var(--…)`, nunca hex no JSX.
 - `BotPosterModal` (cartaz impresso): neutros fixos para impressão.
 - Cores de avatar (`lib/avatar.ts`): variedade decorativa, sem significado de estado.
 
-Toda exceção nova é registrada aqui no mesmo PR.
+Toda exceção nova é registrada aqui no mesmo PR. As três ficam no `eslint.config.js` como override
+por arquivo, que desliga só `design/no-hex-color` e `design/no-raw-color` (§11, Fase 4).
 
 ---
 
@@ -247,7 +249,8 @@ Botão, input, select e search seguem a mesma tabela, para que alinhem lado a la
 
 ### 6.3 Avatar
 
-24 px (inline), 32 px (lista), 40 px (cabeçalho de detalhe).
+24 px (inline), 32 px (lista), 40 px (cabeçalho de detalhe). O `InitialsAvatar` tem `sm` 32 px e `md`
+40 px, e o `SkeletonList` com `avatar` finge o de lista (32 px).
 
 ### 6.4 Alvo de toque
 
@@ -289,7 +292,7 @@ Fora da escala: `rounded` (sem sufixo), `rounded-2xl` e `rounded-3xl`.
 | `z-overlay` | 40 | Fundo escurecido |
 | `z-modal` | 50 | Modal e drawer |
 | `z-popover` | 60 | Popover e select dentro de modal |
-| `z-toast` | 70 | Toasts e o aviso flutuante de pendências (`PendingAlerts`) |
+| `z-toast` | 70 | Toasts, o aviso flutuante de pendências (`PendingAlerts`) e o link "Pular para o conteúdo" quando focado |
 
 Não use `z-10`…`z-50` numéricos. O header fica em `z-header` e cria o próprio contexto de
 empilhamento, então os menus dele (`z-dropdown`) se comparam só entre si; a coluna de lista
@@ -314,6 +317,13 @@ Anel de 2 px em `--ring` com offset de 2 px, só com `:focus-visible` (já globa
 Ficam em `src/components/ui`. A base é **shadcn/ui** (Radix + Tailwind), copiada para dentro do
 projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (decisão D1, §10).
 
+`src/components/ui` guarda **só os primitivos do catálogo**. Drawers, modais e peças de uma tela
+ficam em `src/components/<domínio>` (`blocks`, `units`, `common-areas`, `residents`,
+`reservations`, `announcements`, `tickets`, `whatsapp`, `admin`), e as telas de estado do app
+(carregando, página não encontrada, falha de sessão ou de chunk) em `src/components/app`. Todos são
+montados com os primitivos daqui. Todo componente de `src/components/ui` aparece na página de
+catálogo (§8.6).
+
 | Componente | API principal | Substitui | Issue |
 |---|---|---|---|
 | `Button` | `variant: primary \| secondary \| ghost \| danger \| success \| link`, `size: sm \| md \| lg`, `loading` | 75 combinações de classe | #36 |
@@ -324,13 +334,15 @@ projeto e ajustada aos tokens daqui. Ela traz teclado, foco e ARIA prontos (deci
 | `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `SearchInput`, `Label` | `invalid`, `size` (`Input`, `Select`); `label` e `description` (`Checkbox`, `Switch`) | 11 `inputClass` | #38 |
 | `Badge` | `tone: neutral \| brand \| success \| warning \| danger \| info`, `variant: soft \| solid \| outline`, `size: sm (12 px) \| md (14 px)`, `dot`, `asChild`; raio `rounded-sm`, sem caixa alta | 4 formatos | #39 |
 | `PageContainer`, `PageHeader` | `width: full \| reading`, `fill`; `title`, `description`, `actions`, `breadcrumb`, `titleId` | 5 estilos de título | #40 |
-| `Card`, `CardHeader`, `StatCard` | `padding: none \| sm \| md \| lg`, `flat`, `as`; `label`, `value`, `icon`, `tone`, `detail`, `delta`, `loading`, `size: sm \| md`, `to` | 3 receitas, `MetricCard` | #40 |
+| `Card`, `CardHeader`, `StatCard`, `Sparkline` | `padding: none \| sm \| md \| lg`, `flat`, `as`; `label`, `value`, `icon`, `tone`, `detail`, `delta` (`kpiDelta`), `sparkline`, `loading`, `size: sm \| md`, `to` | 3 receitas, `MetricCard` | #40, #51 |
 | `DataList` | `columns` (`header`, `cell`, `mobile`, `align`), `items`, `getKey`, `label`, `loading`, `empty`, `breakpoint: md \| lg \| xl` | tabelas com scroll horizontal | #40 |
 | `Skeleton`, `SkeletonList`, `Spinner` | `className`; `rows`, `avatar`, `label`; `size`, `label` | 20 "Carregando..." | #40 |
-| `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (`count` `null` enquanto carrega). Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. Os toggles avulsos (período do Relatório, "Sem resposta", resposta/nota interna, dia e horário da reserva) usam o mesmo `aria-pressed`. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo**, o que nenhuma tela faz hoje | `SegmentedTabs` misto | #42 |
+| `SegmentedTabs` | `label` (nome do grupo), `value`, `onChange`, `options` (`count` `null` enquanto carrega; sem `count`, só o rótulo). Filtro de escolha única sobre a lista: `role="group"` com nome e botões `aria-pressed`; Tab passa entre as opções e Enter/Espaço escolhe. Os toggles avulsos (período do Relatório, "Sem resposta", resposta/nota interna, dia e horário da reserva) usam o mesmo `aria-pressed`. A alternância "Lista \| Calendário" das Reservas (#53) usa o mesmo componente, sem contador: troca a visualização dos mesmos dados, como um botão de alternância. Abas WAI-ARIA (`tablist`/`tab`, setas) só quando trocarem de **conteúdo** | `SegmentedTabs` misto | #42, #53 |
 | `InfoDisclosure` | `children` (gatilho visível, ex.: `Badge`), `info` (explicação curta) | `title` como única explicação | #42 |
-| `Toast` (sonner) | `toast.success/error` | nenhum retorno hoje | a criar |
-| `EmptyState`, `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; alinhar aos tokens. `EmptyState` aceita `action` (ex.: "Adicionar bloco") | — | #40, #43 |
+| `Toaster` / `toast` (sonner) | `toast.success(título, { description, long })`, `toast.warning`, `toast.error(título, { description, onRetry })` de `@/lib/toast`; `Toaster` montado uma vez no `App` | avisos de sucesso ad hoc (Comunicados, Moradores, admin) e ações sem retorno | #48 |
+| `EmptyState` | `title`, `description`, `variant: first-use \| no-results \| all-clear`, `icon` (componente lucide), `action`, `onClearFilters`, `clearLabel`, `size: sm \| md`; ilustração em SVG com tokens, `aria-hidden` (§9.10) | ícone e frase soltos | #40, #54 |
+| `Alert` | `tone: info \| success \| warning \| danger`, `title`, `icon` (lucide ou `false`), `action`, `variant: inline \| banner`, `live: alert \| status \| none` (§9.6) | caixas de aviso com `bg-destructive/10`, `bg-amber-50` e `-mt-4` | #49 |
+| `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; `ErrorState` é um `Alert` `danger` com "Tentar de novo" | — | #40, #43, #49 |
 
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
 telas. Variante nova se adiciona no componente, não com `className` na tela.
@@ -398,6 +410,13 @@ de 200–250 ms e saída de 150 ms; com movimento reduzido, só fade (§7.4). Pa
 um formulário receber o foco ao abrir, marque-o com `data-autofocus` (não use `autoFocus`: ele
 rouba o elemento para onde o foco volta). Para impedir o fechamento enquanto salva, ignore o
 `onOpenChange(false)` durante o `loading`.
+
+**Saída animada (#49).** O `open` é sempre controlado. Overlay que a página abre por estado
+(`{alvo && <Drawer />}`) passa por `useOverlayPresence(valor, aberto)`
+(`src/components/ui/useOverlayPresence.ts`): ele mantém o drawer montado com `open={false}` durante a
+saída de 150 ms, com o último valor (o título não troca), e desmonta em seguida para o próximo abrir
+limpo. Os drawers recebem `open` (padrão `true`). O `ConfirmDialog` congela título, mensagem e
+botão enquanto fecha, então `Excluir ${alvo?.name ?? 'bloco'}?` não volta ao texto genérico na saída.
 
 **O que não é Button:** item de lista ou de menu, opção de seleção (cards de condomínio, horários,
 dias), abas e controles segmentados (`aria-pressed`) e item de navegação. Esses usam o componente
@@ -476,8 +495,8 @@ os botões na mesma linha também no celular.
 | `as` | `div` (padrão), `section`, `article`, `aside`, `li` |
 
 Elemento que não pode ser `Card` (ex.: `<form>` que é o próprio card do login) usa
-`cardVariants({ padding })` no `className`. `CardHeader` dá o título do card (`h2` por padrão ou
-`h3`, estilo `h3`), `description` em `caption` e `actions` à direita.
+`cardVariants({ padding })` no `className`. `CardHeader` dá o título do card (`h2` por padrão, `h3` ou `h4`,
+sempre no estilo `h3`), `description` em `caption` e `actions` à direita.
 
 **StatCard.** Número ou dado em destaque dentro de um `Card`. `size="md"` (padrão) é o KPI: ícone
 num círculo do `tone` (`softToneClasses`, §3.3), rótulo em `body-sm` 500, valor em `text-display`
@@ -485,6 +504,23 @@ com `tabular-nums`, `detail` e `delta` (`{ label, tone }`) em `caption`. `size="
 detalhe (Categoria, Data, Horário): ícone à esquerda, rótulo em `caption`, valor em `text-h3`.
 `loading` troca valor e detalhe por skeleton; `to` torna o card inteiro um link; `flat` como no
 `Card`. Ícone: lucide de 20 px com `strokeWidth={1.75}` (§6.2).
+
+**Variação e sparkline (#51).** O `delta` compara o KPI com o período de mesmo tamanho logo antes
+e é montado por `kpiDelta` (`src/lib/kpiDelta.ts`), nunca à mão:
+
+- **Texto explícito com seta:** "↓ 18% vs. 30 dias anteriores" (seta `ArrowUp`/`ArrowDown`/`Minus` de
+  12 px, `aria-hidden`), e uma frase completa para o leitor de tela ("Queda de 18% em relação aos 30
+  dias anteriores: melhora"). Porcentagem quando o anterior não é zero; com anterior zero, a
+  diferença no próprio valor ("5", "2 h"); na avaliação, em pontos ("0,3 ponto").
+- **Cor pelo significado, não pelo sinal:** `better: 'down'` em tempos (cair é bom → `success`),
+  `'up'` na avaliação, `'none'` em volumes (registradas, conversas do bot → `neutral`).
+- **Sem dado anterior** (a API manda `previous: null` quando o condomínio não tem histórico antes do
+  período, ou a mediana anterior é nula): "— vs. 30 dias anteriores", nunca "0%". KPI que é o estado
+  de agora (abertas, pendentes) não tem `delta`.
+- **Sparkline** (`Sparkline.tsx`, recharts): a série diária do período, linha `--chart-1` com área
+  leve, sem eixos nem tooltip, `aria-hidden`, 32 px de altura, abaixo do valor, que continua sendo a
+  informação principal. Some na impressão e com menos de 2 dias com dado. O `StatCard` a carrega
+  com `lazy`, então o recharts não entra no bundle inicial.
 
 **DataList.** Lista de registros responsiva (§9.7): `<table>` a partir do `breakpoint` e `<ul>` de
 cards abaixo dele, com as colunas declaradas uma vez. Nunca scroll horizontal. Vai dentro de
@@ -505,6 +541,14 @@ Comunicados, para a tabela não ficar espremida ao lado do menu recolhido; `xl` 
 não cabe em 1024 px, como Moradores). Ação de
 linha é `IconButton` com o nome do item no `aria-label` ("Editar Ana Ribeiro").
 
+**Alert** (`src/components/ui/Alert.tsx`, #49). Aviso que fica na tela: fundo `soft` do tom, borda
+`accent`, ícone de 20 px e título 600 em `soft-foreground`, corpo em `foreground` (`body-sm`).
+`variant="inline"` (padrão) é a caixa `rounded-lg` no conteúdo ou no formulário (erro geral acima do
+rodapé, carga parcial, envio gradual); `variant="banner"` é a faixa de largura total do topo do layout
+(WhatsApp desconectado, §9.6). O papel ARIA vem do tom: `danger` é `alert`, os outros `status`;
+`live="none"` para aviso que já chega com a página. A cor nunca é o único sinal: ícone e texto vêm
+sempre. Página não monta caixa de aviso à mão.
+
 **Skeleton e Spinner.** `Skeleton` é um bloco `bg-muted` com `animate-pulse` (parado com
 `prefers-reduced-motion`), decorativo (`aria-hidden`); o formato vem do `className`. Quem anuncia
 o carregamento é o contêiner: `SkeletonList` (`rows`, `avatar`, `label`, `divided`) já é um
@@ -512,6 +556,52 @@ o carregamento é o contêiner: `SkeletonList` (`rows`, `avatar`, `label`, `divi
 formato conhecido (página carregando, convite do cartaz); com `label`, vira `role="status"`. Lista
 e card usam skeleton, nunca texto "Carregando...". Contadores de abas (`SegmentedTabs`) recebem
 `count: null` enquanto carregam e mostram "(–)", nunca um "(0)" provisório (§9.5).
+
+### 8.5 Toast
+
+`src/components/ui/Toaster.tsx` (o `<Toaster>` do `sonner`, wrapper `sonner` do shadcn/ui) e
+`src/lib/toast.ts` (o `toast` que as telas chamam). As telas **não** importam o `sonner` direto: as
+durações e o "Tentar de novo" ficam num lugar só.
+
+- **Aparência:** o sonner roda sem estilo próprio (`unstyled`); o toast é um card (`bg-card`, borda,
+  `rounded-lg`, elevação 2 `shadow-md`), texto `body-sm`, título 500 e descrição em
+  `muted-foreground`. Ícone de 20 px no tom do §3.3 (`text-success`, `text-danger`, `text-warning`):
+  o ícone e o texto dizem o tipo, não só a cor. "Tentar de novo" é `Button secondary sm`; o fechar é
+  `IconButton` (44 px no celular, 32 px no desktop) com `aria-label="Fechar aviso"`.
+- **Posição:** canto inferior direito, 24 px das bordas no desktop. No celular (até 600 px) ocupa a
+  largura com 16 px de margem. Enquanto existe o bottom nav (abaixo de `md`), o toast fica 16 px
+  **acima** dele: o nav tem `data-bottom-nav` e o `index.css` sobe `--toast-offset-bottom` para
+  80 px. Sem bottom nav (login, seleção de condomínio), 16 px da borda.
+- **Camada:** `z-toast` (§7.3), pela variável `--z-toast`, porque o CSS do sonner fica fora das
+  camadas do Tailwind e teria de ser sobrescrito no `index.css`.
+- **Movimento:** entrada de 250 ms `ease-out` e saída de 150 ms (§7.4). Com
+  `prefers-reduced-motion`, só fade (o sonner, sozinho, cortaria toda a transição).
+- **Acessibilidade:** a região é uma `<section aria-live="polite">` ("Notificações (Alt+T)"):
+  o leitor de tela anuncia o toast sem tirar o foco de onde está. O tempo pausa com o mouse em cima
+  e com a aba escondida; Alt+T leva o foco até os toasts.
+- **Durações:** sucesso 4 s; erro, aviso e sucesso com `long` (descrição para ler, ex.: quantos vão
+  receber o comunicado) 8 s.
+
+### 8.6 Página de catálogo (`/dev/design-system`)
+
+Documentação viva do design system (#50), em `src/pages/dev/DesignSystemCatalog.tsx` e
+`src/pages/dev/catalog/`. Abra http://localhost:5173/dev/design-system com o `npm run dev`
+rodando; não precisa de login nem chama a API (salvar, excluir e confirmar só simulam a espera e
+mostram o toast).
+
+- **Fundamentos:** cores lidas do `index.css` em tempo de execução, com o contraste de cada par
+  calculado pela fórmula da WCAG (mudou um token, o número muda junto), escala tipográfica,
+  espaçamento, raio, elevação, camadas, ícones e movimento.
+- **Componentes e padrões:** todos os de `src/components/ui`, com variantes, tamanhos e estados
+  (desabilitado, carregando, erro, vazio), `Dialog`, `Sheet` e `ConfirmDialog` abríveis e os toasts.
+  Cada item tem link para a seção deste documento.
+- **Larguras de teste:** o seletor no cabeçalho mostra o catálogo num iframe de 390, 1024, 1366 ou
+  1920 px (§9.2).
+- **Só em desenvolvimento:** o `App` registra a rota só com `import.meta.env.DEV`, com import
+  `lazy`. No build de produção a condição vira `false` e o Rollup descarta o import: o chunk não
+  aparece no `dist` e o endereço cai em "Página não encontrada".
+
+Componente novo ou variante nova no catálogo entra também nesta página, no mesmo PR.
 
 ---
 
@@ -528,6 +618,17 @@ PageContainer
 
 - Páginas de lista e dashboard ocupam a largura toda até `max-w-screen-2xl`. Formulários e
   leitura usam `max-w-3xl`.
+- **Moldura do painel (`AppShell`, #44):** síndico e admin usam o mesmo `AppShell`
+  (`src/components/layout`), que muda só os itens do menu (`navigation.ts`) e o header. Menu
+  lateral a partir de `md` (ícones com dica até `lg`, ícone e nome em `lg+`); abaixo de `md`, barra
+  inferior de 64 px, com "Mais" (folha inferior) quando os itens não cabem: o síndico mostra Início,
+  Ocorrências e Reservas na barra; o admin, com dois itens, mostra os dois. O header (`AppHeader`)
+  traz o caminho "Início / Página" (no celular, logo e nome da página), a troca de condomínio e o
+  menu do usuário, com nome, papel e iniciais lidos do usuário logado. O `h1` é sempre o do
+  `PageHeader`, nunca o do header.
+- **"Pular para o conteúdo"** (#49, WCAG 2.4.1): o primeiro foco do `AppShell` é um link escondido
+  (`sr-only`) que aparece no canto superior esquerdo ao receber o foco e leva o foco à área de
+  conteúdo (`#conteudo`), sem passar pelo menu nem pelo header.
 - **Mestre-detalhe** (Ocorrências, Reservas):
   - abaixo de `lg`: uma coluna, com "voltar";
   - `lg`: lista de 320 px + detalhe;
@@ -553,7 +654,7 @@ PageContainer
 - Rodapé de `Sheet` e `Dialog`: secundário à esquerda e primário à direita; no celular, primário
   em largura total, empilhado acima.
 - Depois de salvar: o `Sheet` fecha, aparece um toast de sucesso e o item novo fica destacado na
-  lista.
+  lista. O destaque do item novo ainda não existe (só o toast e a lista recarregada).
 
 ### 9.4 Ações destrutivas
 
@@ -569,11 +670,14 @@ abas mostram skeleton enquanto carregam, nunca "(0)" provisório.
 
 | Situação | Padrão |
 |---|---|
-| Ação concluída | Toast de sucesso (4 s) |
-| Erro de ação | Toast de erro com a mensagem da API e "Tentar de novo" quando fizer sentido |
+| Ação concluída | Toast de sucesso (4 s), com o nome ou o protocolo do item ("Bloco A excluído", "Reserva aprovada · RES-…") |
+| Ação concluída com algo a saber | Toast de aviso (8 s), ex.: morador cadastrado com telefone que não é celular |
+| Erro de ação fora de formulário (excluir, desativar, reativar, aprovar, concluir) | Toast de erro (8 s) com a mensagem da API; "Tentar de novo" só quando repetir pode dar certo (sem conexão, limite de requisições, erro 5xx: `isRetryable` em `lib/apiErrors.ts`) |
+| Erro ao enviar formulário (`Sheet`, `Dialog`, compositor) | **No próprio formulário**, que continua aberto com o que foi digitado: campo com erro pelo `FormField`, erro geral acima do rodapé. Não vira toast |
 | Erro de carregamento | `ErrorState` no lugar do conteúdo |
 | Botão processando | `Button loading` (spinner + desabilitado) |
-| Alerta persistente do sistema (WhatsApp caiu) | Banner no topo, compacto no celular (uma linha + ação); **não** repetir no conteúdo |
+| Alerta persistente do sistema (WhatsApp caiu) | `Alert variant="banner"` no topo, compacto no celular (uma linha + ação); **não** repetir no conteúdo |
+| Aviso dentro da página ou do formulário (carga parcial, erro geral do formulário, condição para agir) | `Alert` `inline` no tom do §3.4 |
 
 ### 9.7 Listas e tabelas
 
@@ -585,6 +689,112 @@ abas mostram skeleton enquanto carregam, nunca "(0)" provisório.
 
 Histórico do WhatsApp e linha do tempo da ocorrência em **balões** (morador à esquerda,
 síndico/bot à direita), com o markdown do WhatsApp renderizado (`*negrito*`, `_itálico_`).
+
+**Conversa da ocorrência** (`src/components/tickets/OccurrenceConversation.tsx`, #52; referências:
+Front, Intercom, Help Scout):
+
+- **Morador** (descrição de abertura, informação nova, anexo): à esquerda, fundo `--muted`.
+- **Resposta ao morador:** à direita, fundo `--primary-soft`.
+- **Nota interna:** à direita, fundo `warning-soft` com borda tracejada `warning-accent` e o rótulo
+  "Nota interna" com cadeado. Nota do sistema sai como "Sistema".
+- **Mudança de status e registro:** divisória discreta no meio (linha `--border` e texto `caption`
+  `muted-foreground`), com o motivo do encerramento quando houver.
+- **Aviso pelo WhatsApp:** embaixo da mensagem ou da mudança que ele levou ao morador
+  (`payload.events`), com ícone e texto ("Morador avisado pelo WhatsApp", "Não foi enviado pelo
+  WhatsApp: motivo") em `success` ou `danger`.
+- O lado não é o único sinal: cada balão traz nome e hora, e o leitor de tela ouve o papel
+  ("Morador", "Resposta ao morador", "Nota interna"). A lista é um `<ol aria-label="Conversa">`, e o
+  campo de resposta fica logo abaixo, no mesmo card.
+
+**Prazo de resposta na lista** (`src/lib/responseDeadline.ts`, `ResponseDeadlineBadge`, #52). A API
+não tem prazo configurável: o padrão fixo é de **48 h** para a primeira resposta, contado do
+registro, para ocorrência aberta ou em andamento sem resposta. Tom pela urgência, sempre com ícone
+e texto: `neutral` "Responder em 30 h" (relógio), `warning` nas últimas 12 h (despertador) e
+`danger` "Atrasada há 2 h" (alerta). O mapa estado → `{ label, tone }` fica em
+`OCCURRENCE_RESPONSE_DEADLINE` (`lib/status.ts`). Ocorrência sem resposta tem o título em 600 e um
+ponto da marca antes dele (padrão de não lido), com "Sem resposta" para o leitor de tela. Prazo por
+condomínio é trabalho futuro.
+
+**Atalhos** (só com o foco na área deles, nunca dentro de campo de texto, WCAG 2.1.4): `j`/`k`
+passam para a próxima ou a anterior na lista (lado a lado, abrindo-a no detalhe) e `r`, no detalhe,
+leva ao campo de resposta. Os itens e o campo declaram `aria-keyshortcuts`.
+
+### 9.9 Calendário semanal de reservas
+
+`src/components/reservations/ReservationWeekCalendar.tsx` e `src/lib/reservationCalendar.ts` (#53;
+referências: Cal.com e Google Calendar, semana por recurso). Na página de Reservas, o
+`SegmentedTabs` "Visualização" alterna **Lista** (mestre-detalhe, §9.1) e **Calendário**; a escolha
+fica na URL (`?visao=calendario`).
+
+- **Uma área por vez** (`Select` "Área comum") e uma semana de segunda a domingo, com "Semana
+  anterior", "Ir para esta semana" e "Próxima semana". Dias e horários no fuso do condomínio (o que a
+  API devolve em `availability.meta.timezone`), não no do navegador.
+- **Linhas = períodos da área** (`booking_rules.slots`, ou "Dia inteiro" de `opens_at` a `closes_at`,
+  como a API monta), **colunas = dias**. Cada célula é:
+  - **ocupada:** a reserva pendente (`warning`), confirmada (`brand`), concluída (`neutral`) ou o
+    bloqueio (`neutral`, com cadeado), com o status e a unidade escritos. Recusada, cancelada e
+    expirada liberam o horário e não aparecem. Reserva fora dos períodos (período antigo, bloqueio de
+    horário livre) entra numa linha "Fora dos horários";
+  - **livre:** botão "Livre" com borda tracejada (`--input`) e texto `--primary`, quando a API oferece
+    o período para uma reserva feita agora (`GET /common-areas/{id}/availability`);
+  - **indisponível:** texto `muted-foreground`: passou, está antes da antecedência mínima, depois da
+    máxima, ou a área está inativa.
+- **Clique:** na reserva, abre o detalhe na visualização de lista, com "Voltar ao calendário"
+  (o foco vai ao título do detalhe e volta à mesma reserva no calendário); no horário livre, abre
+  "Nova reserva" com área, dia e período já escolhidos. A reserva criada ali faz o calendário
+  recarregar.
+- **Responsivo:** a partir de `xl` (1280 px), tabela com colunas fixas (`table-fixed`), sem scroll
+  horizontal. Abaixo de `xl`, agenda por dia (`h3` por dia e lista de períodos), em duas colunas a
+  partir de `md`: em 1024 px, com o menu lateral, cada dia teria menos de 90 px e o status quebraria
+  em três linhas.
+- **Acessibilidade:** a tabela tem `<caption>` (área e semana), cabeçalhos de linha e de coluna e
+  `aria-current="date"` no dia de hoje. Cada reserva lê o rótulo completo (status, unidade, área,
+  dia, horário e protocolo; o que não aparece fica em `sr-only`, para o nome acessível começar pelo
+  texto visível, WCAG 2.5.3) e cada horário livre diz o que reserva. Tab passa pelos itens e as
+  setas andam pela grade (direita e esquerda entre os dias, cima e baixo entre os períodos; Home e
+  End vão ao começo e ao fim da linha). A legenda repete os rótulos: a cor nunca é o único sinal.
+- **Estados:** skeleton na primeira carga; ao trocar de semana, a anterior fica esmaecida até a nova
+  chegar; erro com "Tentar de novo"; sem área cadastrada, `EmptyState` com "Cadastrar área comum".
+- Sem biblioteca de calendário: a grade é uma `<table>` com os tokens daqui, e o custo de uma lib
+  (bundle, tema, acessibilidade própria) não compensava para períodos fixos.
+
+### 9.10 Estados vazios
+
+`src/components/ui/EmptyState.tsx` (#54; referências: Atlassian e Material, "empty states"). Toda
+lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
+
+- **Peças:** ilustração leve, título curto (`h3`; `body-sm` 600 no `size="sm"`), **uma** frase de
+  orientação (`body-sm` `muted-foreground`, até `max-w-sm`) e a ação principal quando houver.
+- **Ilustração:** SVG em linha, sem imagem externa: disco no tom da variante, órbita tracejada,
+  pontos decorativos, um "prato" `--card` com o ícone da lista (40 px no `md`, 32 px no `sm`, traço
+  1,5, §6.2) e um selo da variante. Só tokens (`fill-primary-soft`, `stroke-success-accent`...),
+  decorativa (`aria-hidden`); o texto informa. Título e orientação ficam num `role="status"`.
+- **Variantes:**
+
+| Variante | Quando | Tom e selo | Ação |
+|---|---|---|---|
+| `first-use` (padrão) | Ainda não existe nada (ou nada nesta aba). Ensina o que aparece ali | Marca, selo "+" (sem `action`, sem selo: o "+" promete uma ação) | A de criar ("Adicionar bloco", "Escrever comunicado", "Registrar reserva"), `primary`. Se falta um pré-requisito, leva a ele ("Cadastre um bloco primeiro" → "Adicionar bloco") |
+| `no-results` | A busca ou o filtro não achou nada, mas existem itens | Neutro, selo lupa | "Limpar filtros" (`secondary`, `onClearFilters`), que limpa busca e filtros; "Limpar busca" quando só há busca |
+| `all-clear` | Nada pendente: nenhuma ocorrência aberta, nenhuma reserva para decidir, "Tudo em dia" no Início | Success, selo de visto | Nenhuma: o tom é positivo, não há o que fazer |
+
+- **Tamanho:** `md` (padrão) na área de uma lista; `sm` na coluna do mestre-detalhe (Ocorrências,
+  Reservas), em painel e em trecho de detalhe (destinatários de um comunicado).
+- **A variante segue a lista exibida**, não os campos: ela é decidida pela busca, filtros e aba com
+  que a lista na tela foi buscada. Logo depois de "Limpar filtros" a lista vazia antiga continua até
+  a nova chegar, e o vazio não pode trocar para um falso "nenhum cadastrado" nesse intervalo.
+- **"Limpar filtros" aqui é `secondary`, não `ghost`** (§8.1): no vazio é a única ação e precisa
+  ser vista.
+- **Texto** (§1.12): título sem ponto final ("Nenhum bloco cadastrado"); a orientação diz o que vai
+  aparecer ali e como começar. Nas listas que se enchem pelo WhatsApp (Ocorrências, Reservas,
+  histórico do bot) ela explica que os moradores usam o WhatsApp.
+- **Onde está (inventário, #54):** Início (`all-clear`); Ocorrências por aba (aberta e sem
+  resposta: `all-clear`; andamento, resolvidas, encerradas e "Todas": `first-use`; com busca ou
+  filtro: `no-results`); Reservas (pendentes: `all-clear`; "Todos": `first-use` com "Registrar
+  reserva"; sem área comum: leva ao cadastro; com busca ou filtro: `no-results`) e calendário sem
+  área; Moradores (sem cadastro, com "Cadastrar morador" e "Importar CSV"; aba de inativos; busca);
+  Unidades (sem bloco, sem unidade, filtros); Blocos; Áreas comuns; Comunicados e destinatários;
+  WhatsApp (histórico); Relatório (período sem ocorrência: `no-results`); admin, Condomínios
+  (sem cadastro e busca); seleção de condomínio sem vínculo.
 
 ---
 
@@ -598,6 +808,7 @@ síndico/bot à direita), com o markdown do WhatsApp renderizado (`*negrito*`, `
 | D4 | Tons 600/700 para fundo com texto branco | Os tons 500 da referência não passam AA |
 | D5 | Dark mode fora do escopo do TCC (#45) | Sem uso nem teste; manter dobra o custo de cada token |
 | D6 | Inter self-hosted | Funciona offline e na impressão; sem requisição a terceiros (LGPD) |
+| D7 | Toast (`sonner`) para o retorno das ações; erro de formulário fica no formulário (#48) | O toast não rouba o foco e some sozinho, bom para "deu certo". O erro de um formulário aberto precisa ficar junto dos campos que a pessoa vai corrigir; num toast ele sumiria e ficaria longe do campo. Erro de ação sem formulário (excluir, aprovar) não tem lugar fixo na tela: vai para o toast |
 
 ---
 
@@ -616,7 +827,7 @@ passa a seguir 100% deste documento.
 ### Fase 1: Primitivos
 - Adoção do shadcn/ui (`components.json`, alias `@/components/ui`).
 - `Button` e `IconButton` **#36** → `Dialog`, `Sheet` e `ConfirmDialog` **#37** → `FormField` e
-  inputs **#38** → `Badge` e `lib/status.ts` **#39** → `Toast` (issue a criar).
+  inputs **#38** → `Badge` e `lib/status.ts` **#39** → `Toast` **#48**.
 
 ### Fase 2: Composição e layout
 - `PageContainer`, `PageHeader`, `Card`, `StatCard`, `DataList` e `Skeleton`. **#40**
@@ -631,10 +842,28 @@ Em cada uma: componentes do catálogo, padrões do §9, acessibilidade (**#42**)
 **#43**.
 
 ### Fase 4: Garantia
-- **Lint de design** (issue a criar): regra ESLint que acusa valores arbitrários (`text-[…]`,
-  `w-[…px]`, `z-[…]`, hex em `className`) e famílias cruas para estado. Começa como `warn` e
-  passa a `error` quando a Fase 3 terminar.
-- **Página de catálogo** `/dev/design-system`, só em desenvolvimento (issue a criar): todos os
+- **Lint de design** (**#49**): plugin ESLint local em `eslint/design-system.js`, ligado no
+  `eslint.config.js` para `src/**`. Cada mensagem cita a seção deste documento. Regras:
+
+  | Regra | Acusa | Seção |
+  |---|---|---|
+  | `design/no-arbitrary-value` | `text-[11px]`, `w-[372px]`, `z-[60]`, `shadow-[…]`, `rounded-[…]`, `[prop:valor]` | §1.1 |
+  | `design/no-hex-color` | hex em `className`, `style`, `fill`, `stroke`, `cn`/`cva` e string que é só um hex | §1.1, §3.6 |
+  | `design/no-raw-color` | `bg-red-50`, `text-amber-600`... (famílias da paleta do Tailwind) | §1.1, §3.3 |
+  | `design/font-weight` | `font-bold`, `font-black`, `font-light`... | §5 |
+  | `design/type-scale` | `text-xs`…`text-3xl` (diz o token equivalente: `text-sm` → `text-body-sm`) | §5 |
+  | `design/z-index` | `z-10`…`z-50` | §7.3 |
+  | `design/radius-shadow` | `rounded`, `rounded-2xl`, `shadow-sm`, `shadow-lg`... | §7.1, §7.2 |
+  | `design/spacing-scale` | `p-2.5`, `gap-1.5`, `mt-7`, `pr-24`... | §4 |
+
+  As exceções do §3.6 são override por arquivo. Largura estrutural sem token leva
+  `eslint-disable-next-line <regra> -- motivo` na própria linha (hoje três: largura do menu do
+  usuário no celular, coluna de rótulo de um `dl`, folga dos botões absolutos em Áreas comuns).
+  **Linha de base (2026-12-20, em `warn`): 130 avisos** em 26 arquivos: 95 de escala tipográfica,
+  14 de espaçamento, 9 de peso, 7 de raio/sombra, 5 de valor arbitrário, 0 de hex e 0 de família
+  crua fora das exceções. Depois da correção: **0**, e as regras passaram a `error` (a CI já roda
+  `npm run lint -- --max-warnings=0`).
+- **Página de catálogo** `/dev/design-system`, só em desenvolvimento (**#50**, §8.6): todos os
   componentes e estados lado a lado. Serve de documentação viva e de material para o TCC.
 - **Checagem de acessibilidade com axe** nas páginas do síndico, com o resultado antes e depois
   registrado. Feita na #42 (2026-12-20): de 4 a 11 ocorrências sérias por página para 0 crítica,
@@ -643,10 +872,12 @@ Em cada uma: componentes do catálogo, padrões do §9, acessibilidade (**#42**)
   `axe.run()` no console. Ele não entra no bundle de produção.
 
 ### Fase 5: Polimento visual (com as referências pesquisadas)
-- KPIs com variação contra o período anterior e sparkline (referência: Stripe).
+- KPIs com variação contra o período anterior e sparkline (referência: Stripe). **#51**: Dashboard e
+  Relatório (§8.4).
 - Ocorrências como conversa, com indicador de prazo de resposta (referências: Front, Intercom).
-- Visão de calendário semanal das reservas por área (referência: Cal.com).
-- Empty states com ilustração leve e ação.
+  **#52** (§9.8).
+- Visão de calendário semanal das reservas por área (referência: Cal.com). **#53** (§9.9).
+- Empty states com ilustração leve, orientação e ação, em três variantes. **#54** (§9.10).
 
 ### Medida de sucesso
 - Lint de design sem avisos.
@@ -750,6 +981,8 @@ Fontes consultadas em 2026-12-20.
 
 ## 13. Histórico
 
+- **2026-12-20 (#49):** lint de design em `error`; `Alert` no catálogo; `useOverlayPresence` para a
+  saída animada dos overlays; "Pular para o conteúdo" no `AppShell`.
 - **2026-12-20 (v2):** reescrita normativa a partir da análise de UI/UX (Chrome + varredura do
   código) e das issues #34 a #45. Mudanças em relação à v1:
   - H1 de 32 para 24 px;

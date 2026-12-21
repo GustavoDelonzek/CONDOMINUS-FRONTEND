@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Building2 } from 'lucide-react';
 import { StatCard } from '@/components/ui/StatCard';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { PageContainer } from '@/components/ui/PageContainer';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { describeApiError } from '../lib/apiErrors';
 import * as condominiumService from '../services/condominiumService';
-import { Button } from '@/components/ui/Button';
 
 /**
  * Only what the API already gives: the number of condominiums. Other
@@ -33,17 +35,12 @@ export function DashboardAdminCompany() {
     }, [refreshToken]);
 
     return (
-        <div className="p-4 md:p-8 flex flex-col gap-6 h-full overflow-y-auto custom-scrollbar">
-            {error && (
-                <div className="flex items-start gap-3 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3 max-w-xl">
-                    <p className="flex-1">{error}</p>
-                    <Button variant="secondary" size="sm" onClick={() => setRefreshToken((t) => t + 1)}>
-                        Tentar de novo
-                    </Button>
-                </div>
-            )}
+        <PageContainer>
+            <PageHeader title="Visão geral" description="Números da plataforma." />
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {error && <ErrorState message={error} onRetry={() => setRefreshToken((t) => t + 1)} />}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <StatCard
                     to="/admin/condos"
                     label="Condomínios cadastrados"
@@ -53,9 +50,9 @@ export function DashboardAdminCompany() {
                 />
             </div>
 
-            <p className="text-sm text-muted-foreground max-w-xl">
+            <p className="max-w-prose text-body-sm text-muted-foreground">
                 Os demais indicadores da empresa (canais de WhatsApp ativos, faturamento) ainda não estão disponíveis.
             </p>
-        </div>
+        </PageContainer>
     );
 }

@@ -41,8 +41,31 @@ export interface OccurrenceReport {
     /** Mean score (1 to 5); null without scores. */
     average: number | null;
   };
+  /**
+   * The same numbers for the period of the same length right before (FRONT #51); null when the
+   * condominium has no occurrence before the period. Absent in a report cached before the field existed.
+   */
+  previous?: {
+    period: { from: string; to: string; days: number; starts_at: string; ends_at: string };
+    opened: { total: number };
+    first_response: ReportTime;
+    resolution: ReportTime;
+    rating: OccurrenceReport['rating'];
+  } | null;
+  /** Day by day of the period (FRONT #51). */
+  series?: ReportSeriesDay[];
   /** When it was computed: the API caches it for up to 60 s. */
   generated_at: string;
+}
+
+export interface ReportSeriesDay {
+  /** YYYY-MM-DD in the condominium's time zone. */
+  date: string;
+  opened: number;
+  first_response_count: number;
+  first_response_median_seconds: number | null;
+  resolution_count: number;
+  resolution_median_seconds: number | null;
 }
 
 interface OccurrenceReportResponse {

@@ -24,8 +24,8 @@ export function Card({ as: Tag = 'div', padding, flat, className, ...props }: Ca
 export interface CardHeaderProps {
     /** Título do card. */
     title: ReactNode;
-    /** Nível do heading: `h2` para seção da página (padrão), `h3` dentro de uma seção. */
-    as?: 'h2' | 'h3';
+    /** Nível do heading: `h2` para seção da página (padrão), `h3` dentro de uma seção, `h4` um nível abaixo. */
+    as?: 'h2' | 'h3' | 'h4';
     /** `id` do heading, para o `aria-labelledby` do card. */
     titleId?: string;
     description?: ReactNode;

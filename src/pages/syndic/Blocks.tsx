@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
+import { Alert } from '@/components/ui/Alert';
 import { Plus, Pencil, Trash2, Layers } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { ApiError } from '../../services/apiClient';
@@ -7,11 +9,12 @@ import type { BackendBlock } from '../../services/blockService';
 import * as unitService from '../../services/unitService';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { naturalCompare } from '../../lib/sort';
+import { toast } from '../../lib/toast';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
-import { BlockFormDrawer } from '@/components/ui/BlockFormDrawer';
+import { BlockFormDrawer } from '@/components/blocks/BlockFormDrawer';
 import { Card } from '@/components/ui/Card';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -29,10 +32,10 @@ export function Blocks() {
 
     /** undefined: fechado; null: novo bloco. */
     const [formTarget, setFormTarget] = useState<BackendBlock | null | undefined>(undefined);
+    const form = useOverlayPresence(formTarget, formTarget !== undefined);
 
     const [deleteTarget, setDeleteTarget] = useState<BackendBlock | null>(null);
     const [deleting, setDeleting] = useState(false);
-    const [deleteError, setDeleteError] = useState<string | null>(null);
 
     useEffect(() => {
         if (!activeCondoId) return;
@@ -89,14 +92,14 @@ export function Blocks() {
     async function handleDelete() {
         if (!activeCondoId || !deleteTarget) return;
         setDeleting(true);
-        setDeleteError(null);
         try {
             await blockService.deleteBlock(activeCondoId, deleteTarget.id);
+            toast.success(`Bloco ${deleteTarget.name} excluído`);
             setDeleteTarget(null);
             setRefreshToken((t) => t + 1);
         } catch (err) {
             setDeleteTarget(null);
-            setDeleteError(err instanceof ApiError ? err.message : 'Não foi possível excluir o bloco.');
+            toast.error(err instanceof ApiError ? err.message : 'Não foi possível excluir o bloco.');
         } finally {
             setDeleting(false);
         }
@@ -114,16 +117,11 @@ export function Blocks() {
                 }
             />
 
-            {deleteError && (
-                <p role="alert" className="text-caption text-danger">
-                    {deleteError}
-                </p>
-            )}
             {loadError && <ErrorState message={loadError} onRetry={() => setRefreshToken((t) => t + 1)} />}
             {unitCountsError && !loadError && (
-                <p className="text-xs text-muted-foreground -mt-4">
-                    Não foi possível carregar o nº de unidades de cada bloco.
-                </p>
+                <Alert tone="warning">
+                    <p>Não foi possível carregar o nº de unidades de cada bloco.</p>
+                </Alert>
             )}
 
             <Card padding="none">
@@ -131,8 +129,9 @@ export function Blocks() {
                     <SkeletonList label="Carregando blocos..." />
                 ) : items.length === 0 ? (
                     <EmptyState
-                        icon={<Layers size={24} />}
-                        message="Nenhum bloco cadastrado ainda."
+                        icon={Layers}
+                        title="Nenhum bloco cadastrado"
+                        description="Blocos agrupam as unidades (torres, prédios ou alas). Comece por eles e depois cadastre as unidades."
                         action={
                             <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
                                 Adicionar bloco
@@ -144,9 +143,9 @@ export function Blocks() {
                         {items.map((block) => (
                             <div key={block.id} className="flex items-center gap-3 px-4 py-4 sm:px-6">
                                 <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-semibold text-foreground truncate">{block.name}</p>
+                                    <p className="text-body-sm font-semibold text-foreground truncate">{block.name}</p>
                                     {unitCounts && (
-                                        <p className="text-xs text-muted-foreground">{unitCountLabel(block.id)}</p>
+                                        <p className="text-caption text-muted-foreground">{unitCountLabel(block.id)}</p>
                                     )}
                                 </div>
                                 <IconButton
@@ -157,10 +156,7 @@ export function Blocks() {
                                 />
                                 <IconButton
                                     variant="danger"
-                                    onClick={() => {
-                                        setDeleteError(null);
-                                        setDeleteTarget(block);
-                                    }}
+                                    onClick={() => setDeleteTarget(block)}
                                     title="Excluir"
                                     aria-label={`Excluir ${block.name}`}
                                     icon={<Trash2 />}
@@ -171,11 +167,12 @@ export function Blocks() {
                 )}
             </Card>
 
-            {activeCondoId && formTarget !== undefined && (
+            {activeCondoId && form.mounted && (
                 <BlockFormDrawer
-                    key={formTarget?.id ?? 'new'}
+                    key={form.value?.id ?? 'new'}
+                    open={form.open}
                     condominiumId={activeCondoId}
-                    block={formTarget}
+                    block={form.value ?? null}
                     onClose={() => setFormTarget(undefined)}
                     onSaved={() => {
                         setFormTarget(undefined);

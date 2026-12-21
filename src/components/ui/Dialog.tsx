@@ -19,7 +19,7 @@ import {
  * gatilho e liga `aria-labelledby`/`aria-describedby` ao `DialogHeader`.
  *
  * Uso:
- *   <Dialog open onOpenChange={(open) => !open && onClose()}>
+ *   <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
  *     <DialogContent size="md">
  *       <DialogHeader title="Importar moradores" description="..." />
  *       <DialogBody>...</DialogBody>
@@ -31,6 +31,9 @@ import {
  *   </Dialog>
  *
  * Sem `description`, passe `aria-describedby={undefined}` ao `DialogContent`.
+ *
+ * Controle sempre o `open`: overlay aberto por estado da página (`{alvo && <Drawer />}`) usa
+ * `useOverlayPresence`, que o mantém montado durante a saída de 150 ms (§7.4).
  */
 
 export const Dialog = DialogPrimitive.Root;

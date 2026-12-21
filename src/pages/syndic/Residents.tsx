@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, QrCode, Upload, UserCheck, UserX, Users, X } from 'lucide-react';
+import { useOverlayPresence } from '@/components/ui/useOverlayPresence';
+import { Pencil, Plus, QrCode, Upload, UserCheck, UserX, Users } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import * as residentService from '../../services/residentService';
 import type { BackendResident, ResidentListMeta, ResidentStatus } from '../../services/residentService';
@@ -8,14 +9,15 @@ import * as blockService from '../../services/blockService';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import { colorFor, initialsFor } from '../../lib/avatar';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { toast } from '../../lib/toast';
 import { lazyModal } from '../../lib/lazyModal';
 import { RESIDENT_ONBOARDING, RESIDENT_RELATIONSHIP, RESIDENT_ROLE, RESIDENT_STATUS } from '../../lib/status';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
 import { Pagination } from '../../components/ui/Pagination';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { InitialsAvatar } from '../../components/ui/InitialsAvatar';
-import type { UnitOption } from '../../components/ui/ResidentFormDrawer';
-import { ResidentImportModal } from '../../components/ui/ResidentImportModal';
+import type { UnitOption } from '../../components/residents/ResidentFormDrawer';
+import { ResidentImportModal } from '../../components/residents/ResidentImportModal';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
@@ -30,13 +32,16 @@ import { PageHeader } from '@/components/ui/PageHeader';
 
 // Loaded on open: they bring libphonenumber-js and qrcode, kept out of the main bundle.
 const ResidentFormDrawer = lazyModal(() =>
-    import('../../components/ui/ResidentFormDrawer').then((m) => m.ResidentFormDrawer),
+    import('../../components/residents/ResidentFormDrawer').then((m) => m.ResidentFormDrawer),
 );
-const BotPosterModal = lazyModal(() => import('../../components/ui/BotPosterModal').then((m) => m.BotPosterModal));
+const BotPosterModal = lazyModal(() => import('../../components/whatsapp/BotPosterModal').then((m) => m.BotPosterModal));
 
 const PER_PAGE = 15;
 
 type Tab = ResidentStatus | 'all';
+
+/** Trecho da frase do vazio de busca, conforme a aba. */
+const TAB_EMPTY_SCOPE: Record<Tab, string> = { active: 'ativo ', inactive: 'inativo ', all: '' };
 
 function unitLabel(resident: BackendResident) {
     if (!resident.unit) return null;
@@ -74,7 +79,17 @@ export function Residents() {
     const [page, setPage] = useState(1);
     const [refreshToken, setRefreshToken] = useState(0);
 
-    const [list, setList] = useState<{ key: string; items: BackendResident[]; meta: ResidentListMeta } | null>(null);
+    /**
+     * `view` holds the tab and search the list was fetched with: the empty state follows the
+     * list on screen, not the inputs, so "Limpar busca" never flashes a false "nothing here"
+     * while the new page loads (DS-19 review).
+     */
+    const [list, setList] = useState<{
+        key: string;
+        view: { tab: Tab; search: string };
+        items: BackendResident[];
+        meta: ResidentListMeta;
+    } | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
 
     const [units, setUnits] = useState<UnitOption[]>([]);
@@ -82,13 +97,14 @@ export function Residents() {
 
     // undefined: closed; null: new resident.
     const [formTarget, setFormTarget] = useState<BackendResident | null | undefined>(undefined);
+    const form = useOverlayPresence(formTarget, formTarget !== undefined);
     const [importOpen, setImportOpen] = useState(false);
     const [posterOpen, setPosterOpen] = useState(false);
-    const [notices, setNotices] = useState<string[]>([]);
+    const importPresence = useOverlayPresence(true, importOpen);
+    const posterPresence = useOverlayPresence(true, posterOpen);
 
     const [deactivateTarget, setDeactivateTarget] = useState<BackendResident | null>(null);
     const [actioningId, setActioningId] = useState<string | null>(null);
-    const [actionError, setActionError] = useState<string | null>(null);
 
     // Another condominium: nothing of the previous one stays on screen.
     const [listedCondoId, setListedCondoId] = useState(activeCondoId);
@@ -100,8 +116,6 @@ export function Residents() {
         setImportOpen(false);
         setPosterOpen(false);
         setDeactivateTarget(null);
-        setNotices([]);
-        setActionError(null);
         setPage(1);
     }
 
@@ -153,7 +167,7 @@ export function Residents() {
                     setPage(result.meta.last_page);
                     return;
                 }
-                setList({ key, ...result });
+                setList({ key, view: { tab: params.status ?? 'all', search: params.search ?? '' }, ...result });
                 setLoadError(null);
             })
             .catch((err) => {
@@ -165,6 +179,7 @@ export function Residents() {
     }, [activeCondoId, params, refreshToken]);
 
     const isFetching = !!list && list.key !== listKey && !loadError;
+    const emptyView = list?.view ?? { tab: activeTab, search };
     const items = list?.items ?? [];
     const meta = list?.meta;
     const counts = meta?.counts;
@@ -181,14 +196,14 @@ export function Residents() {
     async function handleDeactivate() {
         if (!activeCondoId || !deactivateTarget) return;
         setActioningId(deactivateTarget.id);
-        setActionError(null);
         try {
             await residentService.deactivateResident(activeCondoId, deactivateTarget.id);
+            toast.success(`Cadastro de ${deactivateTarget.full_name} desativado`);
             setDeactivateTarget(null);
             refresh();
         } catch (err) {
             setDeactivateTarget(null);
-            setActionError(describeApiError(err, 'Não foi possível desativar o cadastro.'));
+            toast.error(describeApiError(err, 'Não foi possível desativar o cadastro.'));
         } finally {
             setActioningId(null);
         }
@@ -197,14 +212,14 @@ export function Residents() {
     async function handleReactivate(resident: BackendResident) {
         if (!activeCondoId) return;
         setActioningId(resident.id);
-        setActionError(null);
         try {
             await residentService.reactivateResident(activeCondoId, resident.id);
+            toast.success(`Cadastro de ${resident.full_name} reativado`);
             refresh();
         } catch (err) {
             // E.g. the person already has another active link with this unit.
             const fields = Object.values(fieldErrors(err));
-            setActionError(fields[0] ?? describeApiError(err, 'Não foi possível reativar o cadastro.'));
+            toast.error(fields[0] ?? describeApiError(err, 'Não foi possível reativar o cadastro.'));
         } finally {
             setActioningId(null);
         }
@@ -337,24 +352,6 @@ export function Residents() {
                 }
             />
 
-            {notices.length > 0 && (
-                <div className="flex items-start gap-3 bg-warning-soft border border-warning-accent/40 text-warning-soft-foreground text-sm rounded-lg px-4 py-3">
-                    <div className="flex-1 flex flex-col gap-1">
-                        {notices.map((notice, i) => (
-                            <p key={i}>{notice}</p>
-                        ))}
-                    </div>
-                    <IconButton onClick={() => setNotices([])} title="Fechar aviso" aria-label="Fechar aviso" icon={<X />} />
-                </div>
-            )}
-
-            {actionError && (
-                <div className="flex items-start gap-3 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                    <p className="flex-1">{actionError}</p>
-                    <IconButton onClick={() => setActionError(null)} title="Fechar aviso" aria-label="Fechar aviso" icon={<X />} />
-                </div>
-            )}
-
             <div className="flex flex-col md:flex-row md:items-center gap-3">
                 <div className="md:w-96">
                     <SegmentedTabs
@@ -392,10 +389,41 @@ export function Residents() {
                         getKey={(resident) => resident.id}
                         breakpoint="xl"
                         empty={
-                            <EmptyState
-                                icon={<Users size={24} />}
-                                message={search ? 'Nenhum morador encontrado para essa busca.' : 'Nenhum morador nesta lista.'}
-                            />
+                            emptyView.search ? (
+                                <EmptyState
+                                    variant="no-results"
+                                    title="Nenhum morador encontrado"
+                                    description={`Nenhum morador ${TAB_EMPTY_SCOPE[emptyView.tab]}tem nome, unidade ou bloco com “${emptyView.search}”.`}
+                                    onClearFilters={() => setSearchText('')}
+                                    clearLabel="Limpar busca"
+                                />
+                            ) : emptyView.tab === 'inactive' ? (
+                                <EmptyState
+                                    icon={UserX}
+                                    title="Nenhum morador inativo"
+                                    description="Quem você desativar aparece aqui e pode ser reativado quando voltar ao condomínio."
+                                />
+                            ) : (
+                                <EmptyState
+                                    icon={Users}
+                                    title={emptyView.tab === 'active' && counts && counts.inactive > 0 ? 'Nenhum morador ativo' : 'Nenhum morador cadastrado'}
+                                    description="Cadastre um por um ou importe uma planilha CSV. É pelo telefone cadastrado que o bot reconhece o morador no WhatsApp."
+                                    action={
+                                        <>
+                                            <Button onClick={() => setFormTarget(null)} leftIcon={<Plus aria-hidden="true" />}>
+                                                Cadastrar morador
+                                            </Button>
+                                            <Button
+                                                variant="secondary"
+                                                onClick={() => setImportOpen(true)}
+                                                leftIcon={<Upload aria-hidden="true" />}
+                                            >
+                                                Importar CSV
+                                            </Button>
+                                        </>
+                                    }
+                                />
+                            )
                         }
                     />
 
@@ -404,25 +432,26 @@ export function Residents() {
             )}
 
             <Suspense fallback={null}>
-                {activeCondoId && formTarget !== undefined && (
+                {activeCondoId && form.mounted && (
                     <ResidentFormDrawer
-                        key={formTarget?.id ?? 'new'}
+                        key={form.value?.id ?? 'new'}
+                        open={form.open}
                         condominiumId={activeCondoId}
-                        resident={formTarget}
+                        resident={form.value ?? null}
                         units={units}
                         unitsError={unitsError}
                         onClose={() => setFormTarget(undefined)}
-                        onSaved={(messages) => {
+                        onSaved={() => {
                             setFormTarget(undefined);
-                            setNotices(messages);
                             refresh();
                         }}
                     />
                 )}
             </Suspense>
 
-            {activeCondoId && importOpen && (
+            {activeCondoId && importPresence.mounted && (
                 <ResidentImportModal
+                    open={importPresence.open}
                     condominiumId={activeCondoId}
                     onClose={() => setImportOpen(false)}
                     onImported={refresh}
@@ -430,8 +459,9 @@ export function Residents() {
             )}
 
             <Suspense fallback={null}>
-                {activeCondoId && posterOpen && (
+                {activeCondoId && posterPresence.mounted && (
                     <BotPosterModal
+                        open={posterPresence.open}
                         condominiumId={activeCondoId}
                         condominiumName={activeMembership?.condominiumName ?? 'Condomínio'}
                         onClose={() => setPosterOpen(false)}

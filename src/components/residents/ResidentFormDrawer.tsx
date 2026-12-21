@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Alert } from '@/components/ui/Alert';
 import { useForm, useWatch, type Path } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as residentService from '../../services/residentService';
@@ -10,6 +11,7 @@ import {
     type ResidentFormInput,
     type ResidentFormOutput,
 } from '../../lib/schemas';
+import { toast } from '../../lib/toast';
 import { Button } from '@/components/ui/Button';
 import { Form, FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
@@ -22,14 +24,16 @@ export interface UnitOption {
 }
 
 interface ResidentFormDrawerProps {
+    /** Aberto; `false` durante a animação de saída (`useOverlayPresence`). Padrão: `true`. */
+    open?: boolean;
     condominiumId: string;
     /** null: new resident. */
     resident: BackendResident | null;
     units: UnitOption[];
     unitsError: boolean;
     onClose: () => void;
-    /** Notices from the API to show on the page (e.g. "not a mobile"). */
-    onSaved: (notices: string[]) => void;
+    /** Saved: the drawer already showed the toast (with the API's notices, if any). */
+    onSaved: () => void;
 }
 
 const RELATIONSHIP_OPTIONS: { value: ResidentRelationship; label: string }[] = [
@@ -48,6 +52,7 @@ const API_FIELDS: Record<string, Path<ResidentFormInput>> = {
 };
 
 export function ResidentFormDrawer({
+    open = true,
     condominiumId,
     resident,
     units,
@@ -126,10 +131,16 @@ export function ResidentFormDrawer({
                     ...payload,
                     ...(phoneChanged ? { phone } : {}),
                 });
-                onSaved([]);
+                toast.success('Cadastro atualizado', { description: payload.full_name });
+                onSaved();
             } else if (phone) {
                 const { meta } = await residentService.createResident(condominiumId, { ...payload, phone });
-                onSaved([meta.notice, meta.phone_warning].filter((m): m is string => !!m));
+                // Notices from the API (e.g. "not a mobile") need reading: a warning toast, which stays longer.
+                const notices = [meta.notice, meta.phone_warning].filter((m): m is string => !!m);
+                const title = `${payload.role === 'porter' ? 'Porteiro' : 'Morador'} ${payload.full_name} cadastrado`;
+                if (notices.length > 0) toast.warning(title, { description: notices.join(' ') });
+                else toast.success(title);
+                onSaved();
             }
         } catch (err) {
             const fields = fieldErrors(err);
@@ -147,7 +158,7 @@ export function ResidentFormDrawer({
 
     return (
         <Sheet
-            open
+            open={open}
             onOpenChange={(open) => {
                 if (!open && !submitting) onClose();
             }}
@@ -163,10 +174,12 @@ export function ResidentFormDrawer({
 
                         <SheetBody className="flex flex-col gap-5">
                             {detailError && (
-                                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                                    {detailError} Você ainda pode alterar nome, papel e unidade; deixe o telefone em
-                                    branco para manter o atual.
-                                </div>
+                                <Alert tone="warning">
+                                    <p>
+                                        {detailError} Você ainda pode alterar nome, papel e unidade; deixe o telefone em
+                                        branco para manter o atual.
+                                    </p>
+                                </Alert>
                             )}
 
                             <FormField label="Nome" name="name" required>

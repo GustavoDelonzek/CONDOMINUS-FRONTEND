@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Alert } from '@/components/ui/Alert';
 import { Copy, Printer } from 'lucide-react';
 import QRCode from 'qrcode';
 import * as whatsappService from '../../services/whatsappService';
@@ -11,6 +12,8 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from '@
 import { Spinner } from '@/components/ui/Spinner';
 
 interface BotPosterModalProps {
+    /** Aberto; `false` durante a animação de saída (`useOverlayPresence`). Padrão: `true`. */
+    open?: boolean;
     condominiumId: string;
     condominiumName: string;
     onClose: () => void;
@@ -26,7 +29,7 @@ function waMeLink(e164: string, text: string) {
  * bot, for the elevator and the lobby (FRONT #1 / #44). Rendered outside
  * #root (Radix portal) so the print shows only the poster (see index.css).
  */
-export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotPosterModalProps) {
+export function BotPosterModal({ open = true, condominiumId, condominiumName, onClose }: BotPosterModalProps) {
     const [invite, setInvite] = useState<InviteLinkResponse | null>(null);
     const [inviteFailed, setInviteFailed] = useState(false);
     const [typedPhone, setTypedPhone] = useState('');
@@ -88,7 +91,7 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
     }
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
             {/* `bot-poster-root`: while it is open, the print shows only the poster (index.css). */}
             <DialogContent
                 size="lg"
@@ -105,15 +108,17 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
                     <div className="print:hidden flex flex-col gap-3">
                         {loadingInvite && <Spinner label="Carregando convite..." />}
                         {invite && invite.status !== 'ok' && (
-                            <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg px-4 py-3">
-                                {invite.status === 'not_configured'
-                                    ? 'O WhatsApp do condomínio ainda não foi configurado.'
-                                    : 'O WhatsApp do condomínio não está conectado.'}{' '}
-                                Conecte-o na tela WhatsApp antes de divulgar o cartaz.
-                            </div>
+                            <Alert tone="warning">
+                                <p>
+                                    {invite.status === 'not_configured'
+                                        ? 'O WhatsApp do condomínio ainda não foi configurado.'
+                                        : 'O WhatsApp do condomínio não está conectado.'}{' '}
+                                    Conecte-o na tela WhatsApp antes de divulgar o cartaz.
+                                </p>
+                            </Alert>
                         )}
                         {apiPhone ? (
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-caption text-muted-foreground">
                                 Número do bot: <strong className="text-foreground">{apiPhone.display}</strong>
                             </p>
                         ) : (
@@ -140,15 +145,15 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
 
                     {link && botPhone && (
                         <div className="bot-poster border border-border rounded-xl bg-white text-black px-8 py-10 flex flex-col items-center text-center gap-5 print:border-0 print:rounded-none print:py-16">
-                            <p className="text-sm font-semibold uppercase tracking-widest text-neutral-500">
+                            <p className="text-body-sm font-semibold uppercase tracking-widest text-neutral-500">
                                 {condominiumName}
                             </p>
-                            <h3 className="text-3xl font-black leading-tight">
+                            <h3 className="text-display">
                                 Fale com o condomínio
                                 <br />
                                 pelo WhatsApp
                             </h3>
-                            <p className="text-base text-neutral-700 max-w-md">
+                            <p className="text-body text-neutral-700 max-w-md">
                                 Abra ocorrências, reserve áreas comuns e acompanhe seus pedidos.
                             </p>
                             {qrDataUrl ? (
@@ -158,20 +163,20 @@ export function BotPosterModal({ condominiumId, condominiumName, onClose }: BotP
                                     className="w-64 h-64 print:w-80 print:h-80"
                                 />
                             ) : (
-                                <div className="w-64 h-64 flex items-center justify-center text-sm text-neutral-500">
+                                <div className="w-64 h-64 flex items-center justify-center text-body-sm text-neutral-500">
                                     Gerando QR code...
                                 </div>
                             )}
-                            <ol className="text-left text-base text-neutral-800 flex flex-col gap-1.5">
+                            <ol className="text-left text-body text-neutral-800 flex flex-col gap-2">
                                 <li>1. Aponte a câmera do celular para o código.</li>
                                 <li>2. Envie a mensagem que aparece pronta.</li>
                                 <li>3. Siga as instruções do atendimento.</li>
                             </ol>
                             <div>
-                                <p className="text-sm text-neutral-500">Ou salve o número</p>
-                                <p className="text-2xl font-bold">{formatPhone(botPhone.e164)}</p>
+                                <p className="text-body-sm text-neutral-500">Ou salve o número</p>
+                                <p className="text-h1">{formatPhone(botPhone.e164)}</p>
                             </div>
-                            <p className="text-xs text-neutral-500 max-w-md">
+                            <p className="text-caption text-neutral-500 max-w-md">
                                 Use o celular cadastrado com o síndico. Se o número não for reconhecido, procure a
                                 administração.
                             </p>

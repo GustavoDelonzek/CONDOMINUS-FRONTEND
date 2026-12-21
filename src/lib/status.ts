@@ -39,12 +39,20 @@ export const OCCURRENCE_PRIORITY: Record<OccurrencePriority, StatusInfo> = {
     high: { label: 'Alta', tone: 'danger' },
 };
 
-/** Ponto de cada evento na linha do tempo da ocorrência; os demais eventos usam `brand`. */
+/** Tom dos eventos da conversa da ocorrência que não são balão (aviso enviado ou que falhou, nota). */
 export const OCCURRENCE_EVENT_TONE: Partial<Record<OccurrenceEventType, Tone>> = {
     internal_note: 'warning',
     notification_sent: 'success',
     notification_failed: 'danger',
-    resident_info: 'info',
+};
+
+/** Prazo da primeira resposta (`lib/responseDeadline.ts`): a urgência sobe de `neutral` para `danger`. */
+export type OccurrenceResponseDeadlineState = 'on_time' | 'due_soon' | 'overdue';
+
+export const OCCURRENCE_RESPONSE_DEADLINE: Record<OccurrenceResponseDeadlineState, StatusInfo> = {
+    on_time: { label: 'No prazo', tone: 'neutral' },
+    due_soon: { label: 'Prazo perto do fim', tone: 'warning' },
+    overdue: { label: 'Prazo estourado', tone: 'danger' },
 };
 
 // Reservas
@@ -72,6 +80,19 @@ export const RESERVATION_AVAILABILITY_TONE: Record<ReservationStatus, Tone> = {
     canceled: 'neutral',
     completed: 'neutral',
     expired: 'neutral',
+};
+
+/**
+ * Calendário semanal da área (#53), como no Google Calendar e no Cal.com: a reserva confirmada é o
+ * evento da agenda (`brand`), a pendente pede decisão (`warning`) e a concluída ou o bloqueio só
+ * ocupam o horário (`neutral`). Recusada, cancelada e expirada liberam o horário e não aparecem.
+ * O rótulo continua o de `RESERVATION_STATUS`: a cor nunca é o único sinal.
+ */
+export const RESERVATION_CALENDAR_TONE: Partial<Record<ReservationStatus, Tone>> = {
+    pending: 'warning',
+    confirmed: 'brand',
+    completed: 'neutral',
+    blocked: 'neutral',
 };
 
 // Áreas comuns

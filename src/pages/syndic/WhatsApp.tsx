@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Alert } from '@/components/ui/Alert';
 import { MessageCircle, Smartphone, RefreshCw, ArrowDownLeft, ArrowUpRight, CheckCircle2 } from 'lucide-react';
 import { useCondo } from '../../contexts/CondoContext';
 import { useWhatsAppConnection } from '../../contexts/WhatsAppConnectionContext';
@@ -9,13 +10,15 @@ import * as membershipService from '../../services/membershipService';
 import { describeApiError, fieldErrors } from '../../lib/apiErrors';
 import type { BackendMessageLog, WhatsAppInstanceStatusResponse } from '../../services/whatsappService';
 import { formatDate, formatDateTime } from '../../lib/format';
+import { toast } from '../../lib/toast';
 import { WHATSAPP_CONNECTION, type WhatsAppConnectionView } from '../../lib/status';
-import { WhatsAppText } from '../../components/ui/WhatsAppPreview';
+import { WhatsAppText } from '../../components/whatsapp/WhatsAppPreview';
 import { Badge } from '@/components/ui/Badge';
 import { softToneClasses } from '@/components/ui/badgeVariants';
 import { Button } from '@/components/ui/Button';
 import { Switch } from '@/components/ui/Switch';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton, SkeletonList } from '@/components/ui/Skeleton';
@@ -99,8 +102,8 @@ function NewOccurrenceAlertSetting() {
                     label="Avisar-me de novas ocorrências"
                     description="O bot manda uma mensagem no seu WhatsApp quando um morador abre uma ocorrência."
                 />
-                {isSaving && <p className="text-xs text-muted-foreground mt-3">Salvando...</p>}
-                {error && <p className="text-xs text-destructive mt-3">{error}</p>}
+                {isSaving && <p className="text-caption text-muted-foreground mt-3">Salvando...</p>}
+                {error && <p className="text-caption text-destructive mt-3">{error}</p>}
             </Card>
         </>
     );
@@ -199,7 +202,10 @@ function WhatsAppPage() {
                     if (res.state === 'open') {
                         setQrCode(null);
                         setRefreshToken((t) => t + 1);
-                        if (viewOf(res) === 'open') reportConnected(activeCondoId);
+                        if (viewOf(res) === 'open') {
+                            reportConnected(activeCondoId);
+                            toast.success('WhatsApp conectado');
+                        }
                     }
                 })
                 .catch(() => {});
@@ -263,9 +269,9 @@ function WhatsAppPage() {
             />
 
             {loadError && (
-                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-4 py-3">
-                    {loadError}
-                </div>
+                <Alert tone="danger">
+                    <p>{loadError}</p>
+                </Alert>
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -278,10 +284,11 @@ function WhatsAppPage() {
                         {messagesLoading ? (
                             <SkeletonList avatar label="Carregando mensagens..." />
                         ) : messages.length === 0 ? (
-                            <div className="p-10 text-center">
-                                <MessageCircle size={32} className="mx-auto mb-3 text-muted-foreground opacity-50" />
-                                <p className="text-sm text-muted-foreground">Nenhuma mensagem registrada ainda.</p>
-                            </div>
+                            <EmptyState
+                                icon={MessageCircle}
+                                title="Nenhuma mensagem ainda"
+                                description="As conversas do bot com os moradores aparecem aqui. Para começar, conecte o número do condomínio nesta página e divulgue-o aos moradores."
+                            />
                         ) : (
                             messages.map((msg) => (
                                 <div key={msg.id} className="p-4 flex items-start gap-3">
@@ -305,7 +312,7 @@ function WhatsAppPage() {
                                                 {formatDate(msg.created_at)}
                                             </span>
                                         </div>
-                                        <p className="text-sm text-foreground whitespace-pre-line break-words">
+                                        <p className="text-body-sm text-foreground whitespace-pre-line break-words">
                                             <WhatsAppText text={msg.content} />
                                         </p>
                                     </div>
@@ -332,7 +339,7 @@ function WhatsAppPage() {
                         ) : !instance && loadError ? (
                             // State unknown: never "Não Configurado" on a failed load.
                             <div className="flex flex-col items-center text-center">
-                                <p className="text-sm text-muted-foreground mb-4">
+                                <p className="text-body-sm text-muted-foreground mb-4">
                                     Não foi possível verificar a conexão agora.
                                 </p>
                                 <Button
@@ -361,18 +368,18 @@ function WhatsAppPage() {
 
                                 <p className="text-h3 text-foreground mt-3 mb-1">{STATUS_TITLES[view]}</p>
                                 {view === 'open' && (
-                                    <p className="text-sm font-semibold text-foreground mb-1 tabular-nums">
+                                    <p className="text-body-sm font-semibold text-foreground mb-1 tabular-nums">
                                         {instance?.phone_number_masked ?? 'Número não identificado'}
                                     </p>
                                 )}
-                                <p className="text-xs text-muted-foreground mb-6 leading-relaxed">
+                                <p className="text-caption text-muted-foreground mb-6 leading-relaxed">
                                     {STATUS_DESCRIPTIONS[view]}
                                     {view === 'unconfirmed' && instance?.state_checked_at && (
                                         <> Última confirmação: {formatDateTime(instance.state_checked_at)}.</>
                                     )}
                                 </p>
 
-                                {connectError && <p className="text-sm text-destructive mb-4">{connectError}</p>}
+                                {connectError && <p className="text-body-sm text-destructive mb-4">{connectError}</p>}
 
                                 {view === 'connecting' && qrCode ? (
                                     <div className="w-full">
@@ -381,7 +388,7 @@ function WhatsAppPage() {
                                             alt="QR Code para parear o WhatsApp"
                                             className="w-full max-w-56 mx-auto border border-border rounded-lg mb-4"
                                         />
-                                        <p className="text-xs text-foreground font-semibold mb-1">
+                                        <p className="text-caption text-foreground font-semibold mb-1">
                                             WhatsApp → Aparelhos Conectados → Conectar um aparelho
                                         </p>
                                         <p className="text-caption text-muted-foreground">

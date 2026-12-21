@@ -108,7 +108,7 @@ export function PendingAlerts() {
 
       {notice && (
         <div
-          className="print:hidden fixed z-toast left-4 right-4 bottom-20 md:left-auto md:right-6 md:bottom-6 md:w-80 rounded-xl border border-border bg-card text-card-foreground shadow-lg p-4"
+          className="print:hidden fixed z-toast left-4 right-4 bottom-20 md:left-auto md:right-6 md:bottom-6 md:w-80 rounded-xl border border-border bg-card text-card-foreground shadow-md p-4"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           onFocus={() => setPaused(true)}
@@ -119,10 +119,10 @@ export function PendingAlerts() {
           <div className="flex items-start gap-3">
             <Bell size={18} className="text-brand shrink-0 mt-0.5" aria-hidden="true" />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-foreground">{message}</p>
+              <p className="text-body-sm font-semibold text-foreground">{message}</p>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                 {notice.occurrences > 0 && (
-                  <Link to="/syndic/tickets" onClick={dismiss} className="text-sm font-semibold text-brand hover:underline">
+                  <Link to="/syndic/tickets" onClick={dismiss} className="text-body-sm font-semibold text-brand hover:underline">
                     Ver ocorrências
                   </Link>
                 )}
@@ -130,7 +130,7 @@ export function PendingAlerts() {
                   <Link
                     to="/syndic/reservations"
                     onClick={dismiss}
-                    className="text-sm font-semibold text-brand hover:underline"
+                    className="text-body-sm font-semibold text-brand hover:underline"
                   >
                     Ver reservas
                   </Link>

@@ -2,12 +2,15 @@ import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../services/apiClient';
 import * as blockService from '../../services/blockService';
 import type { BackendBlock } from '../../services/blockService';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 interface BlockFormDrawerProps {
+    /** Aberto; `false` durante a animação de saída (`useOverlayPresence`). Padrão: `true`. */
+    open?: boolean;
     condominiumId: string;
     /** null: novo bloco. */
     block: BackendBlock | null;
@@ -16,7 +19,7 @@ interface BlockFormDrawerProps {
 }
 
 /** Criar e editar bloco num `Sheet` (docs/design-system.md §9.3; FRONT #43). */
-export function BlockFormDrawer({ condominiumId, block, onClose, onSaved }: BlockFormDrawerProps) {
+export function BlockFormDrawer({ open = true, condominiumId, block, onClose, onSaved }: BlockFormDrawerProps) {
     const isEdit = !!block;
     const [name, setName] = useState(block?.name ?? '');
     const [touched, setTouched] = useState(false);
@@ -34,6 +37,7 @@ export function BlockFormDrawer({ condominiumId, block, onClose, onSaved }: Bloc
         try {
             if (block) await blockService.updateBlock(condominiumId, block.id, name.trim());
             else await blockService.createBlock(condominiumId, name.trim());
+            toast.success(block ? 'Bloco atualizado' : `Bloco ${name.trim()} adicionado`);
             onSaved();
         } catch (err) {
             setSubmitError(err instanceof ApiError ? err.message : 'Não foi possível salvar o bloco.');
@@ -43,7 +47,7 @@ export function BlockFormDrawer({ condominiumId, block, onClose, onSaved }: Bloc
 
     return (
         <Sheet
-            open
+            open={open}
             onOpenChange={(open) => {
                 if (!open && !submitting) onClose();
             }}

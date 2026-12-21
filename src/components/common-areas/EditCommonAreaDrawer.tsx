@@ -197,7 +197,7 @@ export function EditCommonAreaDrawer({ area, onClose, onSubmit }: EditCommonArea
 
                     <div className="pt-2 border-t border-border">
                         <h3 className="text-overline text-muted-foreground mb-1">Períodos de reserva</h3>
-                        <p className="text-xs text-muted-foreground mb-4">
+                        <p className="text-caption text-muted-foreground mb-4">
                             {usesSlots
                                 ? 'O morador escolhe um destes períodos. Fim antes do início termina no dia seguinte.'
                                 : 'Sem períodos, a área é reservada pelo dia inteiro, da abertura ao fechamento.'}

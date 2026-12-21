@@ -77,7 +77,7 @@ export function UserMenu() {
       >
         <span
           aria-hidden="true"
-          className="w-9 h-9 rounded-full bg-brand/10 border border-brand/20 flex items-center justify-center text-brand font-bold text-sm"
+          className="w-9 h-9 rounded-full bg-brand/10 border border-brand/20 flex items-center justify-center text-brand font-semibold text-body-sm"
         >
           {user.initials}
         </span>
@@ -86,13 +86,14 @@ export function UserMenu() {
       {open && (
         <div
           id="user-menu-panel"
-          className="absolute right-0 mt-1 w-64 max-w-[calc(100vw-2rem)] bg-card border border-border rounded-xl shadow-lg py-2 z-dropdown"
+          // eslint-disable-next-line design/no-arbitrary-value -- no celular o menu não passa da tela: largura da viewport menos as margens de 16 px.
+          className="absolute right-0 mt-1 w-64 max-w-[calc(100vw-2rem)] bg-card border border-border rounded-xl shadow-md py-2 z-dropdown"
         >
           <div className="px-4 pt-1 pb-3 border-b border-border">
-            <p className="text-sm font-bold text-foreground truncate">{user.name}</p>
-            <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+            <p className="text-body-sm font-semibold text-foreground truncate">{user.name}</p>
+            <p className="text-caption text-muted-foreground truncate">{user.email}</p>
             {activeMembership && (
-              <p className="text-xs text-muted-foreground truncate mt-1">
+              <p className="text-caption text-muted-foreground truncate mt-1">
                 {ROLE_LABELS[activeMembership.role]} · {activeMembership.condominiumName}
               </p>
             )}
@@ -101,7 +102,7 @@ export function UserMenu() {
             <button
               type="button"
               onClick={handleSwitch}
-              className="w-full min-h-11 px-4 flex items-center gap-2 text-left text-sm font-medium text-foreground hover:bg-accent transition-colors cursor-pointer"
+              className="w-full min-h-11 px-4 flex items-center gap-2 text-left text-body-sm font-medium text-foreground hover:bg-accent transition-colors cursor-pointer"
             >
               <ArrowLeftRight size={16} aria-hidden="true" />
               Trocar condomínio
@@ -111,7 +112,7 @@ export function UserMenu() {
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
-            className="w-full min-h-11 px-4 flex items-center gap-2 text-left text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full min-h-11 px-4 flex items-center gap-2 text-left text-body-sm font-medium text-destructive hover:bg-destructive/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <LogOut size={16} aria-hidden="true" />
             {loggingOut ? 'Saindo…' : 'Sair'}

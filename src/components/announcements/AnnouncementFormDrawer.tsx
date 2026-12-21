@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Alert } from '@/components/ui/Alert';
 import { useForm, useWatch, type Path } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Clock } from 'lucide-react';
@@ -19,7 +20,7 @@ import {
     type AnnouncementFormInput,
     type AnnouncementFormOutput,
 } from '../../lib/schemas';
-import { WhatsAppPreview } from './WhatsAppPreview';
+import { WhatsAppPreview } from '@/components/whatsapp/WhatsAppPreview';
 import { Button } from '@/components/ui/Button';
 import { Form, FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
@@ -28,6 +29,8 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/Sheet';
 
 interface AnnouncementFormDrawerProps {
+    /** Aberto; `false` durante a animação de saída (`useOverlayPresence`). Padrão: `true`. */
+    open?: boolean;
     condominiumId: string;
     onClose: () => void;
     onCreated: (announcement: BackendAnnouncement) => void;
@@ -53,7 +56,7 @@ const API_FIELDS: Record<string, { field: Path<AnnouncementFormInput>; message: 
 const UNCERTAIN_SEND_MESSAGE =
     'Não deu para confirmar o envio. Confira na lista se o comunicado foi criado antes de tentar de novo.';
 
-export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUncertain }: AnnouncementFormDrawerProps) {
+export function AnnouncementFormDrawer({ open = true, condominiumId, onClose, onCreated, onUncertain }: AnnouncementFormDrawerProps) {
     const form = useForm<AnnouncementFormInput, unknown, AnnouncementFormOutput>({
         resolver: zodResolver(announcementFormSchema),
         mode: 'onTouched',
@@ -138,7 +141,7 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
 
     return (
         <Sheet
-            open
+            open={open}
             onOpenChange={(open) => {
                 if (!open && !sending) onClose();
             }}
@@ -158,7 +161,8 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
 
                         {pending ? (
                             <SheetBody className="flex flex-col gap-5">
-                                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+                                {/* eslint-disable-next-line design/no-arbitrary-value -- dl rótulo/valor: a coluna do rótulo tem a largura do texto, sem token de grade para isso. */}
+                                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-body-sm">
                                     <dt className="text-muted-foreground">Para</dt>
                                     <dd className="font-semibold text-foreground">
                                         {pending.audience === 'block'
@@ -169,28 +173,24 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                                     <dd className="text-foreground break-words">{pending.title}</dd>
                                 </dl>
 
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-caption text-muted-foreground">
                                     Recebem os moradores e proprietários ativos com telefone{' '}
                                     {pending.audience === 'block' ? 'de unidades deste bloco' : 'do condomínio'}, uma vez por
                                     pessoa. Quem pediu para parar (PARAR) não recebe. Ao enviar, o painel mostra quantas
                                     pessoas vão receber.
                                 </p>
 
-                                <div className="flex flex-col gap-1.5">
-                                    <p className="text-xs font-medium text-foreground">Como chega no WhatsApp</p>
+                                <div className="flex flex-col gap-2">
+                                    <p className="text-caption font-medium text-foreground">Como chega no WhatsApp</p>
                                     <WhatsAppPreview text={announcementMessage(pending.title, pending.body)} />
                                 </div>
 
-                                <div
-                                    role="note"
-                                    className="flex items-start gap-3 bg-warning-soft border border-warning-accent/40 text-warning-soft-foreground text-sm rounded-lg px-4 py-3"
-                                >
-                                    <Clock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                                <Alert tone="warning" icon={Clock} live="none" role="note">
                                     <p>{GRADUAL_SENDING_NOTICE}</p>
-                                </div>
+                                </Alert>
 
                                 {submitError && (
-                                    <p role="alert" className="text-sm text-destructive">
+                                    <p role="alert" className="text-body-sm text-destructive">
                                         {submitError}
                                     </p>
                                 )}
@@ -261,8 +261,8 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                                     </FormField>
                                 )}
 
-                                <div className="flex flex-col gap-1.5">
-                                    <p className="text-xs font-medium text-foreground">Prévia no WhatsApp</p>
+                                <div className="flex flex-col gap-2">
+                                    <p className="text-caption font-medium text-foreground">Prévia no WhatsApp</p>
                                     <WhatsAppPreview text={preview} />
                                     <p className="text-caption text-muted-foreground">
                                         O pedido de confirmação ("Responda 1") só vai quando o bot pode esperar a resposta da pessoa.
@@ -270,7 +270,7 @@ export function AnnouncementFormDrawer({ condominiumId, onClose, onCreated, onUn
                                 </div>
 
                                 {submitError && (
-                                    <p role="alert" className="text-sm text-destructive">
+                                    <p role="alert" className="text-body-sm text-destructive">
                                         {submitError}
                                     </p>
                                 )}

@@ -5,7 +5,6 @@ import {
     AlertTriangle,
     Bot,
     Calendar,
-    CheckCircle2,
     ChevronRight,
     Clock,
     RefreshCw,
@@ -18,13 +17,16 @@ import { useDashboardSummary } from '../contexts/DashboardSummaryContext';
 import { UNANSWERED_INBOX_QUERY } from '../lib/inboxLinks';
 import { formatAge, formatDateTime, formatDuration, toLocalDateString } from '../lib/format';
 import { OCCURRENCE_PRIORITY } from '../lib/status';
+import { kpiDelta } from '@/lib/kpiDelta';
 import { useNow } from '../hooks/useDebouncedValue';
 import type { DashboardSummary, DashboardWhatsApp, PendingOccurrence, PendingReservation } from '../services/dashboardService';
 import { CATEGORY_LABELS } from '../services/occurrenceService';
 import { ErrorState } from '../components/ui/ErrorState';
 import { Badge } from '@/components/ui/Badge';
+import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { PageContainer } from '@/components/ui/PageContainer';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -116,7 +118,7 @@ function OccurrenceItem({ item, now }: { item: PendingOccurrence; now: number })
                     </Badge>
                 )}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">Aberta {formatAge(item.created_at, now)}</p>
+            <p className="text-caption text-muted-foreground mt-1">Aberta {formatAge(item.created_at, now)}</p>
         </PendingRow>
     );
 }
@@ -143,7 +145,7 @@ function ReservationItem({ item, now }: { item: PendingReservation; now: number 
                     <Badge tone="warning">Data já passou</Badge>
                 )}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-caption text-muted-foreground mt-1">
                 {event ? `${event} · ` : ''}pedida {formatAge(item.created_at, now)}
             </p>
         </PendingRow>
@@ -156,21 +158,24 @@ function WhatsAppAlert({ whatsapp, now }: { whatsapp: DashboardWhatsApp; now: nu
     const dropped = isWhatsAppDropped(whatsapp);
     const alert = dropped ? WHATSAPP_ALERTS.close : (WHATSAPP_ALERTS[whatsapp.status] ?? WHATSAPP_ALERT_FALLBACK);
     return (
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-destructive/10 border border-destructive/20 rounded-lg px-4 py-3">
-            <AlertTriangle size={20} className="text-destructive shrink-0" />
-            <div className="flex-1">
-                <p className="text-sm font-semibold text-destructive">{alert.title}</p>
-                {dropped && (
-                    <p className="text-sm text-foreground">
-                        Desde {formatDateTime(whatsapp.disconnected_since)} ({formatAge(whatsapp.disconnected_since, now)}).
-                    </p>
-                )}
-                <p className="text-sm text-foreground">{alert.text}</p>
-            </div>
-            <Button asChild variant="danger" size="sm" className="self-start sm:self-auto">
-                <Link to="/syndic/whatsapp">{dropped ? 'Reconectar' : 'Abrir WhatsApp'}</Link>
-            </Button>
-        </div>
+        <Alert
+            tone="danger"
+            icon={AlertTriangle}
+            live="none"
+            title={alert.title}
+            action={
+                <Button asChild variant="danger" size="sm">
+                    <Link to="/syndic/whatsapp">{dropped ? 'Reconectar' : 'Abrir WhatsApp'}</Link>
+                </Button>
+            }
+        >
+            {dropped && (
+                <p>
+                    Desde {formatDateTime(whatsapp.disconnected_since)} ({formatAge(whatsapp.disconnected_since, now)}).
+                </p>
+            )}
+            <p>{alert.text}</p>
+        </Alert>
     );
 }
 
@@ -197,11 +202,12 @@ function Attention({
             </h2>
 
             {nothingPending ? (
-                <div className="flex flex-col items-center text-center gap-2 py-8">
-                    <CheckCircle2 size={40} strokeWidth={1.5} aria-hidden="true" className="text-success" />
-                    <p className="text-h3 text-foreground">Tudo em dia</p>
-                    <p className="text-sm text-muted-foreground">Nenhuma ocorrência sem resposta e nenhuma reserva para decidir.</p>
-                </div>
+                <EmptyState
+                    variant="all-clear"
+                    className="py-8"
+                    title="Tudo em dia"
+                    description="Nenhuma ocorrência sem resposta e nenhuma reserva para decidir. O que precisar de você aparece aqui."
+                />
             ) : (
                 <>
                     {whatsappDown && !bannerShown && <WhatsAppAlert whatsapp={whatsapp} now={now} />}
@@ -235,7 +241,13 @@ function Attention({
                     )}
 
                     {occurrences.total === 0 && reservations.total === 0 && (
-                        <p className="text-sm text-muted-foreground">Nenhuma ocorrência sem resposta e nenhuma reserva para decidir.</p>
+                        // Alerta do WhatsApp sem nada pendente: o vazio também é um EmptyState (§9.10).
+                        <EmptyState
+                            size="sm"
+                            variant="all-clear"
+                            title="Nada para decidir agora"
+                            description="Nenhuma ocorrência sem resposta e nenhuma reserva para decidir."
+                        />
                     )}
                 </>
             )}
@@ -244,9 +256,10 @@ function Attention({
 }
 
 function Kpis({ summary }: { summary: DashboardSummary }) {
-    const { occurrences, reservations, bot } = summary.kpis;
+    const { occurrences, reservations, bot, previous, series } = summary.kpis;
     const days = summary.period.days;
     const median = occurrences.median_first_response_seconds;
+    // Abertas e pendentes são o estado de agora: não têm período anterior para comparar.
 
     return (
         <section aria-label="Indicadores" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -261,6 +274,14 @@ function Kpis({ summary }: { summary: DashboardSummary }) {
                 icon={<Clock strokeWidth={1.75} />}
                 label="Mediana até a 1ª resposta"
                 value={median === null ? '—' : formatDuration(median)}
+                delta={kpiDelta({
+                    current: median,
+                    previous: previous?.occurrences.median_first_response_seconds,
+                    days,
+                    better: 'down',
+                    kind: 'duration',
+                })}
+                sparkline={series?.map((day) => day.median_first_response_seconds)}
                 detail={
                     occurrences.responded_in_period > 0
                         ? `${plural(occurrences.responded_in_period, 'ocorrência respondida', 'ocorrências respondidas')} nos últimos ${days} dias`
@@ -279,6 +300,8 @@ function Kpis({ summary }: { summary: DashboardSummary }) {
                 icon={<Bot strokeWidth={1.75} />}
                 label="Conversas do bot"
                 value={String(bot.conversations)}
+                delta={kpiDelta({ current: bot.conversations, previous: previous?.bot.conversations, days, better: 'none' })}
+                sparkline={series?.map((day) => day.bot_conversations)}
                 detail={`${plural(bot.completed, 'concluída', 'concluídas')} · últimos ${days} dias`}
                 to="/syndic/whatsapp"
             />
