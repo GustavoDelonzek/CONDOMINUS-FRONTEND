@@ -4,6 +4,11 @@ import type { DashboardSummary } from '../services/dashboardService';
 export interface DashboardSummaryContextValue {
   /** Last summary of the active condominium; null until the first one arrives. */
   summary: DashboardSummary | null;
+  /**
+   * When the request that brought `summary` started (`Date.now()`); null with no summary. Lets a
+   * value changed on screen (the bell, FRONT #58) wait for a summary asked after its write ended.
+   */
+  summaryRequestedAt: number | null;
   /** Why the last request for the active condominium failed; null after a success. */
   error: string | null;
   /** A refresh asked by the user is running (background polls are silent). */

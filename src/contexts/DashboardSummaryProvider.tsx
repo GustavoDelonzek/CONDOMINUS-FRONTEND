@@ -15,6 +15,8 @@ const POLL_MS = 60_000;
 interface Result {
   condominiumId: string;
   data: DashboardSummary | null;
+  /** When the request that brought `data` started. */
+  requestedAt: number | null;
   error: string | null;
 }
 
@@ -55,7 +57,7 @@ export function DashboardSummaryProvider({ children }: { children: ReactNode }) 
             // also for the WhatsApp banner.
             if (condominiumId !== activeCondoRef.current) return;
             reportSummary(condominiumId, data, requestedAt);
-            setResult({ condominiumId, data, error: null });
+            setResult({ condominiumId, data, requestedAt, error: null });
           },
           (err) => {
             if (condominiumId !== activeCondoRef.current) return;
@@ -64,6 +66,7 @@ export function DashboardSummaryProvider({ children }: { children: ReactNode }) 
             setResult((prev) => ({
               condominiumId,
               data: prev?.condominiumId === condominiumId ? prev.data : null,
+              requestedAt: prev?.condominiumId === condominiumId ? prev.requestedAt : null,
               error,
             }));
           }
@@ -132,12 +135,13 @@ export function DashboardSummaryProvider({ children }: { children: ReactNode }) 
 
   const current = result && result.condominiumId === activeCondoId ? result : null;
   const summary = current?.data ?? null;
+  const summaryRequestedAt = current?.data ? current.requestedAt : null;
   const error = current?.error ?? null;
   const isRefreshing = refreshingFor !== null && refreshingFor === activeCondoId;
 
   const value = useMemo(
-    () => ({ summary, error, isRefreshing, refresh, invalidate }),
-    [summary, error, isRefreshing, refresh, invalidate]
+    () => ({ summary, summaryRequestedAt, error, isRefreshing, refresh, invalidate }),
+    [summary, summaryRequestedAt, error, isRefreshing, refresh, invalidate]
   );
 
   return <DashboardSummaryContext.Provider value={value}>{children}</DashboardSummaryContext.Provider>;

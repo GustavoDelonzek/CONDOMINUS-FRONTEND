@@ -123,10 +123,13 @@ function NotificationItem({ notification, now, onOpen }: NotificationItemProps) 
 
 export interface NotificationCenterProps {
     condominiumId: string;
-    /** Não lidas do resumo do painel, até a lista chegar. */
+    /** Não lidas, do sino: uma fonte só para o número do sino e o "Não lidas (n)". */
     unread: number;
-    /** A contagem mudou aqui (abrir uma, marcar todas): o sino acompanha na hora. */
-    onUnreadChange: (unread: number) => void;
+    /**
+     * A contagem mudou aqui (abrir uma, marcar todas, a lista chegou): o sino acompanha na hora. Com
+     * `write` (o PATCH de marcar como lida), o sino só pede o resumo de novo depois que ele termina.
+     */
+    onUnreadChange: (unread: number, write?: Promise<unknown>) => void;
     /** Fecha o painel (a pessoa escolheu uma ação). */
     onNavigate: () => void;
     /** Id do título, para o `aria-labelledby` do popover. Na folha, o `SheetTitle` dá o próprio. */
@@ -164,7 +167,7 @@ export function NotificationCenter({
 
     const key = `${condominiumId}|${filter}|${reloadToken}`;
     const shown = list?.key === key ? list : null;
-    const unreadCount = shown?.unread ?? unread;
+    const unreadCount = unread;
 
     useEffect(() => {
         let cancelled = false;
@@ -228,9 +231,9 @@ export function NotificationCenter({
                       }
                     : current,
             );
-            onUnreadChange(nextUnread);
-            // The navigation does not wait: a failure only leaves it unread for the next look.
-            void notificationService.markNotificationRead(condominiumId, notification.id).catch(() => undefined);
+            // The navigation does not wait: a failure only leaves it unread for the next look. The bell
+            // asks the summary again only once the write ends (it outlives this panel, which closes).
+            onUnreadChange(nextUnread, notificationService.markNotificationRead(condominiumId, notification.id));
         }
         onNavigate();
     }
@@ -292,7 +295,8 @@ export function NotificationCenter({
                     onChange={setFilter}
                     options={[
                         { value: 'all', label: 'Todas' },
-                        { value: 'unread', label: 'Não lidas', count: unreadCount },
+                        // "Não lidas (0)" says nothing: with none, only the label.
+                        { value: 'unread', label: 'Não lidas', ...(unreadCount > 0 ? { count: unreadCount } : {}) },
                     ]}
                 />
             </div>

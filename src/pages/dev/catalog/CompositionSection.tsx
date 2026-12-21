@@ -534,12 +534,12 @@ export function CountPopoverCatalog() {
                     <CountBadge count={3} tone="brand" placement="corner" className="pointer-events-none -top-1 -right-1" />
                 </span>
             </Example>
-            <Example title="Popover: abra com clique ou Enter, feche com Esc">
+            <Example title="Popover com PopoverClose (como o sino): abra com clique ou Enter, feche com Esc">
                 <Popover>
                     <PopoverTrigger asChild>
                         <Button variant="secondary">Abrir popover</Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-72 gap-3 p-4" aria-label="Exemplo de popover">
+                    <PopoverContent align="end" className="flex w-72 flex-col gap-3 p-4" aria-label="Exemplo de popover">
                         <p className="text-h3 text-foreground">Painel ancorado</p>
                         <p className="text-body-sm text-muted-foreground">Como a central de notificações do sino. No celular, a central usa um Sheet.</p>
                         <PopoverClose asChild>

@@ -34,22 +34,39 @@ function bellLabel(unread: number) {
  */
 export function NotificationBell() {
     const { activeCondoId } = useCondo();
-    const { summary, invalidate } = useDashboardSummary();
+    const { summary, summaryRequestedAt, invalidate } = useDashboardSummary();
     const isDesktop = useMediaQuery('(min-width: 768px)');
     const [open, setOpen] = useState(false);
-    // The count changed here (opened one, marked all): shown until the next summary arrives (each
-    // answer is a new object; the unread count in it is never cached by the API).
-    const [local, setLocal] = useState<{ unread: number; base: typeof summary } | null>(null);
+    // The count changed here (opened one, marked all, a fresh list). It stays on screen while a
+    // write is running and until a summary asked after the last write ended arrives: a summary
+    // asked before the PATCH finished still counts the notification as unread.
+    const [local, setLocal] = useState<{ unread: number; pending: number; settledAt: number } | null>(null);
     const titleId = useId();
 
     const summaryUnread = summary?.notifications?.unread ?? 0;
-    const unread = local && local.base === summary ? local.unread : summaryUnread;
+    const useLocal = local !== null && (local.pending > 0 || summaryRequestedAt === null || summaryRequestedAt < local.settledAt);
+    const unread = useLocal ? local.unread : summaryUnread;
 
     if (!activeCondoId) return null;
 
-    function onUnreadChange(next: number) {
-        setLocal({ unread: next, base: summary });
-        if (next !== summaryUnread) invalidate();
+    function onUnreadChange(next: number, write?: Promise<unknown>) {
+        if (!write) {
+            // A count read from the API (the list, "marcar todas" done). While a mark-as-read is still
+            // running, the list may have been read before it: the optimistic count stays.
+            setLocal((prev) =>
+                prev && prev.pending > 0 ? prev : { unread: next, pending: 0, settledAt: Date.now() },
+            );
+            if (next !== summaryUnread) invalidate();
+            return;
+        }
+        setLocal((prev) => ({ unread: next, pending: (prev?.pending ?? 0) + 1, settledAt: prev?.settledAt ?? 0 }));
+        // Only after the write: a summary asked before it would bring the old count back.
+        void write
+            .catch(() => undefined)
+            .finally(() => {
+                setLocal((prev) => (prev ? { ...prev, pending: Math.max(0, prev.pending - 1), settledAt: Date.now() } : prev));
+                invalidate();
+            });
     }
 
     const center = (wrapTitle?: NotificationCenterProps['wrapTitle'], headerEnd?: ReactNode) => (

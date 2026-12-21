@@ -1050,8 +1050,8 @@ que tela ela está.
 - **Abrir um resultado** leva à página com o item: ocorrência e reserva em `?busca=<protocolo>&id=`
   na aba onde o status aparece (`aba`); morador em Moradores, aba Todos, buscando o nome e com o
   cadastro aberto; unidade em Unidades com bloco e número no filtro. O link leva um estado
-  (`nextGlobalSearchState`) que remonta a página quando ela já está na tela, porque as páginas leem
-  esses parâmetros uma vez e os tiram da URL.
+  (`nextRemountState`, `lib/remountLink.ts`, o mesmo das notificações do sino) que remonta a página
+  quando ela já está na tela, porque as páginas leem esses parâmetros uma vez e os tiram da URL.
 - **Ações** (só em Tudo): "Nova reserva para Ana Ribeiro" para o morador em destaque (o que está sob
   as setas ou o mouse; sem nenhum, o primeiro achado; só morador ativo com unidade), que abre o
   formulário de reserva com o morador e a unidade (`?nova=1&morador=`), e "Ir para …" com as páginas
@@ -1089,7 +1089,8 @@ um com o próprio estado de lida, e só aparecem no condomínio ativo. API: `GET
 - **Central** (`NotificationCenter`): título "Notificações" e "Marcar todas como lidas" (`Button`
   `ghost` `sm`, desabilitado sem não lidas; quem o aciona pelo teclado recebe o foco na aba ativa,
   para não ficar num controle desabilitado); filtro "Todas | Não lidas (n)" (`SegmentedTabs`: é filtro
-  da lista, não troca de conteúdo); lista agrupada por dia ("Hoje", "Ontem", data, `h3` em `overline`)
+  da lista, não troca de conteúdo; sem não lidas, só "Não lidas", sem "(0)"; o número é o mesmo do
+  sino); lista agrupada por dia ("Hoje", "Ontem", data, `h3` em `overline`)
   e "Carregar mais" de 20 em 20.
 - **Item:** ícone por tipo num quadrado de 32 px no tom de `NOTIFICATION_KIND` (`lib/status.ts`),
   título (600 quando não lida, 500 lida), resumo em `muted-foreground`, tempo relativo nas últimas 24 h
@@ -1099,10 +1100,21 @@ um com o próprio estado de lida, e só aparecem no condomínio ativo. API: `GET
   como lido.**
 - **Destino:** ocorrência e reserva abrem na aba "Todas" (`?busca=<protocolo>&id=<id>&aba=all`,
   `itemLink` em `lib/inboxLinks.ts`), porque o item pode estar em qualquer status; o comunicado abre as
-  entregas (`/syndic/announcements?id=`). Uma notificação da página em que a pessoa já está remonta a
-  página (chave da rota no `App`), que lê o item de novo.
+  entregas (`/syndic/announcements?id=`). O link leva o estado `nextRemountState` (`lib/remountLink.ts`,
+  o mesmo da busca global, §9.12): uma notificação da página em que a pessoa já está remonta a página
+  (chave da rota no `App`), que lê o item de novo. **Limite conhecido:** o que estava digitado nessa
+  página e não foi enviado (uma resposta de ocorrência em rascunho) se perde, como em qualquer outra
+  navegação; as páginas leem o item só ao montar, e guardar rascunho fica para quando houver rascunho
+  salvo no painel.
 - **Estados:** skeleton ao abrir; `ErrorState` com "Tentar de novo"; vazio em "Todas" (`first-use`,
   sem ação: explica o que aparece ali) e em "Não lidas" (`all-clear`, "Tudo lido").
+
+**Número do sino depois de abrir uma.** Abrir uma não lida baixa o número na hora (otimista), e o
+sino só pede o resumo de novo **depois** que o `PATCH /notifications/{id}/read` termina (dá certo ou
+não): um resumo pedido antes ainda conta a notificação e traria o número antigo de volta. O valor
+otimista fica até chegar um resumo pedido depois da última gravação (`summaryRequestedAt` do
+`DashboardSummaryProvider`); um poll que já estava em andamento não o desfaz. Abrir várias seguidas
+soma as gravações em andamento e espera todas.
 
 **Contadores depois da ação.** Responder ou mudar o status de uma ocorrência, aprovar ou recusar uma
 reserva e ler notificações chamam `invalidate()` do `DashboardSummaryProvider`, que pede o resumo na
@@ -1304,6 +1316,10 @@ Fontes consultadas em 2026-12-20.
 - **2026-12-21 (#58):** contadores do menu neutros (`CountBadge`), com dica e nome que dizem o que
   contam, atualizados logo depois de responder, aprovar ou recusar; central de notificações no sino
   (`Popover` no desktop, `Sheet` no celular), com notificações por usuário na API (CONDOMINUS). D14.
+  Retomada sobre #59/#61/#62: o `Popover` é o da #59 (`z-popover`, ganhou `PopoverClose`), o link
+  "Todas" usa `?aba=all` como a busca global, e o estado que remonta a página virou
+  `lib/remountLink.ts`, comum à busca e ao sino. O número do sino não volta ao antigo depois de abrir
+  uma notificação: o resumo só é pedido depois do `PATCH` de lida (§9.13). "Não lidas" sem "(0)".
 
 - **2026-12-21 (#62):** busca global (⌘K): `CommandDialog` e `Kbd` no catálogo (§8.7), botão
   "Buscar… ⌘K" no menu lateral (lupa recolhido, no header do celular), escopos, resultados agrupados,
