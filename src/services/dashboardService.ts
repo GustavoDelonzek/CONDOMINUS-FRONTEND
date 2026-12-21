@@ -98,6 +98,8 @@ export interface DashboardSummary {
     reservations: { total: number; items: PendingReservation[] };
   };
   whatsapp: DashboardWhatsApp;
+  /** Size of the condominium, under its name in the menu (FRONT #60). Older backends do not send it. */
+  condominium?: { units: number; blocks: number };
   /** When it was computed: the API caches it for up to 60 s. */
   generated_at: string;
 }

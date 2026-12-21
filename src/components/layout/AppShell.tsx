@@ -4,8 +4,6 @@ import { AppSidebar, type AppSidebarProps } from './AppSidebar';
 export interface AppShellProps extends AppSidebarProps {
     /** O `AppHeader` do painel. */
     header: ReactNode;
-    /** Aviso persistente logo abaixo do header (ex.: WhatsApp desconectado). */
-    banner?: ReactNode;
     /** Conteúdo flutuante fora da área de scroll (ex.: `PendingAlerts`). */
     overlay?: ReactNode;
     children: ReactNode;
@@ -15,13 +13,15 @@ const CONTENT_ID = 'conteudo';
 
 /**
  * Moldura única dos painéis do síndico e do admin (docs/design-system.md §9.1, FRONT #44): menu
- * lateral a partir de `md`, barra inferior no celular, header fixo e uma só área de scroll para a
- * página. Os painéis só mudam os itens do menu e o header.
+ * lateral a partir de `md` (expandido ou recolhido, FRONT #60), barra inferior no celular, header
+ * fixo e uma só área de scroll para a página. Os painéis só mudam os itens, o topo e o rodapé do menu
+ * e o header. Alerta persistente do sistema (WhatsApp desconectado) fica no rodapé do menu, não num
+ * banner sobre a página.
  *
  * O primeiro foco da página é "Pular para o conteúdo" (WCAG 2.4.1): escondido até receber o foco,
  * leva o teclado direto à área da página, sem passar pelo menu e pelo header.
  */
-export function AppShell({ header, banner, overlay, children, ...sidebar }: AppShellProps) {
+export function AppShell({ header, overlay, children, ...sidebar }: AppShellProps) {
     const contentRef = useRef<HTMLDivElement>(null);
 
     // Foca a área em vez de navegar para `#conteudo`: o hash entraria na URL do React Router.
@@ -42,7 +42,6 @@ export function AppShell({ header, banner, overlay, children, ...sidebar }: AppS
             <AppSidebar {...sidebar} />
             <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden pb-16 md:pb-0 print:block print:overflow-visible print:pb-0">
                 {header}
-                {banner}
                 <div
                     ref={contentRef}
                     id={CONTENT_ID}

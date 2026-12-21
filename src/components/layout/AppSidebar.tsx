@@ -1,13 +1,20 @@
-import { useState } from 'react';
-import { MoreHorizontal } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { MoreHorizontal, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { IconButton } from '@/components/ui/IconButton';
 import { Sheet, SheetBody, SheetContent, SheetHeader } from '@/components/ui/Sheet';
-import type { NavItem, NavPending } from './navigation';
+import { Tooltip } from '@/components/ui/Tooltip';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import type { NavItem, NavPending, NavSection } from './navigation';
+import { sidebarItemClasses } from './sidebarItem';
+import { UserMenu } from './UserMenu';
+import { useSidebarCollapsed } from './useSidebarCollapsed';
 
 export interface AppSidebarProps {
-    items: NavItem[];
+    /** Seções do menu (FRONT #60); seção sem `label` não tem rótulo (Início). */
+    sections: NavSection[];
     activeItem: string;
-    /** query: busca da página (sem "?"), ex.: o filtro da caixa de ocorrências de um contador. */
-    onNavigate: (id: string, query?: string) => void;
     /**
      * Itens da barra inferior do celular. Sem a lista, todos os itens vão para a barra; com ela, os
      * outros ficam na folha "Mais" (FRONT #10).
@@ -15,65 +22,151 @@ export interface AppSidebarProps {
     mobileBarIds?: string[];
     /** Contador de pendências de cada item (só o síndico tem). */
     getPending?: (id: string) => NavPending | null;
+    /** Topo do menu (ex.: o condomínio ativo). Sem ele, o logo do Condominus. */
+    renderTop?: (collapsed: boolean) => ReactNode;
+    /**
+     * Espaço logo abaixo do topo para a busca global (⌘K, FRONT #62). Vazio até a busca existir: o
+     * menu não mostra um campo que não faz nada.
+     */
+    search?: ReactNode;
+    /** Rodapé antes do usuário (ex.: status do WhatsApp e Configurações). */
+    renderFooter?: (collapsed: boolean) => ReactNode;
+    /** Fim da folha "Mais" do celular (ex.: status do WhatsApp); recebe quem fecha a folha. */
+    renderMoreExtra?: (close: () => void) => ReactNode;
+    /** Algo pede atenção dentro do "Mais" (ex.: WhatsApp desconectado): ponto no botão e o motivo no nome. */
+    moreAlert?: string | null;
 }
 
 function badgeText(count: number) {
     return count > 99 ? '99+' : String(count);
 }
 
+function itemHref(item: NavItem, pending: NavPending | null) {
+    return pending?.query ? `${item.to}?${pending.query}` : item.to;
+}
+
 /**
- * Contador no canto do ícone; quem lê o número é o nome do botão. Vem depois do nome do item no DOM
- * e é posto sobre o ícone pelo `className` (absoluto ao botão): o texto visível fica "Reservas 2", na
+ * Contador no canto do ícone; quem lê o número é o nome do link. Vem depois do nome do item no DOM
+ * e é posto sobre o ícone pelo `className` (absoluto ao link): o texto visível fica "Reservas 2", na
  * mesma ordem do nome "Reservas, 2 reservas pendentes" (WCAG 2.5.3, FRONT #42).
  */
-function PendingBadge({ count, title, className = '' }: { count: number; title: string; className?: string }) {
+function PendingBadge({ count, className }: { count: number; className?: string }) {
     return (
         <span
             aria-hidden="true"
-            title={title}
-            className={`absolute min-w-4 h-4 px-1 rounded-full bg-destructive text-white text-caption font-semibold leading-4 text-center tabular-nums ${className}`}
+            className={cn(
+                'absolute h-4 min-w-4 rounded-full bg-destructive px-1 text-center text-caption leading-4 font-semibold text-white tabular-nums',
+                className,
+            )}
         >
             {badgeText(count)}
         </span>
     );
 }
 
-interface MoreSheetProps {
-    open: boolean;
-    items: NavItem[];
-    activeItem: string;
-    onNavigate: (id: string) => void;
-    onClose: () => void;
+function BrandLogo({ collapsed }: { collapsed: boolean }) {
+    return (
+        <div className={cn('flex min-h-10 min-w-0 flex-1 items-center gap-2', collapsed ? 'justify-center' : 'px-1')}>
+            <img src="/logo.png" alt={collapsed ? 'Condominus' : ''} className="size-8 shrink-0 object-contain" />
+            {!collapsed && <span className="truncate text-h3 text-foreground">Condominus</span>}
+        </div>
+    );
 }
 
-/** Folha inferior com os itens que não cabem na barra do celular. */
-function MoreSheet({ open, items, activeItem, onNavigate, onClose }: MoreSheetProps) {
+interface SidebarLinkProps {
+    item: NavItem;
+    active: boolean;
+    collapsed: boolean;
+    pending: NavPending | null;
+}
+
+/** Item do menu lateral. Recolhido: só o ícone, contador sobre ele e o nome na dica. */
+function SidebarLink({ item, active, collapsed, pending }: SidebarLinkProps) {
+    const Icon = item.icon;
+    return (
+        <Tooltip side="right" content={pending ? `${item.label} · ${pending.description}` : item.label} disabled={!collapsed}>
+            <Link
+                to={itemHref(item, pending)}
+                aria-label={pending ? `${item.label}, ${pending.description}` : item.label}
+                aria-current={active ? 'page' : undefined}
+                className={sidebarItemClasses({ active, collapsed })}
+            >
+                <Icon size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+                {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                {/* O espaço mantém "Reservas 2" como duas palavras para a checagem de nome. */}
+                {pending && ' '}
+                {pending &&
+                    (collapsed ? (
+                        <PendingBadge count={pending.count} className="top-0 right-0 border-2 border-sidebar" />
+                    ) : (
+                        <span
+                            aria-hidden="true"
+                            className="h-5 min-w-5 rounded-full bg-destructive px-1 text-center text-caption leading-5 font-semibold text-white tabular-nums"
+                        >
+                            {badgeText(pending.count)}
+                        </span>
+                    ))}
+            </Link>
+        </Tooltip>
+    );
+}
+
+interface MoreSheetProps {
+    open: boolean;
+    sections: NavSection[];
+    activeItem: string;
+    getPending?: (id: string) => NavPending | null;
+    onClose: () => void;
+    extra?: ReactNode;
+}
+
+/** Folha inferior com os itens que não cabem na barra do celular, nas mesmas seções do menu. */
+function MoreSheet({ open, sections, activeItem, getPending, onClose, extra }: MoreSheetProps) {
     return (
         <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
             <SheetContent side="bottom" aria-describedby={undefined} className="md:hidden" overlayClassName="md:hidden">
                 <SheetHeader title="Mais opções" className="border-b-0 pb-2 sm:pb-2" />
-                <SheetBody className="px-2 pb-4 pt-0 sm:px-2 sm:pb-4 sm:pt-0">
-                    <ul>
-                        {items.map((item) => {
-                            const isActive = item.id === activeItem;
-                            const Icon = item.icon;
-                            return (
-                                <li key={item.id}>
-                                    <button
-                                        type="button"
-                                        onClick={() => onNavigate(item.id)}
-                                        aria-current={isActive ? 'page' : undefined}
-                                        className={`w-full min-h-12 px-3 rounded-lg flex items-center gap-3 text-left text-body-sm font-semibold cursor-pointer transition-colors ${
-                                            isActive ? 'bg-sidebar-active-bg text-sidebar-active-fg' : 'text-foreground hover:bg-accent'
-                                        }`}
-                                    >
-                                        <Icon size={20} strokeWidth={isActive ? 2.5 : 1.75} aria-hidden="true" />
-                                        {item.label}
-                                    </button>
-                                </li>
-                            );
-                        })}
-                    </ul>
+                <SheetBody className="flex flex-col gap-4 px-4 pt-0 pb-4 sm:px-4 sm:pt-0 sm:pb-4">
+                    {sections.map((section, index) => (
+                        <div key={section.label ?? index} className="flex flex-col gap-1">
+                            {section.label && (
+                                <p aria-hidden="true" className="px-3 text-overline text-muted-foreground">
+                                    {section.label}
+                                </p>
+                            )}
+                            <ul aria-label={section.label} className="flex flex-col">
+                                {section.items.map((item) => {
+                                    const isActive = item.id === activeItem;
+                                    const Icon = item.icon;
+                                    const pending = getPending?.(item.id) ?? null;
+                                    return (
+                                        <li key={item.id}>
+                                            <Link
+                                                to={itemHref(item, pending)}
+                                                onClick={onClose}
+                                                aria-label={pending ? `${item.label}, ${pending.description}` : undefined}
+                                                aria-current={isActive ? 'page' : undefined}
+                                                className={cn(sidebarItemClasses({ active: isActive }), 'h-12')}
+                                            >
+                                                <Icon size={20} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+                                                <span className="flex-1 truncate">{item.label}</span>
+                                                {pending && ' '}
+                                                {pending && (
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="h-5 min-w-5 rounded-full bg-destructive px-1 text-center text-caption leading-5 font-semibold text-white tabular-nums"
+                                                    >
+                                                        {badgeText(pending.count)}
+                                                    </span>
+                                                )}
+                                            </Link>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+                    ))}
+                    {extra && <div className="border-t border-border pt-4">{extra}</div>}
                 </SheetBody>
             </SheetContent>
         </Sheet>
@@ -81,86 +174,97 @@ function MoreSheet({ open, items, activeItem, onNavigate, onClose }: MoreSheetPr
 }
 
 /**
- * Menu principal do `AppShell` (FRONT #44): lateral a partir de `md` (só ícones com dica até `lg`,
- * ícone e nome em `lg+`) e barra inferior abaixo de `md`, com "Mais" quando os itens não cabem.
+ * Menu principal do `AppShell` (FRONT #44, #60). A partir de `md`, lateral: topo (condomínio ou logo)
+ * com o botão de recolher, seções com rótulo e rodapé (status do WhatsApp, Configurações, usuário).
+ * Em `lg+` a pessoa escolhe entre expandido (248 px) e recolhido (64 px, só ícones com dica), pelo
+ * botão ou pela tecla "["; a escolha fica salva. Entre `md` e `lg`, sempre recolhido. Abaixo de `md`,
+ * barra inferior com "Mais" (folha inferior) quando os itens não cabem.
  */
-export function AppSidebar({ items, activeItem, onNavigate, mobileBarIds, getPending }: AppSidebarProps) {
+export function AppSidebar({
+    sections,
+    activeItem,
+    mobileBarIds,
+    getPending,
+    renderTop,
+    search,
+    renderFooter,
+    renderMoreExtra,
+    moreAlert,
+}: AppSidebarProps) {
+    const isDesktop = useMediaQuery('(min-width: 1024px)');
+    const [preferCollapsed, toggleCollapsed] = useSidebarCollapsed(isDesktop);
+    const collapsed = !isDesktop || preferCollapsed;
     const [moreOpen, setMoreOpen] = useState(false);
-    const barItems = mobileBarIds ? items.filter((item) => mobileBarIds.includes(item.id)) : items;
-    const moreItems = mobileBarIds ? items.filter((item) => !mobileBarIds.includes(item.id)) : [];
-    const moreIsActive = moreItems.some((item) => item.id === activeItem);
 
-    function navigateFromMore(id: string) {
-        setMoreOpen(false);
-        onNavigate(id);
-    }
+    const items = sections.flatMap((section) => section.items);
+    const barItems = mobileBarIds ? items.filter((item) => mobileBarIds.includes(item.id)) : items;
+    const moreSections = mobileBarIds
+        ? sections
+              .map((section) => ({ ...section, items: section.items.filter((item) => !mobileBarIds.includes(item.id)) }))
+              .filter((section) => section.items.length > 0)
+        : [];
+    const moreIsActive = moreSections.some((section) => section.items.some((item) => item.id === activeItem));
+    const toggleLabel = collapsed ? 'Expandir menu' : 'Recolher menu';
 
     return (
         <>
-            {/* Tablet: ícones com dica no hover/foco. Desktop (lg): ícones com o nome. */}
-            <aside className="print:hidden hidden md:flex w-16 lg:w-56 h-screen flex-col items-center lg:items-stretch py-6 lg:px-3 bg-sidebar border-r border-sidebar-border shrink-0 sticky top-0 z-header">
-                <div className="mb-8 flex items-center justify-center lg:justify-start gap-2 w-full px-2">
-                    <img src="/logo.png" alt="" className="w-10 h-10 object-contain shrink-0" />
-                    <span className="hidden lg:inline text-h3 text-foreground">Condominus</span>
+            <aside
+                className={cn(
+                    'sticky top-0 z-header hidden h-screen shrink-0 flex-col gap-2 border-r border-sidebar-border bg-sidebar p-3 md:flex print:hidden',
+                    collapsed ? 'w-16' : 'w-62',
+                )}
+            >
+                <div className={cn('flex items-center gap-1', collapsed && 'flex-col gap-2')}>
+                    {renderTop ? renderTop(collapsed) : <BrandLogo collapsed={collapsed} />}
+                    {isDesktop && (
+                        <Tooltip side="right" content={`${toggleLabel} ( [ )`}>
+                            <IconButton
+                                size="sm"
+                                aria-label={toggleLabel}
+                                aria-keyshortcuts="["
+                                aria-expanded={!collapsed}
+                                onClick={toggleCollapsed}
+                                icon={collapsed ? <PanelLeftOpen size={20} strokeWidth={1.75} /> : <PanelLeftClose size={20} strokeWidth={1.75} />}
+                                className="shrink-0"
+                            />
+                        </Tooltip>
+                    )}
                 </div>
 
-                <nav aria-label="Menu principal" className="flex-1 flex flex-col items-center lg:items-stretch gap-1 w-full">
-                    {items.map((item) => {
-                        const isActive = item.id === activeItem;
-                        const Icon = item.icon;
-                        const pending = getPending?.(item.id) ?? null;
+                {search}
 
-                        return (
-                            <button
-                                key={item.id}
-                                type="button"
-                                aria-label={pending ? `${item.label}, ${pending.description}` : item.label}
-                                aria-current={isActive ? 'page' : undefined}
-                                onClick={() => onNavigate(item.id, pending?.query)}
-                                className={`
-                relative w-11 lg:w-full h-11 rounded-lg flex items-center justify-center lg:justify-start lg:gap-3 lg:px-3 cursor-pointer
-                transition-colors duration-150 group
-                ${isActive
-                    ? 'bg-sidebar-active-bg text-sidebar-active-fg'
-                    : 'text-sidebar-icon hover:bg-sidebar-accent hover:text-foreground'
-                  }
-              `}
-                            >
-                                <Icon size={20} strokeWidth={isActive ? 2.5 : 1.75} aria-hidden="true" className="shrink-0" />
-
-                                <span className={`hidden lg:inline flex-1 text-left text-body-sm truncate ${isActive ? 'font-semibold' : 'font-medium'}`}>
-                                    {item.label}
-                                </span>
-
-                                {/* O espaço mantém "Reservas 2" como duas palavras para a checagem de nome. */}
-                                {pending && ' '}
-                                {pending && <PendingBadge count={pending.count} title={pending.description} className="top-1 right-1 lg:hidden" />}
-
-                                {pending && (
-                                    <span
-                                        aria-hidden="true"
-                                        title={pending.description}
-                                        className="hidden lg:inline-block min-w-5 h-5 px-1 rounded-full bg-destructive text-white text-caption font-semibold leading-5 text-center tabular-nums"
-                                    >
-                                        {badgeText(pending.count)}
-                                    </span>
-                                )}
-
-                                <span
-                                    aria-hidden="true"
-                                    className="
-                lg:hidden pointer-events-none absolute left-full ml-3 px-2 py-1
-                bg-foreground text-background text-caption rounded-md font-medium
-                whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100
-                transition-opacity duration-150 shadow-md z-dropdown
-              "
-                                >
-                                    {pending ? `${item.label} (${pending.description})` : item.label}
-                                </span>
-                            </button>
-                        );
-                    })}
+                {/* A margem negativa com o mesmo padding deixa o anel de foco aparecer inteiro dentro da rolagem. */}
+                <nav aria-label="Menu principal" className="-m-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-1">
+                    {sections.map((section, index) => (
+                        <div key={section.label ?? index} className="flex flex-col gap-1">
+                            {section.label &&
+                                (collapsed ? (
+                                    <hr aria-hidden="true" className="mx-auto my-1 w-6 border-sidebar-border" />
+                                ) : (
+                                    <p aria-hidden="true" className="px-3 pt-2 text-overline text-muted-foreground">
+                                        {section.label}
+                                    </p>
+                                ))}
+                            <ul aria-label={section.label} className="flex flex-col gap-1">
+                                {section.items.map((item) => (
+                                    <li key={item.id}>
+                                        <SidebarLink
+                                            item={item}
+                                            active={item.id === activeItem}
+                                            collapsed={collapsed}
+                                            pending={getPending?.(item.id) ?? null}
+                                        />
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    ))}
                 </nav>
+
+                <div className="flex flex-col gap-1 border-t border-sidebar-border pt-3">
+                    {renderFooter?.(collapsed)}
+                    <UserMenu variant="sidebar" collapsed={collapsed} />
+                </div>
             </aside>
 
             <nav
@@ -175,12 +279,11 @@ export function AppSidebar({ items, activeItem, onNavigate, mobileBarIds, getPen
                     const pending = getPending?.(item.id) ?? null;
 
                     return (
-                        <button
+                        <Link
                             key={item.id}
-                            type="button"
+                            to={itemHref(item, pending)}
                             aria-label={pending ? `${item.label}, ${pending.description}` : undefined}
                             aria-current={isActive ? 'page' : undefined}
-                            onClick={() => onNavigate(item.id, pending?.query)}
                             className={`relative flex flex-col items-center justify-center gap-1 flex-1 min-w-0 cursor-pointer rounded-lg transition-colors duration-150 ${
                                 isActive ? 'text-sidebar-active-fg' : 'text-sidebar-icon'
                             }`}
@@ -190,17 +293,18 @@ export function AppSidebar({ items, activeItem, onNavigate, mobileBarIds, getPen
                                 {item.label}
                             </span>
                             {pending && ' '}
-                            {pending && <PendingBadge count={pending.count} title={pending.description} className="top-1 left-1/2 ml-1" />}
+                            {pending && <PendingBadge count={pending.count} className="top-1 left-1/2 ml-1" />}
                             {isActive && <span aria-hidden="true" className="absolute bottom-0 w-8 h-1 bg-brand rounded-t-full" />}
-                        </button>
+                        </Link>
                     );
                 })}
 
-                {moreItems.length > 0 && (
+                {moreSections.length > 0 && (
                     <button
                         type="button"
                         aria-haspopup="dialog"
                         aria-expanded={moreOpen}
+                        aria-label={moreAlert ? `Mais, ${moreAlert}` : undefined}
                         onClick={() => setMoreOpen(true)}
                         className={`relative flex flex-col items-center justify-center gap-1 flex-1 min-w-0 cursor-pointer rounded-lg transition-colors duration-150 ${
                             moreIsActive ? 'text-sidebar-active-fg' : 'text-sidebar-icon'
@@ -208,18 +312,22 @@ export function AppSidebar({ items, activeItem, onNavigate, mobileBarIds, getPen
                     >
                         <MoreHorizontal size={20} strokeWidth={moreIsActive ? 2.5 : 1.75} aria-hidden="true" />
                         <span className={`text-caption leading-none ${moreIsActive ? 'font-semibold' : 'font-medium'}`}>Mais</span>
+                        {moreAlert && (
+                            <span aria-hidden="true" className="absolute top-2 left-1/2 ml-2 size-2 rounded-full bg-danger-accent ring-2 ring-sidebar" />
+                        )}
                         {moreIsActive && <span aria-hidden="true" className="absolute bottom-0 w-8 h-1 bg-brand rounded-t-full" />}
                     </button>
                 )}
             </nav>
 
-            {moreItems.length > 0 && (
+            {moreSections.length > 0 && (
                 <MoreSheet
                     open={moreOpen}
-                    items={moreItems}
+                    sections={moreSections}
                     activeItem={activeItem}
-                    onNavigate={navigateFromMore}
+                    getPending={getPending}
                     onClose={() => setMoreOpen(false)}
+                    extra={renderMoreExtra?.(() => setMoreOpen(false))}
                 />
             )}
         </>

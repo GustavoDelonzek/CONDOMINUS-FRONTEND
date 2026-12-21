@@ -1,13 +1,11 @@
 import {
     BarChart3,
+    Building,
     Building2,
     Calendar,
-    DoorOpen,
     Home,
-    Layers,
     MapPin,
     Megaphone,
-    MessageCircle,
     Users,
     Wrench,
     type LucideIcon,
@@ -20,6 +18,14 @@ export interface NavItem {
     id: string;
     icon: LucideIcon;
     label: string;
+    /** Endereço da página. */
+    to: string;
+}
+
+/** Grupo do menu (FRONT #60). Sem `label`, o grupo vem sem rótulo (Início). */
+export interface NavSection {
+    label?: string;
+    items: NavItem[];
 }
 
 /** Contador de pendências de um item do menu; `query` abre a lista já filtrada (FRONT #30). */
@@ -31,17 +37,30 @@ export interface NavPending {
     query?: string;
 }
 
-export const SYNDIC_NAV: NavItem[] = [
-    { id: 'dashboard', icon: Home, label: 'Início' },
-    { id: 'residents', icon: Users, label: 'Moradores' },
-    { id: 'blocks', icon: Layers, label: 'Blocos' },
-    { id: 'units', icon: DoorOpen, label: 'Unidades' },
-    { id: 'common-areas', icon: MapPin, label: 'Áreas comuns' },
-    { id: 'tickets', icon: Wrench, label: 'Ocorrências' },
-    { id: 'reservations', icon: Calendar, label: 'Reservas' },
-    { id: 'announcements', icon: Megaphone, label: 'Comunicados' },
-    { id: 'reports', icon: BarChart3, label: 'Relatório' },
-    { id: 'whatsapp', icon: MessageCircle, label: 'WhatsApp' },
+/**
+ * Menu do síndico em seções (FRONT #60): o dia a dia (Operação) antes do cadastro (Condomínio) e da
+ * análise. Blocos e unidades viram um item só, uma página com abas. O WhatsApp sai da lista e vira o
+ * status no rodapé do menu.
+ */
+export const SYNDIC_NAV: NavSection[] = [
+    { items: [{ id: 'dashboard', icon: Home, label: 'Início', to: '/syndic/dashboard' }] },
+    {
+        label: 'Operação',
+        items: [
+            { id: 'tickets', icon: Wrench, label: 'Ocorrências', to: '/syndic/tickets' },
+            { id: 'reservations', icon: Calendar, label: 'Reservas', to: '/syndic/reservations' },
+            { id: 'announcements', icon: Megaphone, label: 'Comunicados', to: '/syndic/announcements' },
+        ],
+    },
+    {
+        label: 'Condomínio',
+        items: [
+            { id: 'residents', icon: Users, label: 'Moradores', to: '/syndic/residents' },
+            { id: 'units-blocks', icon: Building, label: 'Unidades e blocos', to: '/syndic/units-blocks' },
+            { id: 'common-areas', icon: MapPin, label: 'Áreas comuns', to: '/syndic/common-areas' },
+        ],
+    },
+    { label: 'Análise', items: [{ id: 'reports', icon: BarChart3, label: 'Relatório', to: '/syndic/reports' }] },
 ];
 
 /** A barra do celular fica com as tarefas do dia; o resto vai para "Mais" (FRONT #10). */
@@ -51,8 +70,7 @@ export const SYNDIC_MOBILE_BAR = ['dashboard', 'tickets', 'reservations'];
 export const SYNDIC_PAGE_TITLES: Record<string, string> = {
     dashboard: 'Visão geral',
     residents: 'Moradores',
-    blocks: 'Blocos',
-    units: 'Unidades',
+    'units-blocks': 'Unidades e blocos',
     'common-areas': 'Áreas comuns',
     tickets: 'Ocorrências',
     reservations: 'Reservas',
@@ -62,9 +80,13 @@ export const SYNDIC_PAGE_TITLES: Record<string, string> = {
 };
 
 /** Painel administrativo: poucos itens, todos cabem na barra do celular (FRONT #44). */
-export const ADMIN_NAV: NavItem[] = [
-    { id: 'dashboard', icon: Home, label: 'Início' },
-    { id: 'condos', icon: Building2, label: 'Condomínios' },
+export const ADMIN_NAV: NavSection[] = [
+    {
+        items: [
+            { id: 'dashboard', icon: Home, label: 'Início', to: '/admin/dashboard' },
+            { id: 'condos', icon: Building2, label: 'Condomínios', to: '/admin/condos' },
+        ],
+    },
 ];
 
 export const ADMIN_PAGE_TITLES: Record<string, string> = {

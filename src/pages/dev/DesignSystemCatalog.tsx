@@ -13,6 +13,7 @@ import {
     NavigationCatalog,
     PageCatalog,
     StatCardCatalog,
+    TabsTooltipCatalog,
 } from './catalog/CompositionSection';
 import { ChoiceCatalog, FormFieldCatalog, SelectCatalog } from './catalog/FormsSection';
 import { FoundationsSection } from './catalog/FoundationsSection';
@@ -56,6 +57,7 @@ const TOC = [
             ['stat-card', 'StatCard'],
             ['skeleton', 'Skeleton e Spinner'],
             ['segmented-tabs', 'Abas, filtros e avatar'],
+            ['tabs-tooltip', 'Tabs e Tooltip'],
         ],
     },
     {
@@ -121,6 +123,7 @@ function Catalog({ actions }: { actions?: ReactNode }) {
                 <StatCardCatalog />
                 <LoadingCatalog />
                 <NavigationCatalog />
+                <TabsTooltipCatalog />
             </CatalogPart>
 
             <CatalogPart

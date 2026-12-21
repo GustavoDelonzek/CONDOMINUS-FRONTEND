@@ -293,10 +293,10 @@ Fora da escala: `rounded` (sem sufixo), `rounded-2xl` e `rounded-3xl`.
 |---|---|---|
 | `z-sticky` | 10 | Cabeçalho de tabela fixo; elemento erguido dentro do próprio bloco (coluna de lista do mestre-detalhe, para o menu de filtro passar por cima do detalhe; barra selecionada na linha do tempo da reserva) |
 | `z-header` | 20 | Header e bottom nav |
-| `z-dropdown` | 30 | Menu fora de modal (menu do usuário, troca de condomínio) e dica do menu lateral |
+| `z-dropdown` | 30 | Menu fora de modal (menu do usuário, troca de condomínio) |
 | `z-overlay` | 40 | Fundo escurecido |
 | `z-modal` | 50 | Modal e drawer |
-| `z-popover` | 60 | Popover e select dentro de modal |
+| `z-popover` | 60 | Popover e select dentro de modal; `Tooltip` (vai num portal e tem de passar por cima do menu, do header e de um modal aberto) |
 | `z-toast` | 70 | Toasts, o aviso flutuante de pendências (`PendingAlerts`) e o link "Pular para o conteúdo" quando focado |
 
 Não use `z-10`…`z-50` numéricos. O header fica em `z-header` e cria o próprio contexto de
@@ -348,6 +348,8 @@ catálogo (§8.6).
 | `Toaster` / `toast` (sonner) | `toast.success(título, { description, long })`, `toast.warning`, `toast.error(título, { description, onRetry })` de `@/lib/toast`; `Toaster` montado uma vez no `App` | avisos de sucesso ad hoc (Comunicados, Moradores, admin) e ações sem retorno | #48 |
 | `EmptyState` | `title`, `description`, `variant: first-use \| no-results \| all-clear`, `icon` (componente lucide), `action`, `onClearFilters`, `clearLabel`, `size: sm \| md`; ilustração em SVG com tokens, `aria-hidden` (§9.10) | ícone e frase soltos | #40, #54 |
 | `Alert` | `tone: info \| success \| warning \| danger`, `title`, `icon` (lucide ou `false`), `action`, `variant: inline \| banner`, `live: alert \| status \| none` (§9.6) | caixas de aviso com `bg-destructive/10`, `bg-amber-50` e `-mt-4` | #49 |
+| `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | Radix Tabs: `value`, `onValueChange`; `TabsList` com `aria-label`. Abas WAI-ARIA (`tablist`/`tab`/`tabpanel`, setas) para trocar o **conteúdo** da página; sublinhado na `--primary`, 44 px no celular e 40 px no desktop. Filtro de lista continua `SegmentedTabs`. Hoje: "Unidades \| Blocos" | Blocos e Unidades em duas páginas | #60 |
+| `Tooltip`, `TooltipProvider` | Radix Tooltip: `content`, `side`, `disabled`; um gatilho focável com `ref`. Abre no hover e no foco, fecha com Esc; `z-popover`, fundo `foreground`, texto `caption` 500. **Não é o nome** do controle: o gatilho mantém `aria-label` ou texto. `TooltipProvider` uma vez no `App` | dica à mão com `group-hover` no menu lateral | #60 |
 | `ErrorState`, `Pagination`, `InitialsAvatar` | já existem; `ErrorState` é um `Alert` `danger` com "Tentar de novo" | — | #40, #43, #49 |
 
 **Regra de evolução:** um componente entra no catálogo quando o mesmo padrão aparece em duas
@@ -550,8 +552,9 @@ linha é `IconButton` com o nome do item no `aria-label` ("Editar Ana Ribeiro").
 **Alert** (`src/components/ui/Alert.tsx`, #49). Aviso que fica na tela: fundo `soft` do tom, borda
 `accent`, ícone de 20 px e título 600 em `soft-foreground`, corpo em `foreground` (`body-sm`).
 `variant="inline"` (padrão) é a caixa `rounded-lg` no conteúdo ou no formulário (erro geral acima do
-rodapé, carga parcial, envio gradual); `variant="banner"` é a faixa de largura total do topo do layout
-(WhatsApp desconectado, §9.6). O papel ARIA vem do tom: `danger` é `alert`, os outros `status`;
+rodapé, carga parcial, envio gradual); `variant="banner"` é a faixa de largura total do topo do layout,
+para alerta do sistema que não tenha lugar no menu (hoje sem uso: o WhatsApp desconectado foi para o
+rodapé do menu lateral, #60, §9.1). O papel ARIA vem do tom: `danger` é `alert`, os outros `status`;
 `live="none"` para aviso que já chega com a página. A cor nunca é o único sinal: ícone e texto vêm
 sempre. Página não monta caixa de aviso à mão.
 
@@ -625,13 +628,37 @@ PageContainer
 - Páginas de lista e dashboard ocupam a largura toda até `max-w-screen-2xl`. Formulários e
   leitura usam `max-w-3xl`.
 - **Moldura do painel (`AppShell`, #44):** síndico e admin usam o mesmo `AppShell`
-  (`src/components/layout`), que muda só os itens do menu (`navigation.ts`) e o header. Menu
-  lateral a partir de `md` (ícones com dica até `lg`, ícone e nome em `lg+`); abaixo de `md`, barra
-  inferior de 64 px, com "Mais" (folha inferior) quando os itens não cabem: o síndico mostra Início,
-  Ocorrências e Reservas na barra; o admin, com dois itens, mostra os dois. O header (`AppHeader`)
-  traz o caminho "Início / Página" (no celular, logo e nome da página), a troca de condomínio e o
-  menu do usuário, com nome, papel e iniciais lidos do usuário logado. O `h1` é sempre o do
-  `PageHeader`, nunca o do header.
+  (`src/components/layout`), que muda só as seções do menu (`navigation.ts`), o topo e o rodapé do
+  menu e o header. O `h1` é sempre o do `PageHeader`, nunca o do header.
+- **Menu lateral (`AppSidebar`, #60)**, a partir de `md`:
+  - **topo:** o condomínio ativo (`CondoSwitcher variant="sidebar"`: iniciais num quadrado da marca,
+    nome e "48 unidades · 2 blocos", do `condominium` do resumo do painel); troca de condomínio quando
+    há mais de um. O admin mostra o logo. Ao lado, o botão de recolher. Logo abaixo fica o espaço da
+    busca global (⌘K, #62), vazio até ela existir;
+  - **seções com rótulo** (`overline`): sem rótulo, Início; **Operação** (Ocorrências, Reservas,
+    Comunicados); **Condomínio** (Moradores, Unidades e blocos, Áreas comuns); **Análise**
+    (Relatório). Item de 36 px, `rounded-md`, ícone de 20 px; ativo em `primary-soft` com texto da
+    marca e 600 (`sidebarItemClasses`). Os itens são links (`<a>`), com `aria-current="page"` no ativo;
+  - **"Unidades e blocos"** é uma página com abas (`Tabs`) "Unidades | Blocos", com a aba na URL
+    (`/syndic/units-blocks?tab=blocks`); `/syndic/units` e `/syndic/blocks` redirecionam para a aba;
+  - **rodapé:** status do WhatsApp (conectado: item com a bolinha `success` que leva à tela do
+    WhatsApp; outro estado: a bolinha do tom de `WHATSAPP_CONNECTION`; caído: bloco `danger` compacto
+    com "há 8 h" e "Reconectar", `role="status"`), **no lugar do banner fixo do topo**; Configurações
+    (ainda sem tela própria: leva à tela do WhatsApp, onde ficam o número e o aviso de novas
+    ocorrências); o usuário (`UserMenu variant="sidebar"`: nome, papel e o menu abrindo para cima);
+  - **modo recolhido (64 px):** em `lg+`, a pessoa alterna entre expandido (248 px, `w-62`) e
+    recolhido pelo botão do topo ou pela tecla `[` (ignorada em campo de texto e com modificador); a
+    escolha fica no `localStorage` (`condominus.sidebarCollapsed`). Entre `md` e `lg`, sempre
+    recolhido, sem o botão. Recolhido: só ícones; rótulos de seção viram divisórias; contadores viram
+    badge sobre o ícone; todo item tem `Tooltip` à direita com o nome (e o que o contador conta:
+    "Reservas · 2 reservas pendentes") e `aria-label`; o WhatsApp vira só a bolinha. Sem animação de
+    largura (§7.4 anima só `opacity` e `transform`).
+- **Celular (abaixo de `md`):** barra inferior de 64 px, com "Mais" (folha inferior) quando os itens
+  não cabem: o síndico mostra Início, Ocorrências e Reservas na barra e o resto na folha, nas mesmas
+  seções, com o status do WhatsApp no fim; com o WhatsApp caído, "Mais" ganha um ponto `danger` e o
+  motivo no nome. O admin, com dois itens, mostra os dois. O header (`AppHeader`) traz o caminho
+  "Início / Página" (no celular, logo e nome da página); a troca de condomínio e o menu do usuário
+  ficam no header só abaixo de `md`.
 - **"Pular para o conteúdo"** (#49, WCAG 2.4.1): o primeiro foco do `AppShell` é um link escondido
   (`sr-only`) que aparece no canto superior esquerdo ao receber o foco e leva o foco à área de
   conteúdo (`#conteudo`), sem passar pelo menu nem pelo header.
@@ -706,7 +733,7 @@ abas mostram skeleton enquanto carregam, nunca "(0)" provisório.
 | Erro ao enviar formulário (`Sheet`, `Dialog`, compositor) | **No próprio formulário**, que continua aberto com o que foi digitado: campo com erro pelo `FormField`, erro geral acima do rodapé. Não vira toast |
 | Erro de carregamento | `ErrorState` no lugar do conteúdo |
 | Botão processando | `Button loading` (spinner + desabilitado) |
-| Alerta persistente do sistema (WhatsApp caiu) | `Alert variant="banner"` no topo, compacto no celular (uma linha + ação); **não** repetir no conteúdo |
+| Alerta persistente do sistema (WhatsApp caiu) | No rodapé do menu lateral (#60, §9.1): bloco `danger` com há quanto tempo e "Reconectar"; recolhido, só a bolinha com dica; no celular, ponto no "Mais" e o bloco na folha. Sem banner sobre a página; **não** repetir no conteúdo |
 | Aviso dentro da página ou do formulário (carga parcial, erro geral do formulário, condição para agir) | `Alert` `inline` no tom do §3.4 |
 
 ### 9.7 Listas e tabelas
@@ -864,6 +891,7 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
 | D7 | Toast (`sonner`) para o retorno das ações; erro de formulário fica no formulário (#48) | O toast não rouba o foco e some sozinho, bom para "deu certo". O erro de um formulário aberto precisa ficar junto dos campos que a pessoa vai corrigir; num toast ele sumiria e ficaria longe do campo. Erro de ação sem formulário (excluir, aprovar) não tem lugar fixo na tela: vai para o toast |
 | D8 | Ocorrência só conta como respondida quando a resposta chega ao morador (CONDOMINUS#95, §9.8) | O prazo, o "Sem resposta", os contadores e o tempo de resposta do Relatório medem o atendimento ao morador, e uma mensagem que falhou não o atendeu. Sem canal possível (sem telefone) ou com o aviso desligado não há o que esperar: conta na hora |
 | D9 | Status e prioridade no mesmo padrão de `Badge` (`soft`, `sm`), status com ponto e prioridade com ícone de barras (#63, §3.4) | Dois formatos lado a lado (`soft` com ponto e `outline`) pareciam dois componentes. Um formato só, com a marca da esquerda diferente, mantém a leitura de "são duas coisas" sem trocar de estilo, e o ícone de barras é a convenção de intensidade (Linear, Jira) |
+| D10 | Menu lateral em seções, recolhível, com o WhatsApp no rodapé (#60, §9.1) | Dez itens sem hierarquia misturavam o dia a dia com cadastro; seções (Operação, Condomínio, Análise) põem o que é usado toda hora em cima. O banner vermelho fixo tirava uma faixa de todas as telas e competia com o conteúdo; o rodapé do menu continua visível em toda tela sem empurrar a página. O modo recolhido (referência: Linear) dá largura às listas em notebook; fica salvo porque é preferência da pessoa, e a tecla `[` é a mesma do Linear |
 
 ---
 
@@ -1035,6 +1063,12 @@ Fontes consultadas em 2026-12-20.
   `md:text-sm`. Aqui viram `text-body md:text-body-sm` (§8.3).
 
 ## 13. Histórico
+
+- **2026-12-21 (#60):** menu lateral em seções (Operação, Condomínio, Análise), com o condomínio no
+  topo, o status do WhatsApp, Configurações e o usuário no rodapé (sai o banner fixo do topo) e modo
+  recolhido de 64 px (botão, tecla `[`, salvo no `localStorage`, dica em todos os itens). Blocos e
+  Unidades viram "Unidades e blocos", com abas. `Tabs` e `Tooltip` no catálogo; o resumo do painel
+  ganha `condominium` (unidades e blocos, CONDOMINUS). D10.
 
 - **2026-12-21 (#63):** Ocorrências sem inconsistências, com o layout mantido: 4 abas sem rolagem
   lateral (`SegmentedTabs layout="stacked"`; o modo que rolava saiu), "Encerrada" no funil, `FilterChip`

@@ -17,6 +17,8 @@ import { Skeleton, SkeletonList } from '@/components/ui/Skeleton';
 import { Spinner } from '@/components/ui/Spinner';
 import { StatCard } from '@/components/ui/StatCard';
 import { StepIndicator } from '@/components/ui/StepIndicator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { colorFor, initialsFor } from '@/lib/avatar';
 import { kpiDelta } from '@/lib/kpiDelta';
 import { OCCURRENCE_STATUS } from '@/lib/status';
@@ -467,6 +469,44 @@ export function NavigationCatalog() {
                     </span>
                 ))}
                 <InitialsAvatar initials={initialsFor('Marina Costa')} color={colorFor('Marina Costa')} size="md" />
+            </Example>
+        </CatalogItem>
+    );
+}
+
+export function TabsTooltipCatalog() {
+    const [tab, setTab] = useState('units');
+    return (
+        <CatalogItem
+            id="tabs-tooltip"
+            title="Tabs e Tooltip"
+            description="Tabs: abas WAI-ARIA (tablist, setas) quando trocam o conteúdo da página, como Unidades | Blocos; filtro de lista é SegmentedTabs. Tooltip: dica no hover e no foco, em z-popover; não substitui o aria-label."
+            doc={{ anchor: '8-catálogo-de-componentes', section: '§8' }}
+        >
+            <Example title="Tabs (sublinhado; 44 px no celular, 40 px no desktop)">
+                <Tabs value={tab} onValueChange={setTab} className="flex w-full flex-col gap-4">
+                    <TabsList aria-label="Unidades e blocos (exemplo)">
+                        <TabsTrigger value="units">Unidades</TabsTrigger>
+                        <TabsTrigger value="blocks">Blocos</TabsTrigger>
+                        <TabsTrigger value="off" disabled>
+                            Desabilitada
+                        </TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="units" className="text-body-sm text-muted-foreground">
+                        Conteúdo da aba Unidades.
+                    </TabsContent>
+                    <TabsContent value="blocks" className="text-body-sm text-muted-foreground">
+                        Conteúdo da aba Blocos.
+                    </TabsContent>
+                </Tabs>
+            </Example>
+            <Example title="Tooltip: passe o mouse ou foque com Tab (lados top e right)">
+                <Tooltip content="Editar Bloco A">
+                    <IconButton aria-label="Editar Bloco A" icon={<Pencil />} />
+                </Tooltip>
+                <Tooltip side="right" content="Reservas · 2 reservas pendentes">
+                    <IconButton variant="secondary" aria-label="Reservas, 2 reservas pendentes" icon={<CalendarDays />} />
+                </Tooltip>
             </Example>
         </CatalogItem>
     );
