@@ -53,9 +53,9 @@ export function NotificationBell() {
         if (!write) {
             // A count read from the API (the list, "marcar todas" done). While a mark-as-read is still
             // running, the list may have been read before it: the optimistic count stays.
-            setLocal((prev) =>
-                prev && prev.pending > 0 ? prev : { unread: next, pending: 0, settledAt: Date.now() },
-            );
+            // Taken here, not in the updater: React may run it after invalidate() stamps the request.
+            const settledAt = Date.now();
+            setLocal((prev) => (prev && prev.pending > 0 ? prev : { unread: next, pending: 0, settledAt }));
             if (next !== summaryUnread) invalidate();
             return;
         }
@@ -64,7 +64,8 @@ export function NotificationBell() {
         void write
             .catch(() => undefined)
             .finally(() => {
-                setLocal((prev) => (prev ? { ...prev, pending: Math.max(0, prev.pending - 1), settledAt: Date.now() } : prev));
+                const settledAt = Date.now();
+                setLocal((prev) => (prev ? { ...prev, pending: Math.max(0, prev.pending - 1), settledAt } : prev));
                 invalidate();
             });
     }
