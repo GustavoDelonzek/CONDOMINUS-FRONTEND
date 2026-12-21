@@ -727,6 +727,7 @@ PageContainer
     marca e 600 (`sidebarItemClasses`). Os itens são links (`<a>`), com `aria-current="page"` no ativo;
   - **"Unidades e blocos"** é uma página com abas (`Tabs`) "Unidades | Blocos", com a aba na URL
     (`/syndic/units-blocks?tab=blocks`); `/syndic/units` e `/syndic/blocks` redirecionam para a aba.
+    Trocar de aba substitui a entrada do histórico (`replace`): o Voltar do navegador sai da página.
     O `PageHeader` e o `TabsList` ficam uma vez só na página, fora do conteúdo das abas: trocar de
     aba com as setas não remonta a aba focada (§1 regra 8). A ação de cada aba ("Adicionar unidade",
     "Adicionar bloco") entra no slot de ações do cabeçalho por portal. Os dois `TabsContent` ficam no
@@ -822,6 +823,8 @@ abas mostram skeleton enquanto carregam, nunca "(0)" provisório.
 - **Foco ao remover** (§1 regra 8): o chip removido some, então o foco vai para o chip que ficou na
   mesma posição (o seguinte) ou, se era o último, para o anterior; sem nenhum chip do funil, vai para
   o botão "Filtrar". "Limpar filtros" (na linha de chips ou no painel) também leva o foco ao "Filtrar".
+- **Fechar o funil** (§1 regra 8): Esc em qualquer ponto do painel (ou no "Filtrar") e o X fecham e
+  devolvem o foco ao "Filtrar". Esc com o calendário do período aberto fecha só o calendário.
 - **Painel do funil cabe na tela:** a altura máxima é medida ao abrir (e no `resize`) até 16 px acima
   do fim da coluna da lista (acima da barra inferior no celular); passando disso, o painel rola por
   dentro (`overflow-y-auto`, `overscroll-contain`). Sem texto de ajuda nos campos do painel, para ele
@@ -1002,8 +1005,8 @@ lista ou painel vazio usa o `EmptyState`, nunca uma frase solta.
 - **"Precisa da sua atenção"** (2/3 da largura a partir de `xl`; abaixo, a largura toda, com
   "Atividade recente" embaixo): uma fila só, ocorrências sem resposta (mais antigas primeiro) e
   reservas pendentes (evento mais próximo primeiro). Cada linha: ícone num quadrado `soft` do tom,
-  protocolo e título (link para o item, cortado com reticências numa linha; abaixo de `lg` com
-  alvo de 44 px), "morador · unidade · há quanto tempo" em `caption`, a marca de urgência e a
+  protocolo e título (link para o item, cortado com reticências numa linha; alvo de 44 px de altura
+  abaixo de `lg` e de 24 px a partir dele, §1 regra 7), "morador · unidade · há quanto tempo" em `caption`, a marca de urgência e a
   **ação na própria linha**:
   - ocorrência: prioridade alta e `ResponseDeadlineBadge`; "Responder" (`Button secondary sm`, link)
     abre a conversa;
@@ -1314,6 +1317,12 @@ Fontes consultadas em 2026-12-20.
   `md:text-sm`. Aqui viram `text-body md:text-body-sm` (§8.3).
 
 ## 13. Histórico
+
+- **2026-12-21 (acabamento da fase 4):** card do Início "Ocorrências não resolvidas" (Aberta + Em
+  andamento), com a linha de contexto somando o mesmo número (#61, §9.11); título da fila com área
+  clicável de 24 px no desktop (#61); Esc fecha o funil de Ocorrências e devolve o foco ao
+  "Filtrar" (#63, §9.5); trocar de aba em Unidades e blocos não empilha histórico (#60, §9.1);
+  `App.tsx` e `SyndicHeader.tsx` de volta ao estilo do repositório (#62).
 
 - **2026-12-21 (#58):** contadores do menu neutros (`CountBadge`), com dica e nome que dizem o que
   contam, atualizados logo depois de responder, aprovar ou recusar; central de notificações no sino
