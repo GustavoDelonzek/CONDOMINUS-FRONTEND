@@ -211,7 +211,8 @@ export function AppSidebar({
             <aside
                 className={cn(
                     'sticky top-0 z-header hidden h-screen shrink-0 flex-col gap-2 border-r border-sidebar-border bg-sidebar p-3 md:flex print:hidden',
-                    collapsed ? 'w-16' : 'w-62',
+                    // Recolhido abaixo de `lg` (tablet), 8 px de respiro: os itens ficam com 48 px de largura, acima dos 44 px (§1 regra 7).
+                    collapsed ? 'w-16 px-2 lg:px-3' : 'w-62',
                 )}
             >
                 <div className={cn('flex items-center gap-1', collapsed && 'flex-col gap-2')}>

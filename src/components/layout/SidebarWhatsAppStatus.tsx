@@ -47,7 +47,7 @@ export function SidebarWhatsAppStatus({ collapsed = false, active = false, onNav
                         onClick={onNavigate}
                         aria-label={`WhatsApp desconectado ${age}, reconectar`}
                         aria-current={active ? 'page' : undefined}
-                        className="flex h-10 w-full items-center justify-center rounded-md bg-danger-soft transition-colors duration-150 hover:bg-danger-soft/70"
+                        className="flex h-11 w-full items-center justify-center rounded-md bg-danger-soft lg:h-10 transition-colors duration-150 hover:bg-danger-soft/70"
                     >
                         <span aria-hidden="true" className={cn('size-3 rounded-full', accentToneClasses.danger)} />
                     </Link>
@@ -72,7 +72,7 @@ export function SidebarWhatsAppStatus({ collapsed = false, active = false, onNav
                     <Link
                         to={WHATSAPP_PATH}
                         onClick={onNavigate}
-                        className="inline-flex min-h-8 items-center self-start font-semibold text-danger-soft-foreground underline underline-offset-2 hover:no-underline"
+                        className="inline-flex min-h-11 items-center self-start font-semibold md:min-h-8 text-danger-soft-foreground underline underline-offset-2 hover:no-underline"
                     >
                         Reconectar
                     </Link>

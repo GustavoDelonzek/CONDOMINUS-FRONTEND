@@ -104,7 +104,7 @@ export function UserMenu({ variant = 'header', collapsed = false }: UserMenuProp
       className={cn(
         'flex items-center cursor-pointer',
         sidebar
-          ? cn('w-full min-h-10 gap-3 rounded-md transition-colors duration-150 hover:bg-accent', collapsed ? 'justify-center' : 'px-1 py-1')
+          ? cn('w-full min-h-11 lg:min-h-10 gap-3 rounded-md transition-colors duration-150 hover:bg-accent', collapsed ? 'justify-center' : 'px-1 py-1')
           : 'w-11 h-11 rounded-full justify-center',
       )}
     >

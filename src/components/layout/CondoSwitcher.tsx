@@ -137,7 +137,7 @@ export function CondoSwitcher({ variant = 'header', collapsed = false, detail }:
             className={cn(
                 'flex cursor-pointer items-center gap-2 rounded-md transition-colors duration-150 hover:bg-accent',
                 sidebar
-                    ? cn('min-h-10 w-full gap-3', collapsed ? 'justify-center' : 'px-1 py-1')
+                    ? cn('min-h-11 w-full gap-3 lg:min-h-10', collapsed ? 'justify-center' : 'px-1 py-1')
                     : 'min-h-11 border border-border px-2 py-1',
             )}
         >

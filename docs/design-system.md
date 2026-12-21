@@ -637,13 +637,21 @@ PageContainer
     busca global (⌘K, #62), vazio até ela existir;
   - **seções com rótulo** (`overline`): sem rótulo, Início; **Operação** (Ocorrências, Reservas,
     Comunicados); **Condomínio** (Moradores, Unidades e blocos, Áreas comuns); **Análise**
-    (Relatório). Item de 36 px, `rounded-md`, ícone de 20 px; ativo em `primary-soft` com texto da
+    (Relatório). Item de 36 px em `lg+` e 44 px abaixo (tablet de toque, onde o menu está sempre
+    recolhido; ali o recolhido tem 8 px de respiro e o item, 48 px de largura), `rounded-md`,
+    ícone de 20 px; ativo em `primary-soft` com texto da
     marca e 600 (`sidebarItemClasses`). Os itens são links (`<a>`), com `aria-current="page"` no ativo;
   - **"Unidades e blocos"** é uma página com abas (`Tabs`) "Unidades | Blocos", com a aba na URL
-    (`/syndic/units-blocks?tab=blocks`); `/syndic/units` e `/syndic/blocks` redirecionam para a aba;
+    (`/syndic/units-blocks?tab=blocks`); `/syndic/units` e `/syndic/blocks` redirecionam para a aba.
+    O `PageHeader` e o `TabsList` ficam uma vez só na página, fora do conteúdo das abas: trocar de
+    aba com as setas não remonta a aba focada (§1 regra 8). A ação de cada aba ("Adicionar unidade",
+    "Adicionar bloco") entra no slot de ações do cabeçalho por portal. Os dois `TabsContent` ficam no
+    DOM (`forceMount` + `hidden`), para o `aria-controls` apontar para um painel que existe, mas só a
+    aba ativa monta o conteúdo;
   - **rodapé:** status do WhatsApp (conectado: item com a bolinha `success` que leva à tela do
     WhatsApp; outro estado: a bolinha do tom de `WHATSAPP_CONNECTION`; caído: bloco `danger` compacto
-    com "há 8 h" e "Reconectar", `role="status"`), **no lugar do banner fixo do topo**; Configurações
+    com "há 8 h" e "Reconectar" — 44 px de altura abaixo de `md`, na folha "Mais", e 32 px no menu
+    lateral —, `role="status"`), **no lugar do banner fixo do topo**; Configurações
     (ainda sem tela própria: leva à tela do WhatsApp, onde ficam o número e o aviso de novas
     ocorrências); o usuário (`UserMenu variant="sidebar"`: nome, papel e o menu abrindo para cima);
   - **modo recolhido (64 px):** em `lg+`, a pessoa alterna entre expandido (248 px, `w-62`) e
